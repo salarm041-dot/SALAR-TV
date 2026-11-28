@@ -53,7 +53,7 @@ internal object LiveWhisperEngine {
             try {
                 connection.connect()
                 val code = connection.responseCode
-                if (code == HttpURLConnection.HTTP_REQUESTED_RANGE_NOT_SATISFIABLE && offset == MODEL_BYTES) {
+                if (code == 416 && offset == MODEL_BYTES) {
                     completed = true
                     break
                 }
