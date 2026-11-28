@@ -1,5 +1,6 @@
 
 name: Build SALAR TV APK
+# Includes user-selectable layouts for international channel lists.
 
 on:
   workflow_dispatch:
