@@ -315,13 +315,15 @@ internal fun LiveAudioTranslationOverlay(modifier: Modifier = Modifier, onTransl
         preparing = true
         status = if (LiveWhisperEngine.isModelDownloaded(context))
             "در حال بارگذاری مدل گفتار…"
-        else "مدل گفتار موجود نیست؛ در حال دانلود خودکار مدل چندزبانه (حدود ۷۸ مگابایت)…"
+        else "مدل گفتار موجود نیست؛ در حال دانلود خودکار مدل چندزبانه (حدود ۷۷٫۷ مگابایت)…"
         Thread({
             try {
                 // A single Start action now provisions the offline ASR model when needed.
                 // This path is independent of whether the selected TV stream carries captions.
                 if (!LiveWhisperEngine.isModelDownloaded(context)) {
-                    LiveWhisperEngine.downloadModel(context)
+                    LiveWhisperEngine.downloadModel(context) { done, total ->
+                        handler.post { status = "دانلود مدل گفتار: " + ((done * 100L / total.coerceAtLeast(1L)).toInt()) + "% (" + (done / 1_000_000L) + " از " + (total / 1_000_000L) + " مگابایت)" }
+                    }
                 }
                 val loaded = runBlocking { LiveWhisperEngine.loadModel(context) }
                 handler.post {
@@ -360,7 +362,9 @@ internal fun LiveAudioTranslationOverlay(modifier: Modifier = Modifier, onTransl
                 preparing = true; status = "در حال دانلود مدل چندزبانه Whisper (حدود ۷۸ مگابایت)…"
                 Thread({
                     try {
-                        LiveWhisperEngine.downloadModel(context)
+                        LiveWhisperEngine.downloadModel(context) { done, total ->
+                            handler.post { status = "دانلود مدل: " + ((done * 100L / total.coerceAtLeast(1L)).toInt()) + "% (" + (done / 1_000_000L) + " از " + (total / 1_000_000L) + " مگابایت)" }
+                        }
                         handler.post { preparing = false; status = "مدل دانلود و اعتبارسنجی شد؛ آماده شروع است." }
                     } catch (e: Exception) {
                         handler.post { preparing = false; status = "دانلود مدل ناموفق بود: " + (e.localizedMessage ?: e.javaClass.simpleName) }
