@@ -1725,7 +1725,8 @@ fun SalarTvApp(isInPip: Boolean = false) {
                             onSelect = { selectChannel(it) },
                             onFavorite = { c -> toggleFavorite(channels, c, ::saveChannels) },
                             onEdit = { editingChannel = it },
-                            onDelete = { c -> channels.removeAll { it.url == c.url }; saveChannels() })
+                            onDelete = { c -> channels.removeAll { it.url == c.url }; saveChannels() },
+                            largeCards = nonIranChannelStyle == "cards")
                     } else HomePage(channels, onSelect = { selectChannel(it) }, onAdd = { page = "افزودن منابع" },
                         onEdit = { editingChannel = it }, onDelete = { c -> channels.removeAll { it.url == c.url }; saveChannels() },
                         onPage = { destination -> page = destination },
