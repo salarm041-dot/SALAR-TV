@@ -359,7 +359,7 @@ internal fun LiveAudioTranslationOverlay(modifier: Modifier = Modifier, onTransl
         Text("تشخیص خودکار زبان؛ بدون انتخاب زبان برای هر شبکه", color = Color.White, fontSize = 10.sp)
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             Button(enabled = !preparing && !active, onClick = {
-                preparing = true; status = "در حال دانلود مدل چندزبانه Whisper (حدود ۷۸ مگابایت)…"
+                preparing = true; status = "در حال دانلود مدل چندزبانه Whisper (حدود ۷۷٫۷ مگابایت)…"
                 Thread({
                     try {
                         LiveWhisperEngine.downloadModel(context) { done, total ->
