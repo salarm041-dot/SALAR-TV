@@ -840,7 +840,7 @@ fun SalarTvApp(isInPip: Boolean = false) {
                 }
             },
             bottomBar = {
-                if (page != "چندنمایی" && selected == null) {
+                if (page != "چندنمایی" && (selected == null || selected?.kind == "رادیو")) {
                     NavigationBar(containerColor = Panel, contentColor = Gold) {
                         listOf("خانه" to Icons.Default.Home, "تلویزیون" to Icons.Default.Tv,
                             "رادیو" to Icons.Default.Radio, "علاقه‌مندی‌ها" to Icons.Default.Favorite,
@@ -4010,6 +4010,7 @@ fun RadioChannelsPage(
 ) {
     var query by remember { mutableStateOf("") }
     var selectedCategory by remember { mutableStateOf("همه") }
+    var localPlaying by remember(selectedChannel?.url) { mutableStateOf(selectedChannel?.kind == "رادیو") }
     val categories = listOf("همه", "سراسری", "استانی", "بین‌المللی", "فارسی‌زبان خارج ایران")
     fun categoryOf(channel: Channel): String = when {
         channel.country == "ایران" && (channel.groupTitle.contains("استانی") || channel.groupTitle.contains("استان")) -> "استانی"
@@ -4099,8 +4100,8 @@ fun RadioChannelsPage(
                         Text(selectedChannel.name, color = TextMain, fontWeight = FontWeight.Bold, fontSize = 13.sp, maxLines = 1)
                         Text("اکنون در حال پخش", color = Gold, fontSize = 10.sp)
                     }
-                    IconButton(onClick = onTogglePlay) {
-                        Icon(if (isPlaying) Icons.Default.PauseCircleFilled else Icons.Default.PlayCircleFilled, null, tint = Gold, modifier = Modifier.size(34.dp))
+                    IconButton(onClick = { localPlaying = !localPlaying; onTogglePlay() }) {
+                        Icon(if (localPlaying) Icons.Default.PauseCircleFilled else Icons.Default.PlayCircleFilled, null, tint = Gold, modifier = Modifier.size(34.dp))
                     }
                     IconButton(onClick = onStop) {
                         Icon(Icons.Default.StopCircle, "توقف پخش", tint = SecondaryText, modifier = Modifier.size(28.dp))
