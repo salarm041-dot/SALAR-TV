@@ -167,3 +167,18 @@ https://media.parvizshahbazi.com/ganjehozour/Main_tv/playlist.m3u8
 http://iran620.com:1935/live/IranJewishTv/playlist.m3u8
 #EXTINF:-1 tvg-id="WiseHumanTv.ir" tvg-name="Wise Human TV" tvg-logo="https://raw.githubusercontent.com/shayanline/iptv-iran/main/assets/logos/WiseHumanTv.ir.png" group-title="مذهبی · سایر ادیان و معنوی" tvg-language="far" tvg-quality="FHD",انسان عاقل
 https://avr.host247.net/live/WiseHumanTv/playlist.m3u8
+
+# Alternate Persiana Sports sources collected from public playlist/community listings.
+# These are test-only candidates; do not promote unless the audit fetches a real media segment.
+#EXTINF:-1 tvg-id="PersianaSports.alt1" tvg-name="Persiana Sports candidate 1" group-title="نامزدهای بررسی پخش · ورزش" tvg-language="fas",پرشیانا اسپورت (نامزد ۱)
+https://cp11.adabmedia.com/hls2/persiana.m3u8
+#EXTINF:-1 tvg-id="PersianaSports.alt2" tvg-name="Persiana Sports candidate 2" group-title="نامزدهای بررسی پخش · ورزش" tvg-language="fas",پرشیانا اسپورت (نامزد ۲)
+https://af.ayassport.ir/hls2/persiana.m3u8
+#EXTINF:-1 tvg-id="PersianaSports.alt3" tvg-name="Persiana Sports candidate 3" group-title="نامزدهای بررسی پخش · ورزش" tvg-language="fas",پرشیانا اسپورت (نامزد ۳)
+https://ayassport.776740.ir.cdn.ir/hls2/persiana.m3u8
+#EXTINF:-1 tvg-id="PersianaSports.alt4" tvg-name="Persiana Sports candidate 4" group-title="نامزدهای بررسی پخش · ورزش" tvg-language="fas",پرشیانا اسپورت (نامزد ۴)
+https://persiana.mastercast.cloud/memfs/f1accec0-3b52-476b-ada9-65f74ead985e.m3u8
+#EXTINF:-1 tvg-id="SolhSport.alt1" tvg-name="Solh Sport candidate 1" group-title="نامزدهای بررسی پخش · ورزش" tvg-language="fas",صلح اسپورت (نامزد ۱)
+https://stream.sainaertebat.com/hls2/solhtv.m3u8
+#EXTINF:-1 tvg-id="SolhSport.alt2" tvg-name="Solh Sport candidate 2" group-title="نامزدهای بررسی پخش · ورزش" tvg-language="fas",صلح اسپورت (نامزد ۲)
+https://ayassport.776740.ir.cdn.ir/hls2/solhtv.m3u8
