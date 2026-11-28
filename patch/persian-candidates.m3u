@@ -167,3 +167,6 @@ https://media.parvizshahbazi.com/ganjehozour/Main_tv/playlist.m3u8
 http://iran620.com:1935/live/IranJewishTv/playlist.m3u8
 #EXTINF:-1 tvg-id="WiseHumanTv.ir" tvg-name="Wise Human TV" tvg-logo="https://raw.githubusercontent.com/shayanline/iptv-iran/main/assets/logos/WiseHumanTv.ir.png" group-title="مذهبی · سایر ادیان و معنوی" tvg-language="far" tvg-quality="FHD",انسان عاقل
 https://avr.host247.net/live/WiseHumanTv/playlist.m3u8
+# IRNA 24 alternative candidate from a public Enigma2 bouquet; keep separate until live media-segment validation passes.
+#EXTINF:-1 tvg-id="IRNA24.ir" tvg-name="IRNA 24 candidate" group-title="نامزدهای بررسی پخش" tvg-language="fas",ایرنا ۲۴ (نامزد جایگزین)
+https://irna-tv.icdndhcp.com/live/stream/index.m3u8
