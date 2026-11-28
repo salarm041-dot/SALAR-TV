@@ -698,6 +698,28 @@ fun SalarTvApp(isInPip: Boolean = false) {
             player.release()
         }
     }
+    LaunchedEffect(selected?.url, selected?.kind, useExternalPlayer) {
+        val radio = selected?.takeIf { it.kind == "رادیو" }
+        if (radio != null) {
+            if (useExternalPlayer) {
+                player.pause()
+                runCatching {
+                    val intent = Intent(Intent.ACTION_VIEW).apply {
+                        setDataAndType(Uri.parse(radio.url), "audio/*")
+                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    }
+                    context.startActivity(Intent.createChooser(intent, "انتخاب پخش‌کننده رادیو"))
+                }.onFailure {
+                    android.widget.Toast.makeText(context, "پخش‌کننده خارجی پیدا نشد؛ پخش‌کننده داخلی را انتخاب کنید.", android.widget.Toast.LENGTH_LONG).show()
+                    useExternalPlayer = false
+                }
+            } else {
+                player.setMediaItem(MediaItem.fromUri(radio.url))
+                player.prepare()
+                player.playWhenReady = true
+            }
+        }
+    }
 
     // PiP must render only the video surface. The normal app scaffold and all controls
     // are removed while the Activity is in picture-in-picture mode.
