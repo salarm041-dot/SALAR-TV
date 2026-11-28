@@ -1,0 +1,9 @@
+#EXTM3U
+#EXTINF:-1 tvg-id="ImamHusseinTV6.iq" group-title="زیارت آنلاین / عتبات",پخش زنده عتبات مقدسه — شبکه ۶ امام حسین
+https://live.imamhossaintv.com/live/ih6.m3u8
+#EXTINF:-1 tvg-id="AlkafeelShrineLive.iq" group-title="زیارت آنلاین / کربلا",پنجره الکفیل — پخش زنده حرم حضرت عباس و کربلا
+https://stream.alkafeel.net/live/alkafeel/rAa5PGot5/manifest.m3u8
+#EXTINF:-1 tvg-id="ImamHusseinTV1.iq" group-title="زیارت آنلاین / شبکه‌های مذهبی",شبکه امام حسین ۱ — فارسی
+https://live.imamhossaintv.com/live/ih1.m3u8
+#EXTINF:-1 tvg-id="ImamHusseinTV2.iq" group-title="زیارت آنلاین / شبکه‌های مذهبی",شبکه امام حسین ۲ — عربی
+https://live.imamhossaintv.com/live/ih2.m3u8
