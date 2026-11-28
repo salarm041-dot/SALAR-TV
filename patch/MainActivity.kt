@@ -316,23 +316,27 @@ fun SalarTvApp(isInPip: Boolean = false) {
                 channels[index] = channel.copy(country = "ایران", groupTitle = "صداوسیما / شبکه‌های استانی")
             }
         }
-        // Replace obsolete built-in pilgrimage links without touching user-added locations.
+        // Refresh bundled pilgrimage portals on every launch; preserve unrelated user-added sources.
         val obsoletePilgrimageUrls = setOf(
             "https://haram.razavi.ir/live",
             "https://imamhussain.gov.iq/english/live",
+            "https://imamhussain.gov.iq/persian/live",
             "https://en.imamali.net/live/",
+            "https://media.imamali.net/?id=326&sec=live",
             "https://imamhusseintv.com/en/live/6",
+            "https://www.youtube.com/@imamhussainlivestream/live",
             "https://www.youtube.com/embed/kYqGbBqmp8g?autoplay=1&playsinline=1",
-            "https://www.youtube.com/embed/9A1S0xAPVIs?autoplay=1&playsinline=1"
+            "https://www.youtube.com/embed/9A1S0xAPVIs?autoplay=1&playsinline=1",
+            "https://www.youtube.com/embed/live_stream?channel=UCos52azQNBgW63_9uDJoPDA&autoplay=1&playsinline=1",
+            "https://www.youtube.com/@SaudiSunnahTv/live"
         )
         channels.removeAll { it.country == "زیارت آنلاین" && it.url in obsoletePilgrimageUrls }
         val pilgrimage = listOf(
-            Channel("حرم مطهر رضوی — پخش زنده رسمی", "https://haram.razavi.ir/live", "زیارت آنلاین", "وب", groupTitle = "مشهد مقدس"),
-            Channel("حرم امام حسین (ع) — پخش زنده ۲۴ ساعته رسمی", "https://www.youtube.com/@imamhussainlivestream/live", "زیارت آنلاین", "وب", groupTitle = "کربلا"),
-            Channel("حرم امام حسین (ع) — پخش زنده وبگاه رسمی", "https://imamhussain.gov.iq/persian/live", "زیارت آنلاین", "وب", groupTitle = "کربلا"),
-            Channel("حرم مطهر امام علی (ع) — پخش زنده رسمی", "https://en.imamali.net/live/", "زیارت آنلاین", "وب", groupTitle = "نجف اشرف"),
-            Channel("مسجدالحرام مکه — پخش زنده قرآن TV", "https://www.youtube.com/embed/live_stream?channel=UCos52azQNBgW63_9uDJoPDA&autoplay=1&playsinline=1", "زیارت آنلاین", "وب", groupTitle = "مکه مکرمه"),
-            Channel("مسجدالنبی مدینه — پخش زنده ۲۴ ساعته شبکه السنة النبوية", "https://www.youtube.com/@SaudiSunnahTv/live", "زیارت آنلاین", "وب", groupTitle = "مدینه منوره")
+            Channel("حرم مطهر رضوی — پخش زنده رسمی ۲۴ ساعته", "https://haram.razavi.ir/live", "زیارت آنلاین", "وب", groupTitle = "مشهد مقدس"),
+            Channel("عتبات مقدسه عراق — کربلا، نجف، کاظمین و سامرا (پخش زنده ۲۴ ساعته)", "https://imamhusseintv.com/fa/live/6", "زیارت آنلاین", "وب", groupTitle = "کاظمین و سامرا"),
+            Channel("حرم مطهر امام علی (ع) — درگاه رسمی پخش زنده", "https://media.imamali.net/?id=326&sec=live", "زیارت آنلاین", "وب", groupTitle = "نجف اشرف"),
+            Channel("مسجدالحرام مکه — پخش زنده رسمی شبکه قرآن سعودی", "https://www.youtube.com/@SaudiQuranTv/live", "زیارت آنلاین", "وب", groupTitle = "مکه مکرمه"),
+            Channel("مسجدالنبی مدینه — درگاه رسمی شبکه السنة النبوية", "https://www.youtube.com/@SaudiSunnahTv/live", "زیارت آنلاین", "وب", groupTitle = "مدینه منوره")
         )
         val arabic = runCatching {
             context.assets.open("arabic-channels.m3u").bufferedReader().use { parseM3u(it.readText()) }
@@ -3254,7 +3258,7 @@ fun PilgrimagePage(savedChannels: List<Channel>, onPlay: (Channel) -> Unit, onAd
     var title by remember { mutableStateOf("") }
     var streamUrl by remember { mutableStateOf("") }
     var customPlace by remember { mutableStateOf("") }
-    val defaultPlaces = listOf("مشهد مقدس", "کربلا", "نجف اشرف", "مکه مکرمه", "مدینه منوره", "سایر اماکن مذهبی")
+    val defaultPlaces = listOf("مشهد مقدس", "کربلا", "نجف اشرف", "کاظمین و سامرا", "مکه مکرمه", "مدینه منوره", "سایر اماکن مذهبی")
     val savedPlaces = savedChannels.filter { it.country == "زیارت آنلاین" }.map { it.groupTitle }.filter { it.isNotBlank() }
     val places = (defaultPlaces + savedPlaces).distinct()
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
