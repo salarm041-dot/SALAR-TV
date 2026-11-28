@@ -30,23 +30,76 @@ internal object LiveWhisperEngine {
         return file.isFile && file.length() == MODEL_BYTES &&
             runCatching { sha256(file).equals(MODEL_SHA256, true) }.getOrDefault(false)
     }
-    fun downloadModel(context: Context): File {
+    fun downloadModel(context: Context, onProgress: (Long, Long) -> Unit = { _, _ -> }): File {
         val destination = modelFile(context)
-        if (isModelDownloaded(context)) return destination
+        if (isModelDownloaded(context)) { onProgress(MODEL_BYTES, MODEL_BYTES); return destination }
         val directory = destination.parentFile ?: error("مسیر ذخیره مدل نامعتبر است.")
         if (!directory.exists() && !directory.mkdirs()) error("ساخت پوشه مدل ناموفق بود.")
-        val temporary = File(directory, MODEL_FILE + ".part").apply { delete() }
-        val connection = (URL(MODEL_URL).openConnection() as HttpURLConnection).apply {
-            connectTimeout = 20000; readTimeout = 120000; instanceFollowRedirects = true
+        // Keep the partial file after network errors and resume with HTTP Range on the next attempt.
+        val temporary = File(directory, MODEL_FILE + ".part")
+        var lastError: Exception? = null
+        var completed = false
+        for (attempt in 1..3) {
+            val existing = if (temporary.isFile) temporary.length() else 0L
+            if (existing > MODEL_BYTES) temporary.delete()
+            val offset = if (temporary.isFile) temporary.length() else 0L
+            val connection = (URL(MODEL_URL).openConnection() as HttpURLConnection).apply {
+                connectTimeout = 30000
+                readTimeout = 45000
+                instanceFollowRedirects = true
+                setRequestProperty("Accept-Encoding", "identity")
+                if (offset > 0L) setRequestProperty("Range", "bytes=$offset-")
+            }
+            try {
+                connection.connect()
+                val code = connection.responseCode
+                if (code == HttpURLConnection.HTTP_REQUESTED_RANGE_NOT_SATISFIABLE && offset == MODEL_BYTES) {
+                    completed = true
+                    break
+                }
+                val append = offset > 0L && code == HttpURLConnection.HTTP_PARTIAL
+                if (append) {
+                    val range = connection.getHeaderField("Content-Range") ?: ""
+                    if (!range.startsWith("bytes $offset-")) error("سرور محدوده ادامه دانلود را نپذیرفت.")
+                } else if (code == HttpURLConnection.HTTP_OK) {
+                    // The host ignored Range; safely restart from byte zero.
+                    temporary.delete()
+                } else {
+                    error("سرور مدل پاسخ HTTP $code داد.")
+                }
+                val totalFromServer = if (append) {
+                    connection.getHeaderField("Content-Range")?.substringAfterLast('/')?.toLongOrNull()
+                } else connection.contentLengthLong.takeIf { it > 0L }
+                connection.inputStream.use { input ->
+                    FileOutputStream(temporary, append).use { output ->
+                        val buffer = ByteArray(256 * 1024)
+                        while (true) {
+                            val count = input.read(buffer)
+                            if (count < 0) break
+                            output.write(buffer, 0, count)
+                            onProgress(temporary.length(), totalFromServer ?: MODEL_BYTES)
+                        }
+                        output.fd.sync()
+                    }
+                }
+                completed = temporary.length() == MODEL_BYTES
+                if (completed) break
+                lastError = java.io.IOException("دانلود ناقص بود؛ " + temporary.length() + " از " + MODEL_BYTES + " بایت دریافت شد.")
+            } catch (e: Exception) {
+                lastError = e
+            } finally {
+                connection.disconnect()
+            }
+            if (attempt < 3) onProgress(temporary.length().coerceAtMost(MODEL_BYTES), MODEL_BYTES)
         }
-        try {
-            connection.connect()
-            if (connection.responseCode !in 200..299) error("دانلود مدل با کد " + connection.responseCode + " ناموفق بود.")
-            connection.inputStream.use { input -> FileOutputStream(temporary).use { output -> input.copyTo(output); output.fd.sync() } }
-        } catch (e: Exception) { temporary.delete(); throw e }
-        finally { connection.disconnect() }
-        if (!temporary.isFile || temporary.length() != MODEL_BYTES || !sha256(temporary).equals(MODEL_SHA256, true)) {
-            temporary.delete(); error("اعتبارسنجی حجم یا SHA-256 مدل ناموفق بود؛ نسخه قبلی حفظ شد.")
+        if (!completed || !temporary.isFile || temporary.length() != MODEL_BYTES) {
+            error("دانلود مدل کامل نشد (" + temporary.length() + " از " + MODEL_BYTES + " بایت). فایل ناقص نگه داشته شد تا دفعه بعد ادامه یابد. علت: " +
+                (lastError?.localizedMessage ?: "قطع ارتباط با سرور"))
+        }
+        onProgress(MODEL_BYTES, MODEL_BYTES)
+        if (!sha256(temporary).equals(MODEL_SHA256, true)) {
+            temporary.delete()
+            error("فایل دریافتی با نسخه اصلی مطابقت ندارد؛ برای امنیت حذف شد. دوباره دانلود کنید.")
         }
         val backup = File(directory, MODEL_FILE + ".previous")
         backup.delete()
