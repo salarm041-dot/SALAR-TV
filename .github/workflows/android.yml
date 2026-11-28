@@ -244,7 +244,7 @@ jobs:
           for item in good:
               verified.extend([item["meta"], item["url"]])
           pathlib.Path("verified-arabic-channels.m3u").write_text(
-              "\\n".join(verified) + "\\n", encoding="utf-8")
+              "\n".join(verified) + "\n", encoding="utf-8")
           print(f"ARABIC AUDIT: {len(good)}/{len(results)} streams returned real media segments")
           print("COUNTRY COUNTS:", json.dumps(country_counts, ensure_ascii=False))
           for item in results:
