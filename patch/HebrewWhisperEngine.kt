@@ -13,6 +13,7 @@ import java.net.URL
 /** One multilingual Whisper model; the speech language is detected automatically. */
 internal object LiveWhisperEngine {
     private const val MODEL_URL = "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-tiny.bin"
+    private const val MODEL_MIRROR_URL = "https://huffingface.co/ggerganov/whisper.cpp/resolve/main/ggml-tiny.bin"
     private const val MODEL_FILE = "ggml-tiny.bin"
     private const val MODEL_BYTES = 77691713L
     private const val MODEL_SHA256 = "be07e048e1e599ad46341c8d2a135645097a538221678b7acdd1b1919c6e1b21"
@@ -39,11 +40,12 @@ internal object LiveWhisperEngine {
         val temporary = File(directory, MODEL_FILE + ".part")
         var lastError: Exception? = null
         var completed = false
-        for (attempt in 1..3) {
+        for (attempt in 1..6) {
             val existing = if (temporary.isFile) temporary.length() else 0L
             if (existing > MODEL_BYTES) temporary.delete()
             val offset = if (temporary.isFile) temporary.length() else 0L
-            val connection = (URL(MODEL_URL).openConnection() as HttpURLConnection).apply {
+            val sourceUrl = if (attempt <= 3) MODEL_URL else MODEL_MIRROR_URL
+            val connection = (URL(sourceUrl).openConnection() as HttpURLConnection).apply {
                 connectTimeout = 30000
                 readTimeout = 45000
                 instanceFollowRedirects = true
@@ -90,7 +92,7 @@ internal object LiveWhisperEngine {
             } finally {
                 connection.disconnect()
             }
-            if (attempt < 3) onProgress(temporary.length().coerceAtMost(MODEL_BYTES), MODEL_BYTES)
+            if (attempt < 6) onProgress(temporary.length().coerceAtMost(MODEL_BYTES), MODEL_BYTES)
         }
         if (!completed || !temporary.isFile || temporary.length() != MODEL_BYTES) {
             error("دانلود مدل کامل نشد (" + temporary.length() + " از " + MODEL_BYTES + " بایت). فایل ناقص نگه داشته شد تا دفعه بعد ادامه یابد. علت: " +
