@@ -2452,6 +2452,12 @@ fun ChannelList(channels: List<Channel>, onSelect: (Channel) -> Unit, onFavorite
                     leadingIcon = { Icon(Icons.Default.Search, null) }
                 )
             }
+            item(key = "channel_reorder_hint") {
+                Text(
+                    "برای مرتب‌کردن شبکه‌ها از فلش‌های بالا و پایین کنار هر شبکه استفاده کنید؛ ترتیب دلخواه روی همین دستگاه ذخیره می‌شود.",
+                    color = MutedText, fontSize = 10.sp, modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp)
+                )
+            }
             if (visibleChannels.isEmpty()) item { Text("شبکه‌ای با این عبارت پیدا نشد.", color = SecondaryText) }
             sections.forEach { (sectionTitle, sectionChannels) ->
                 item(key = "section_${sectionTitle}") {
