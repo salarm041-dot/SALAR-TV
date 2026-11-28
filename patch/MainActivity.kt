@@ -314,6 +314,13 @@ fun SalarTvApp(isInPip: Boolean = false) {
         val bundled = runCatching {
             context.assets.open("channels.m3u").bufferedReader().use { parseM3u(it.readText()) }
         }.getOrDefault(emptyList())
+        // Migrate older installs: West Azerbaijan is an Iranian provincial network, not Azerbaijan country TV.
+        channels.indices.forEach { index ->
+            val channel = channels[index]
+            if (channel.name.contains("آذربایجان غربی") && channel.groupTitle.contains("استانی")) {
+                channels[index] = channel.copy(country = "ایران", groupTitle = "صداوسیما / شبکه‌های استانی")
+            }
+        }
         // Replace obsolete built-in pilgrimage links without touching user-added locations.
         val obsoletePilgrimageUrls = setOf(
             "https://haram.razavi.ir/live",
@@ -2368,7 +2375,35 @@ fun ChannelList(channels: List<Channel>, onSelect: (Channel) -> Unit, onFavorite
                 onEdit: (Channel) -> Unit = {}, onDelete: (Channel) -> Unit = {},
                 onRefresh: (() -> Unit)? = null, isRefreshing: Boolean = false, lastRefresh: String = "",
                 largeCards: Boolean = false) {
+    val context = LocalContext.current
+    val orderPrefs = remember { context.getSharedPreferences("salar_tv_channel_order", 0) }
+    var orderRevision by remember { mutableIntStateOf(0) }
     var searchQuery by remember { mutableStateOf("") }
+
+    fun orderedSection(sectionTitle: String, sectionChannels: List<Channel>): List<Channel> {
+        orderRevision
+        val saved = runCatching {
+            val json = JSONArray(orderPrefs.getString("order:$sectionTitle", "[]") ?: "[]")
+            List(json.length()) { json.optString(it) }
+        }.getOrDefault(emptyList())
+        val ranks = saved.withIndex().associate { it.value to it.index }
+        return sectionChannels.sortedWith(
+            compareBy<Channel> { ranks[it.url] ?: Int.MAX_VALUE }
+                .thenBy { channelSortOrder(it) }
+                .thenBy { it.name.lowercase(Locale.ROOT) }
+        )
+    }
+
+    fun moveInSection(sectionTitle: String, sectionChannels: List<Channel>, channel: Channel, direction: Int) {
+        if (searchQuery.isNotBlank()) return
+        val ordered = orderedSection(sectionTitle, sectionChannels).toMutableList()
+        val from = ordered.indexOfFirst { it.url == channel.url }
+        val to = from + direction
+        if (from < 0 || to !in ordered.indices) return
+        java.util.Collections.swap(ordered, from, to)
+        orderPrefs.edit().putString("order:$sectionTitle", JSONArray(ordered.map { it.url }).toString()).apply()
+        orderRevision++
+    }
     if (channels.isEmpty()) {
         Column(Modifier.fillMaxWidth().padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -2436,9 +2471,7 @@ fun ChannelList(channels: List<Channel>, onSelect: (Channel) -> Unit, onFavorite
                     Divider(color = Gold.copy(alpha = 0.28f))
                 }
                 items(
-                    sectionChannels.sortedWith(
-                        compareBy<Channel> { channelSortOrder(it) }.thenBy { it.name.lowercase(Locale.ROOT) }
-                    ).chunked(if (largeCards) 2 else 1),
+                    orderedSection(sectionTitle, sectionChannels).chunked(if (largeCards) 2 else 1),
                     key = { rowChannels -> rowChannels.first().url }
                 ) { rowChannels ->
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -2476,6 +2509,16 @@ fun ChannelList(channels: List<Channel>, onSelect: (Channel) -> Unit, onFavorite
                                             horizontalArrangement = Arrangement.SpaceEvenly,
                                             verticalAlignment = Alignment.CenterVertically
                                         ) {
+                                            val position = orderedSection(sectionTitle, sectionChannels).indexOfFirst { it.url == c.url }
+                                            IconButton(onClick = { moveInSection(sectionTitle, sectionChannels, c, -1) },
+                                                enabled = position > 0 && searchQuery.isBlank(), modifier = Modifier.size(30.dp)) {
+                                                Icon(Icons.Default.KeyboardArrowUp, "انتقال به بالا", tint = Gold, modifier = Modifier.size(19.dp))
+                                            }
+                                            IconButton(onClick = { moveInSection(sectionTitle, sectionChannels, c, 1) },
+                                                enabled = position >= 0 && position < sectionChannels.size - 1 && searchQuery.isBlank(),
+                                                modifier = Modifier.size(30.dp)) {
+                                                Icon(Icons.Default.KeyboardArrowDown, "انتقال به پایین", tint = Gold, modifier = Modifier.size(19.dp))
+                                            }
                                             IconButton(onClick = { onFavorite(c) }, modifier = Modifier.size(30.dp)) {
                                                 Icon(Icons.Default.Favorite, "علاقه‌مندی",
                                                     tint = if (c.favorite) Gold else MutedText, modifier = Modifier.size(17.dp))
@@ -2505,6 +2548,15 @@ fun ChannelList(channels: List<Channel>, onSelect: (Channel) -> Unit, onFavorite
                                                 if (c.vpnRequired) VpnBadge()
                                             }
                                             Text("${c.country} • ${c.kind}", color = MutedText, fontSize = 11.sp)
+                                        }
+                                        val position = orderedSection(sectionTitle, sectionChannels).indexOfFirst { it.url == c.url }
+                                        IconButton(onClick = { moveInSection(sectionTitle, sectionChannels, c, -1) },
+                                            enabled = position > 0 && searchQuery.isBlank()) {
+                                            Icon(Icons.Default.KeyboardArrowUp, "انتقال به بالا", tint = Gold)
+                                        }
+                                        IconButton(onClick = { moveInSection(sectionTitle, sectionChannels, c, 1) },
+                                            enabled = position >= 0 && position < sectionChannels.size - 1 && searchQuery.isBlank()) {
+                                            Icon(Icons.Default.KeyboardArrowDown, "انتقال به پایین", tint = Gold)
                                         }
                                         IconButton(onClick = { onFavorite(c) }) {
                                             Icon(Icons.Default.Favorite, null, tint = if (c.favorite) Gold else MutedText)
@@ -3835,13 +3887,13 @@ private fun parseM3u(text: String): List<Channel> {
                 "فرانسه" in meta || "france" in meta || "fr/" in meta -> "فرانسه"
                 "آلمان" in meta || "germany" in meta || "de/" in meta -> "آلمان"
                 "ماهواره" in meta || "satellite" in meta || "خارج از ایران" in meta || "فارسی‌زبان خارج" in meta || "فارسی زبان خارج" in meta -> "ایران"
-                "azerbaijan" in meta || "azərbaycan" in meta || "آذربایجان" in meta || "az/" in meta -> "آذربایجان"
-                "turkey" in meta || "turkiye" in meta || "türkiye" in meta || "ترکیه" in meta || "tr/" in meta -> "ترکیه"
                 "صداوسیما" in meta || "صدا و سیما" in meta ||
                     "شبکه‌های استانی" in meta || "شبکه های استانی" in meta ||
                     "شبکه‌های سراسری" in meta || "شبکه های سراسری" in meta ||
                     "شبکه‌های برون‌مرزی" in meta || "شبکه های برون مرزی" in meta ||
                     "irib" in meta || "iran" in meta || "ایران" in meta || "ir/" in meta -> "ایران"
+                "azerbaijan" in meta || "azərbaycan" in meta || "آذربایجان" in meta || "az/" in meta -> "آذربایجان"
+                "turkey" in meta || "turkiye" in meta || "türkiye" in meta || "ترکیه" in meta || "tr/" in meta -> "ترکیه"
                 "saudi" in meta || "عربستان" in meta || "sa/" in meta -> "عربستان"
                 "uae" in meta || "emirates" in meta || "امارات" in meta || "ae/" in meta -> "امارات"
                 "qatar" in meta || "قطر" in meta || "qa/" in meta -> "قطر"
