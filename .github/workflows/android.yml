@@ -273,6 +273,16 @@ jobs:
             echo "Arabic verification output missing; retaining the existing playlist."
           fi
 
+      - name: Render approved gold globe logo for Android launcher and splash
+        run: |
+          python3 -m pip install --quiet cairosvg
+          mkdir -p generated-logo
+          python3 - <<'PY'
+          import cairosvg
+          cairosvg.svg2png(url="patch/salar_tv_logo.svg", write_to="generated-logo/salar_tv_logo.png", output_width=512, output_height=512)
+          PY
+          install -D generated-logo/salar_tv_logo.png "$PROJECT_DIR/app/src/main/res/drawable-nodpi/salar_tv_logo.png"
+
       - name: Apply corrected app source and recording module
         run: |
           install -D patch/MainActivity.kt "$PROJECT_DIR/app/src/main/java/com/salar/tv/MainActivity.kt"
