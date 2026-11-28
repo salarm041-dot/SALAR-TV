@@ -269,6 +269,7 @@ fun SalarTvApp(isInPip: Boolean = false) {
     val prefs = remember { context.getSharedPreferences("salar_tv", 0) }
     var appFontScale by remember { mutableFloatStateOf(prefs.getFloat("font_scale", 1f).coerceIn(0.85f, 1.3f)) }
     var weakInternetMode by remember { mutableStateOf(prefs.getBoolean("weak_internet_mode", false)) }
+    var nonIranChannelStyle by remember { mutableStateOf(prefs.getString("non_iran_channel_style", "cards") ?: "cards") }
     val channels = remember {
         mutableStateListOf<Channel>().apply {
             val raw = prefs.getString("channels", "[]") ?: "[]"
@@ -1610,6 +1611,11 @@ fun SalarTvApp(isInPip: Boolean = false) {
                         onFontScaleChange = { scale ->
                             appFontScale = scale.coerceIn(0.85f, 1.3f)
                             prefs.edit().putFloat("font_scale", appFontScale).apply()
+                        },
+                        nonIranChannelStyle = nonIranChannelStyle,
+                        onNonIranChannelStyleChange = { style ->
+                            nonIranChannelStyle = style
+                            prefs.edit().putString("non_iran_channel_style", style).apply()
                         }
                     )
                     "قفل کودک" -> ChildLockPage(
@@ -1697,7 +1703,8 @@ fun SalarTvApp(isInPip: Boolean = false) {
                         ChannelList(filtered, onSelect = { selectChannel(it) },
                             onFavorite = { c -> toggleFavorite(channels, c, ::saveChannels) },
                             onEdit = { editingChannel = it }, onDelete = { c -> channels.removeAll { it.url == c.url }; saveChannels() },
-                            onRefresh = { refreshChannels("تلویزیون") }, isRefreshing = isRefreshingChannels, lastRefresh = lastChannelRefresh)
+                            onRefresh = { refreshChannels("تلویزیون") }, isRefreshing = isRefreshingChannels, lastRefresh = lastChannelRefresh,
+                            largeCards = nonIranChannelStyle == "cards")
                     }
                     "رادیو" -> RadioChannelsPage(
                         channels = channels.filter { it.kind == "رادیو" },
@@ -3452,7 +3459,9 @@ fun ChildLockPage(
 fun SettingsPage(weakInternetMode: Boolean, onWeakInternetModeChange: (Boolean) -> Unit,
                  appLanguage: String, onAppLanguageChange: (String) -> Unit,
                  themeMode: String, onThemeModeChange: (String) -> Unit, onChildLock: () -> Unit,
-                 fontScale: Float, onFontScaleChange: (Float) -> Unit) {
+                 fontScale: Float, onFontScaleChange: (Float) -> Unit,
+                 nonIranChannelStyle: String = "cards",
+                 onNonIranChannelStyleChange: (String) -> Unit = {}) {
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("salar_tv", 0) }
     var confirmDelete by remember { mutableStateOf(prefs.getBoolean("confirm_before_delete", true)) }
@@ -3502,6 +3511,25 @@ fun SettingsPage(weakInternetMode: Boolean, onWeakInternetModeChange: (Boolean) 
         }
         Divider(color = Gold.copy(alpha = 0.3f))
         Text("ظاهر و شخصی‌سازی", color = Gold, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+        Text("نمایش شبکه‌های کشورهای دیگر", color = TextMain, fontWeight = FontWeight.SemiBold)
+        Text("این انتخاب فقط روی فهرست شبکه‌های غیرایرانی اثر می‌گذارد؛ نمایش شبکه‌های ایران مستقل باقی می‌ماند.",
+            color = SecondaryText, fontSize = 11.sp)
+        listOf(
+            "cards" to "کارت تصویری با لوگوی بزرگ و امکانات زیر آن",
+            "list" to "فهرست فشرده و ردیفی"
+        ).forEach { (value, label) ->
+            Card(Modifier.fillMaxWidth().clickable { onNonIranChannelStyleChange(value) },
+                colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(12.dp)) {
+                Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(if (value == "cards") Icons.Default.GridView else Icons.Default.ViewList, null, tint = Gold)
+                    Spacer(Modifier.width(12.dp))
+                    Text(label, color = TextMain, modifier = Modifier.weight(1f), fontSize = 12.sp)
+                    RadioButton(selected = nonIranChannelStyle == value,
+                        onClick = { onNonIranChannelStyleChange(value) })
+                }
+            }
+        }
+        Divider(color = Gold.copy(alpha = 0.3f))
         Text("حالت نمایش", color = TextMain, fontWeight = FontWeight.SemiBold)
         listOf("dark" to "مشکی و طلایی براق", "light" to "روشن", "system" to "هماهنگ با دستگاه").forEach { (value, label) ->
             Card(Modifier.fillMaxWidth().clickable { onThemeModeChange(value) },
