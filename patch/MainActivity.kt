@@ -5,6 +5,7 @@ import android.net.Uri
 import android.provider.OpenableColumns
 import android.graphics.BitmapFactory
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.Canvas
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.clip
@@ -60,6 +61,8 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -90,6 +93,7 @@ import androidx.media3.ui.PlayerView
 import androidx.compose.ui.viewinterop.AndroidView
 import org.json.JSONArray
 import org.json.JSONObject
+import kotlin.math.sin
 
 private var Gold by mutableStateOf(Color(0xFFD6AD62))
 private var Background by mutableStateOf(Color(0xFF0B0D13))
@@ -193,24 +197,15 @@ private fun SalarTvLaunch(isInPip: Boolean, content: @Composable () -> Unit) {
         }
     }
     if (showSplash) {
-        val splashMotion = rememberInfiniteTransition(label = "salarSplash")
-        val pulse = splashMotion.animateFloat(
-            initialValue = 0.86f,
-            targetValue = 1.12f,
+        val waveMotion = rememberInfiniteTransition(label = "salarWater")
+        val wavePhase = waveMotion.animateFloat(
+            initialValue = 0f,
+            targetValue = (Math.PI * 2.0).toFloat(),
             animationSpec = infiniteRepeatable(
-                animation = tween(durationMillis = 780),
-                repeatMode = RepeatMode.Reverse
+                animation = tween(durationMillis = 2600, easing = androidx.compose.animation.core.LinearEasing),
+                repeatMode = RepeatMode.Restart
             ),
-            label = "logoPulse"
-        )
-        val tilt = splashMotion.animateFloat(
-            initialValue = -5f,
-            targetValue = 5f,
-            animationSpec = infiniteRepeatable(
-                animation = tween(durationMillis = 1500),
-                repeatMode = RepeatMode.Reverse
-            ),
-            label = "logoTilt"
+            label = "waterWavePhase"
         )
         Box(
             modifier = Modifier
@@ -220,41 +215,39 @@ private fun SalarTvLaunch(isInPip: Boolean, content: @Composable () -> Unit) {
         ) {
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center
+                verticalArrangement = Arrangement.Center,
+                modifier = Modifier.fillMaxWidth().padding(bottom = 78.dp)
             ) {
                 Image(
                     painter = painterResource(id = R.drawable.ic_salar_tv),
-                    contentDescription = "لوگوی کامل SALAR TV",
+                    contentDescription = "لوگوی ثابت SALAR TV",
                     contentScale = ContentScale.Fit,
-                    modifier = Modifier
-                        .size(148.dp)
-                        .padding(9.dp)
-                        .graphicsLayer {
-                            scaleX = pulse.value
-                            scaleY = pulse.value
-                            rotationZ = tilt.value
-                        }
+                    modifier = Modifier.size(190.dp).padding(5.dp)
                 )
-                Spacer(modifier = Modifier.height(22.dp))
-                Text(
-                    text = "SALAR TV",
-                    color = Color(0xFFE2B85F),
-                    fontSize = 29.sp,
-                    fontWeight = FontWeight.Bold
-                )
+                Spacer(modifier = Modifier.height(16.dp))
+                Text("SALAR TV", color = Color(0xFFE2B85F), fontSize = 29.sp, fontWeight = FontWeight.Bold)
+                Spacer(modifier = Modifier.height(8.dp))
+                Text("سید سالار موسوی ملکی", color = Color(0xFFF5F1E8), fontSize = 15.sp, fontWeight = FontWeight.Medium)
                 Spacer(modifier = Modifier.height(10.dp))
-                Text(
-                    text = "سید سالار موسوی ملکی",
-                    color = Color(0xFFF5F1E8),
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.Medium
-                )
-                Spacer(modifier = Modifier.height(12.dp))
-                Text(
-                    text = "نسخه ۱٫۰",
-                    color = Color(0xFFB9A477),
-                    fontSize = 12.sp
-                )
+                Text("نسخه ۱٫۰", color = Color(0xFFB9A477), fontSize = 12.sp)
+            }
+            Canvas(Modifier.fillMaxWidth().height(170.dp).align(Alignment.BottomCenter)) {
+                val phase = wavePhase.value
+                val waveColors = listOf(Color(0xFF9B712D).copy(alpha = 0.78f), Color(0xFFE4B95F).copy(alpha = 0.62f), Color(0xFF5C4828).copy(alpha = 0.82f))
+                val amplitudes = listOf(17f, 12f, 21f)
+                val baselines = listOf(size.height * 0.48f, size.height * 0.60f, size.height * 0.72f)
+                for (index in 0..2) {
+                    val path = Path()
+                    for (step in 0..100) {
+                        val x = size.width * step / 100f
+                        val y = baselines[index] + sin((step / 100f * Math.PI * 2.2 + phase * (if (index == 1) -1.15 else 1.0) + index * 1.25)).toFloat() * amplitudes[index]
+                        if (step == 0) path.moveTo(x, y) else path.lineTo(x, y)
+                    }
+                    path.lineTo(size.width, size.height)
+                    path.lineTo(0f, size.height)
+                    path.close()
+                    drawPath(path, waveColors[index])
+                }
             }
         }
     } else {
@@ -807,7 +800,7 @@ fun SalarTvApp(isInPip: Boolean = false) {
         Scaffold(
             containerColor = Background,
             topBar = {
-                if (page != "چندنمایی" && selected == null) {
+                if (page != "چندنمایی" && (selected == null || selected?.kind == "رادیو")) {
                     TopAppBar(
                         title = {
                             Column {
@@ -847,7 +840,7 @@ fun SalarTvApp(isInPip: Boolean = false) {
             }
         ) { padding ->
             Column(Modifier.padding(padding).fillMaxSize().then(if (page == "چندنمایی") Modifier else Modifier.padding(16.dp))) {
-                if (selected != null) {
+                if (selected != null && selected!!.kind != "رادیو") {
                     Row(
                         Modifier.fillMaxWidth().padding(bottom = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
@@ -1708,6 +1701,10 @@ fun SalarTvApp(isInPip: Boolean = false) {
                     }
                     "رادیو" -> RadioChannelsPage(
                         channels = channels.filter { it.kind == "رادیو" },
+                        selectedChannel = selected,
+                        isPlaying = selected?.kind == "رادیو" && player.isPlaying,
+                        onTogglePlay = { if (player.isPlaying) player.pause() else player.play() },
+                        onStop = { player.stop(); selected = null },
                         onSelect = { selectChannel(it) },
                         onFavorite = { c -> toggleFavorite(channels, c, ::saveChannels) },
                         onEdit = { editingChannel = it },
@@ -3977,6 +3974,10 @@ private fun parseM3u(text: String): List<Channel> {
 @Composable
 fun RadioChannelsPage(
     channels: List<Channel>,
+    selectedChannel: Channel?,
+    isPlaying: Boolean,
+    onTogglePlay: () -> Unit,
+    onStop: () -> Unit,
     onSelect: (Channel) -> Unit,
     onFavorite: (Channel) -> Unit,
     onEdit: (Channel) -> Unit,
@@ -3986,71 +3987,104 @@ fun RadioChannelsPage(
     lastRefresh: String
 ) {
     var query by remember { mutableStateOf("") }
-    val filtered = channels.filter { it.name.contains(query, ignoreCase = true) || it.groupTitle.contains(query, ignoreCase = true) }
-    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    var selectedCategory by remember { mutableStateOf("همه") }
+    val categories = listOf("همه", "سراسری", "استانی", "بین‌المللی", "فارسی‌زبان خارج ایران")
+    fun categoryOf(channel: Channel): String = when {
+        channel.country == "ایران" && (channel.groupTitle.contains("استانی") || channel.groupTitle.contains("استان")) -> "استانی"
+        channel.country == "ایران" -> "سراسری"
+        channel.country.contains("خارج") || channel.country.contains("فارسی") || channel.groupTitle.contains("فارسی‌زبان") -> "فارسی‌زبان خارج ایران"
+        else -> "بین‌المللی"
+    }
+    val filtered = channels.filter {
+        (selectedCategory == "همه" || categoryOf(it) == selectedCategory) &&
+            (it.name.contains(query, ignoreCase = true) || it.groupTitle.contains(query, ignoreCase = true) || it.country.contains(query, ignoreCase = true))
+    }
+    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text("رادیو زنده", color = TextMain, fontSize = 23.sp, fontWeight = FontWeight.ExtraBold)
-                Text("\${filtered.size} ایستگاه رادیویی • پخش زنده", color = SecondaryText, fontSize = 11.sp)
+                Text("رادیو آنلاین", color = TextMain, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold)
+                Text("${filtered.size} ایستگاه • صدای زنده", color = SecondaryText, fontSize = 11.sp)
             }
-            Surface(shape = RoundedCornerShape(16.dp), color = Panel) {
-                Icon(Icons.Default.GraphicEq, null, tint = Gold, modifier = Modifier.padding(12.dp).size(28.dp))
-            }
-        }
-        Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(20.dp)) {
-            Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Default.Radio, null, tint = Gold, modifier = Modifier.size(32.dp))
-                Spacer(Modifier.width(12.dp))
-                Column(Modifier.weight(1f)) {
-                    Text("صدای زنده، همیشه همراه", color = TextMain, fontWeight = FontWeight.Bold)
-                    Text("شبکه‌های سراسری، استانی و فارسی‌زبان", color = SecondaryText, fontSize = 11.sp)
-                }
-                Icon(Icons.Default.Waves, null, tint = Gold, modifier = Modifier.size(26.dp))
+            Surface(shape = RoundedCornerShape(18.dp), color = Panel, border = androidx.compose.foundation.BorderStroke(1.dp, Gold.copy(alpha = 0.35f))) {
+                Icon(Icons.Default.GraphicEq, null, tint = Gold, modifier = Modifier.padding(12.dp).size(30.dp))
             }
         }
         OutlinedTextField(
-            value = query, onValueChange = { query = it },
-            modifier = Modifier.fillMaxWidth(),
-            singleLine = true,
-            leadingIcon = { Icon(Icons.Default.Search, null) },
-            placeholder = { Text("جست‌وجوی شبکه رادیویی") }
+            value = query, onValueChange = { query = it }, modifier = Modifier.fillMaxWidth(),
+            singleLine = true, leadingIcon = { Icon(Icons.Default.Search, null) },
+            placeholder = { Text("جست‌وجوی ایستگاه رادیویی") }
         )
-        Button(onClick = onRefresh, enabled = !isRefreshing, modifier = Modifier.fillMaxWidth(),
-            colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = Color.Black)) {
-            if (isRefreshing) CircularProgressIndicator(Modifier.size(18.dp), color = Color.Black, strokeWidth = 2.dp)
-            else Icon(Icons.Default.Sync, null)
-            Spacer(Modifier.width(8.dp))
-            Text(if (isRefreshing) "در حال دریافت فهرست..." else "بروزرسانی شبکه‌های رادیویی")
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+            items(categories) { category ->
+                FilterChip(
+                    selected = selectedCategory == category,
+                    onClick = { selectedCategory = category },
+                    label = { Text(category, fontSize = 11.sp) },
+                    colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Gold, selectedLabelColor = Color.Black)
+                )
+            }
         }
-        if (lastRefresh.isNotBlank()) Text("آخرین بروزرسانی موفق: $lastRefresh", color = MutedText, fontSize = 10.sp)
-        LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-            items(filtered, key = { it.url }) { channel ->
-                Card(colors = CardDefaults.cardColors(containerColor = Panel),
-                    shape = RoundedCornerShape(17.dp),
-                    border = androidx.compose.foundation.BorderStroke(1.dp, Gold.copy(alpha = 0.22f))) {
-                    Row(Modifier.fillMaxWidth().clickable { onSelect(channel) }.padding(12.dp),
-                        verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.size(54.dp).background(
-                            androidx.compose.ui.graphics.Brush.linearGradient(listOf(Gold.copy(alpha = 0.35f), Color(0xFF202B3A))),
-                            RoundedCornerShape(15.dp)), contentAlignment = Alignment.Center) {
-                            ChannelLogo(channel.logoUrl, "رادیو", 42.dp)
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text("ایستگاه‌ها", color = Gold, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+            Text("${channels.size} ایستگاه", color = MutedText, fontSize = 10.sp)
+            IconButton(onClick = onRefresh, enabled = !isRefreshing) {
+                if (isRefreshing) CircularProgressIndicator(Modifier.size(19.dp), color = Gold, strokeWidth = 2.dp)
+                else Icon(Icons.Default.Refresh, "بروزرسانی", tint = Gold)
+            }
+        }
+        if (lastRefresh.isNotBlank()) Text("آخرین بروزرسانی: $lastRefresh", color = MutedText, fontSize = 10.sp)
+        LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            items(filtered.chunked(2), key = { row -> row.first().url }) { row ->
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    row.forEach { channel ->
+                        Card(
+                            modifier = Modifier.weight(1f).height(174.dp).clickable { onSelect(channel) },
+                            colors = CardDefaults.cardColors(containerColor = Panel),
+                            shape = RoundedCornerShape(19.dp),
+                            border = androidx.compose.foundation.BorderStroke(1.dp, Gold.copy(alpha = 0.30f))
+                        ) {
+                            Box(Modifier.fillMaxSize().padding(10.dp)) {
+                                Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                                    ChannelLogo(channel.logoUrl, "رادیو", 68.dp)
+                                    Spacer(Modifier.height(8.dp))
+                                    Text(channel.name, color = TextMain, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                                    Text(channel.groupTitle.ifBlank { channel.country.ifBlank { "رادیو زنده" } }, color = SecondaryText, fontSize = 9.sp, maxLines = 1)
+                                    Spacer(Modifier.height(5.dp))
+                                    Icon(Icons.Default.PlayCircleFilled, null, tint = Gold, modifier = Modifier.size(27.dp))
+                                }
+                                IconButton(onClick = { onFavorite(channel) }, modifier = Modifier.align(Alignment.TopEnd).size(28.dp)) {
+                                    Icon(if (channel.favorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder, null,
+                                        tint = if (channel.favorite) Gold else MutedText, modifier = Modifier.size(17.dp))
+                                }
+                            }
                         }
-                        Spacer(Modifier.width(12.dp))
-                        Column(Modifier.weight(1f)) {
-                            Text(channel.name, color = TextMain, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                            Text(channel.groupTitle.ifBlank { "رادیو زنده" }, color = SecondaryText, fontSize = 10.sp)
-                        }
-                        IconButton(onClick = { onFavorite(channel) }) {
-                            Icon(if (channel.favorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
-                                null, tint = if (channel.favorite) Gold else MutedText)
-                        }
-                        IconButton(onClick = { onSelect(channel) }) {
-                            Icon(Icons.Default.PlayCircleFilled, null, tint = Gold, modifier = Modifier.size(32.dp))
-                        }
+                    }
+                    if (row.size == 1) Spacer(Modifier.weight(1f))
+                }
+            }
+            if (filtered.isEmpty()) item { Text("ایستگاهی با این فیلتر پیدا نشد.", color = SecondaryText) }
+        }
+        if (selectedChannel?.kind == "رادیو") {
+            Card(
+                colors = CardDefaults.cardColors(containerColor = Color(0xFF211B10)),
+                shape = RoundedCornerShape(20.dp),
+                border = androidx.compose.foundation.BorderStroke(1.dp, Gold.copy(alpha = 0.65f))
+            ) {
+                Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    ChannelLogo(selectedChannel.logoUrl, "رادیو", 48.dp)
+                    Spacer(Modifier.width(10.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(selectedChannel.name, color = TextMain, fontWeight = FontWeight.Bold, fontSize = 13.sp, maxLines = 1)
+                        Text("اکنون در حال پخش", color = Gold, fontSize = 10.sp)
+                    }
+                    IconButton(onClick = onTogglePlay) {
+                        Icon(if (isPlaying) Icons.Default.PauseCircleFilled else Icons.Default.PlayCircleFilled, null, tint = Gold, modifier = Modifier.size(34.dp))
+                    }
+                    IconButton(onClick = onStop) {
+                        Icon(Icons.Default.StopCircle, "توقف پخش", tint = SecondaryText, modifier = Modifier.size(28.dp))
                     }
                 }
             }
-            if (filtered.isEmpty()) item { Text("ایستگاهی پیدا نشد؛ فهرست را بروزرسانی یا منبعی اضافه کنید.", color = SecondaryText) }
         }
     }
 }
