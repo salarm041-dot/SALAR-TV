@@ -336,7 +336,11 @@ fun SalarTvApp(isInPip: Boolean = false) {
             Channel("عتبات مقدسه عراق — کربلا، نجف، کاظمین و سامرا (پخش زنده ۲۴ ساعته)", "https://imamhusseintv.com/fa/live/6", "زیارت آنلاین", "وب", groupTitle = "کاظمین و سامرا"),
             Channel("حرم مطهر امام علی (ع) — درگاه رسمی پخش زنده", "https://media.imamali.net/?id=326&sec=live", "زیارت آنلاین", "وب", groupTitle = "نجف اشرف"),
             Channel("مسجدالحرام مکه — پخش زنده رسمی شبکه قرآن سعودی", "https://www.youtube.com/@SaudiQuranTv/live", "زیارت آنلاین", "وب", groupTitle = "مکه مکرمه"),
-            Channel("مسجدالنبی مدینه — درگاه رسمی شبکه السنة النبوية", "https://www.youtube.com/@SaudiSunnahTv/live", "زیارت آنلاین", "وب", groupTitle = "مدینه منوره")
+            Channel("مسجدالنبی مدینه — درگاه رسمی شبکه السنة النبوية", "https://www.youtube.com/@SaudiSunnahTv/live", "زیارت آنلاین", "وب", groupTitle = "مدینه منوره"),
+            // Direct HLS streams: audited on 2026-11-28 (master + real media segments).
+            Channel("پخش زنده عتبات مقدسه — شبکه ۶ امام حسین", "https://live.imamhossaintv.com/live/ih6.m3u8", "زیارت آنلاین", "تلویزیون", groupTitle = "کربلا، نجف، کاظمین و سامرا"),
+            Channel("شبکه امام حسین ۱ — فارسی", "https://live.imamhossaintv.com/live/ih1.m3u8", "زیارت آنلاین", "تلویزیون", groupTitle = "شبکه‌های مذهبی"),
+            Channel("شبکه امام حسین ۲ — عربی", "https://live.imamhossaintv.com/live/ih2.m3u8", "زیارت آنلاین", "تلویزیون", groupTitle = "شبکه‌های مذهبی")
         )
         val arabic = runCatching {
             context.assets.open("arabic-channels.m3u").bufferedReader().use { parseM3u(it.readText()) }
