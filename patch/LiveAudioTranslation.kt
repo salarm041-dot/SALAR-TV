@@ -312,18 +312,30 @@ internal fun LiveAudioTranslationOverlay(modifier: Modifier = Modifier, onTransl
     fun startCapture() {
         if (preparing || active) return
         if (Build.VERSION.SDK_INT < 29) { status = "دریافت صدای داخلی به اندروید ۱۰ یا بالاتر نیاز دارد."; return }
-        if (!LiveWhisperEngine.isModelDownloaded(context)) { status = "ابتدا مدل چندزبانه را دانلود کنید."; return }
-        preparing = true; status = "در حال بارگذاری مدل چندزبانه…"
+        preparing = true
+        status = if (LiveWhisperEngine.isModelDownloaded(context))
+            "در حال بارگذاری مدل گفتار…"
+        else "مدل گفتار موجود نیست؛ در حال دانلود خودکار مدل چندزبانه (حدود ۷۸ مگابایت)…"
         Thread({
             try {
+                // A single Start action now provisions the offline ASR model when needed.
+                // This path is independent of whether the selected TV stream carries captions.
+                if (!LiveWhisperEngine.isModelDownloaded(context)) {
+                    LiveWhisperEngine.downloadModel(context)
+                }
                 val loaded = runBlocking { LiveWhisperEngine.loadModel(context) }
                 handler.post {
-                    model = loaded; preparing = false
+                    model = loaded
+                    preparing = false
+                    status = "مدل آماده شد؛ اجازه دریافت صدای همین برنامه را تأیید کن."
                     val manager = context.getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
                     projectionLauncher.launch(manager.createScreenCaptureIntent())
                 }
             } catch (e: Exception) {
-                handler.post { preparing = false; status = "بارگذاری مدل ناموفق بود: " + (e.localizedMessage ?: e.javaClass.simpleName) }
+                handler.post {
+                    preparing = false
+                    status = "آماده‌سازی زیرنویس هوشمند ناموفق بود: " + (e.localizedMessage ?: e.javaClass.simpleName)
+                }
             }
         }, "SalarTvWhisperLoader").apply { isDaemon = true; start() }
     }
@@ -355,11 +367,11 @@ internal fun LiveAudioTranslationOverlay(modifier: Modifier = Modifier, onTransl
                     }
                 }, "SalarTvWhisperDownload").apply { isDaemon = true; start() }
             }) { Text("دانلود مدل چندزبانه", fontSize = 10.sp) }
-            Button(enabled = !preparing && (active || LiveWhisperEngine.isModelDownloaded(context)), onClick = {
+            Button(enabled = !preparing, onClick = {
                 if (active) { stopCapture(); status = "ترجمه گفتار متوقف شد." }
                 else if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED) startCapture()
                 else permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
-            }) { Text(if (active) "توقف" else if (preparing) "آماده‌سازی…" else "شروع") }
+            }) { Text(if (active) "توقف" else if (preparing) "آماده‌سازی…" else "شروع زیرنویس هوشمند") }
         }
         if (translated.isNotBlank()) Text(translated, color = Color.White, fontSize = 13.sp)
         Text(status, color = Color(0xFFE0E0E0), fontSize = 10.sp)
