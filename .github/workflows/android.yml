@@ -1390,7 +1390,27 @@ jobs:
             adb shell am force-stop com.salar.tv || true
             adb shell am start -W -n com.salar.tv/.MainActivity
             sleep 15
-            adb shell pidof com.salar.tv
-            adb logcat -d -t 5000 > startup-log.txt
-            if ! grep -Eq "FATAL EXCEPTION|Process: com.salar.tv" startup-log.txt; then echo "Android 11 emulator launch smoke test passed"; else echo "App crashed during startup smoke test"; exit 1; fi
+            # Capture logcat before checking the process: pidof exits non-zero on a crash,
+            # and set -e previously stopped the script before preserving the crash details.
+            adb logcat -d -t 8000 > startup-log.txt
+            if adb shell pidof com.salar.tv >/dev/null 2>&1; then
+              echo "App process is still running after startup"
+            else
+              echo "App process exited after launch; crash details follow"
+              grep -E -i "FATAL EXCEPTION|AndroidRuntime|Process: com\\.salar\\.tv|Caused by:|Exception|Unable to start activity" startup-log.txt | tail -n 160 || true
+              exit 1
+            fi
+            if grep -Eq "FATAL EXCEPTION|Process: com.salar.tv" startup-log.txt; then
+              echo "App crash detected in Android logcat"
+              grep -E -i "FATAL EXCEPTION|AndroidRuntime|Process: com\\.salar\\.tv|Caused by:" startup-log.txt | tail -n 160 || true
+              exit 1
+            fi
+            echo "Android 11 emulator launch smoke test passed"
+      - name: Upload Android startup logcat
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: SALAR-TV-Android-Startup-Logcat
+          path: startup-log.txt
+          if-no-files-found: ignore
 
