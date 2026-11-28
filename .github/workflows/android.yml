@@ -140,6 +140,126 @@ jobs:
           path: world-stream-report.json
           if-no-files-found: ignore
 
+      - name: Audit Arabic TV streams and real media segments
+        id: arabic_stream_audit
+        continue-on-error: true
+        run: |
+          python3 - <<'PY'
+          import concurrent.futures, json, pathlib, re, time, urllib.request, urllib.error
+          from urllib.parse import urljoin
+
+          source = pathlib.Path("patch/arabic-channels.m3u")
+          lines = source.read_text(encoding="utf-8-sig", errors="replace").splitlines()
+          entries = []
+          meta = None
+          for raw in lines:
+              line = raw.strip()
+              if line.startswith("#EXTINF"):
+                  meta = line
+              elif line.startswith(("http://", "https://")) and meta:
+                  group = re.search(r'group-title="([^"]*)"', meta, re.I)
+                  entries.append({"name": meta.split(",", 1)[-1].strip(),
+                                  "country": group.group(1).split("/", 1)[0].strip() if group else "نامشخص",
+                                  "meta": meta, "url": line})
+                  meta = None
+
+          headers = {"User-Agent": "Mozilla/5.0 (Linux; Android 11) SALAR-TV-Arabic-Audit/1.0",
+                     "Accept": "application/vnd.apple.mpegurl,application/x-mpegURL,*/*"}
+
+          def fetch(url, byte_range=None):
+              h = dict(headers)
+              if byte_range:
+                  h["Range"] = byte_range
+              req = urllib.request.Request(url, headers=h)
+              with urllib.request.urlopen(req, timeout=12) as response:
+                  return response.status, response.headers.get("Content-Type", ""), response.read(256 * 1024)
+
+          def test(url):
+              try:
+                  status, ctype, data = fetch(url)
+                  body = data.decode("utf-8", "replace")
+                  if status not in (200, 206) or "#EXTM3U" not in body[:4096]:
+                      return {"url": url, "ok": False, "detail": f"HTTP {status}; پاسخ HLS معتبر نیست"}
+                  rows = [x.strip() for x in body.splitlines() if x.strip()]
+                  variants = []
+                  for i, row in enumerate(rows):
+                      if row.startswith("#EXT-X-STREAM-INF:"):
+                          nxt = next((x for x in rows[i + 1:] if not x.startswith("#")), None)
+                          if nxt:
+                              variants.append(urljoin(url, nxt))
+                  targets = variants[:3] if variants else [url]
+                  passed = 0
+                  for target in targets:
+                      try:
+                          _, _, child = fetch(target)
+                          child_text = child.decode("utf-8", "replace")
+                          if "#EXTM3U" not in child_text[:4096]:
+                              continue
+                          child_rows = [x.strip() for x in child_text.splitlines() if x.strip()]
+                          segment = None
+                          for i, row in enumerate(child_rows):
+                              if row.startswith("#EXTINF:"):
+                                  segment = next((x for x in child_rows[i + 1:] if not x.startswith("#")), None)
+                                  if segment:
+                                      break
+                          if not segment:
+                              continue
+                          _, _, chunk = fetch(urljoin(target, segment), "bytes=0-4095")
+                          if chunk:
+                              passed += 1
+                      except Exception:
+                          continue
+                  ok = passed >= 1
+                  return {"url": url, "ok": ok, "adaptive": len(variants) >= 2 and passed >= 2,
+                          "variants": len(variants), "playable_segments": passed,
+                          "detail": ("حداقل یک قطعهٔ ویدئویی دریافت شد" if ok else "قطعهٔ ویدئویی قابل دریافت نبود")}
+              except urllib.error.HTTPError as e:
+                  return {"url": url, "ok": False, "detail": f"HTTP {e.code}"}
+              except Exception as e:
+                  return {"url": url, "ok": False, "detail": type(e).__name__ + ": " + str(e)[:140]}
+
+          def audit(item):
+              result = test(item["url"])
+              return {**item, **result}
+
+          with concurrent.futures.ThreadPoolExecutor(max_workers=16) as pool:
+              results = list(pool.map(audit, entries))
+
+          good = [x for x in results if x["ok"]]
+          country_counts = {}
+          for item in good:
+              country_counts[item["country"]] = country_counts.get(item["country"], 0) + 1
+          report = {
+              "checked_at_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+              "total_candidates": len(results),
+              "playable": len(good),
+              "adaptive_playable": sum(1 for x in good if x.get("adaptive")),
+              "failed_or_unverified": len(results) - len(good),
+              "counts_by_country": country_counts,
+              "results": results
+          }
+          pathlib.Path("arabic-stream-audit.json").write_text(
+              json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
+          verified = ["#EXTM3U", "# Verified by manifest and real media-segment checks."]
+          for item in good:
+              verified.extend([item["meta"], item["url"]])
+          pathlib.Path("verified-arabic-channels.m3u").write_text(
+              "\\n".join(verified) + "\\n", encoding="utf-8")
+          print(f"ARABIC AUDIT: {len(good)}/{len(results)} streams returned real media segments")
+          print("COUNTRY COUNTS:", json.dumps(country_counts, ensure_ascii=False))
+          for item in results:
+              print(f'{ "PASS" if item["ok"] else "FAIL" }: {item["country"]} | {item["name"]} | {item["detail"]}')
+
+      - name: Upload Arabic stream audit
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: SALAR-TV-Arabic-Stream-Audit
+          path: |
+            arabic-stream-audit.json
+            verified-arabic-channels.m3u
+          if-no-files-found: ignore
+
       - name: Apply corrected app source and recording module
         run: |
           install -D patch/MainActivity.kt "$PROJECT_DIR/app/src/main/java/com/salar/tv/MainActivity.kt"
