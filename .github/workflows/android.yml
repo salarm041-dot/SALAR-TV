@@ -1328,6 +1328,9 @@ jobs:
               if changed!=len(replacements):
                   raise SystemExit(f"Expected {len(replacements)} replacements but applied {changed}")
           PY
+          # The initial source overlay happens before the stream audit; refresh
+          # the Android asset after applying any newly verified replacement URLs.
+          install -D patch/channels.m3u "$PROJECT_DIR/app/src/main/assets/channels.m3u"
 
       - name: Package exact source snapshot used for APK
         run: |
