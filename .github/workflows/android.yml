@@ -1127,12 +1127,19 @@ jobs:
               "https://itnhls.wns.live/hls/stream.m3u8",
               "https://oitnhls.wns.live/hls/stream.m3u8",
               "http://63.237.48.28/ios/ITN/ITN.m3u8"
+            ],
+            "Persiana Sports 1 | پرشیانا اسپورت ۱":[
+              "https://cp11.adabmedia.com/hls2/persiana.m3u8"
+            ],
+            "جم ورزش":[
+              "https://gg.hls2.xyz/live/IR+-+GEM+Sport/chunks.m3u8"
             ]
           }
           # Additional public GEM CDN candidates. These are not trusted until
           # the manifest AND at least one media segment pass below.
           gem_paths={
             "جم ۲۴ بی":"24b", "جم 24b":"24b",
+            "جم تی‌وی":"gem_tv", "جم ورزش":"gem_sport",
             "جم بالیوود":"gem_bollywood", "جم کلاسیک":"gem_classic",
             "جم کمدی":"gem_comedy", "جم دراما پلاس":"gem_drama_plus",
             "جم دراما":"gem_drama", "جم فیلم":"gem_film", "جم فیت":"gem_fit",
@@ -1293,6 +1300,33 @@ jobs:
               raise SystemExit("Main playlist unexpectedly changed")
           print(f"Approval gate: {candidates} verified candidates kept separate.")
           print(f"Main playlist remains unchanged with {main_count} entries.")
+          PY
+
+      - name: Apply only independently verified replacement streams
+        run: |
+          python3 - <<'PY'
+          import json,re
+          from pathlib import Path
+          report=Path("persian-diaspora-stream-audit.json")
+          playlist=Path("patch/channels.m3u")
+          data=json.loads(report.read_text(encoding="utf-8"))
+          replacements={}
+          for item in data.get("results",[]):
+              if item.get("source")=="channels.m3u" and item.get("verified_url") and item["verified_url"]!=item.get("url"):
+                  replacements[item["url"]]=item["verified_url"]
+          if not replacements:
+              print("No replacement candidates passed manifest and media-segment validation; keeping current URLs.")
+          else:
+              lines=playlist.read_text(encoding="utf-8-sig").splitlines()
+              changed=0
+              for i,line in enumerate(lines):
+                  if line.strip() in replacements:
+                      lines[i]=replacements[line.strip()]
+                      changed+=1
+              playlist.write_text("\\n".join(lines)+"\\n",encoding="utf-8")
+              print(f"Applied {changed} verified stream URL replacements to the bundled TV playlist.")
+              if changed!=len(replacements):
+                  raise SystemExit(f"Expected {len(replacements)} replacements but applied {changed}")
           PY
 
       - name: Package exact source snapshot used for APK
