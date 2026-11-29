@@ -5,23 +5,19 @@
  <filter id="glow"><feGaussianBlur stdDeviation="5" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
 </defs>
 <rect width="512" height="512" fill="#030303"/>
+<g transform="translate(97 75) scale(.62)">
 <ellipse cx="256" cy="256" rx="226" ry="215" fill="none" stroke="url(#gold)" stroke-width="9"/>
-<!-- globe -->
 <path d="M75 211 L106 160 153 126 197 119 229 94 269 104 294 130 333 124 370 151 410 189 434 232 421 291 390 334 350 367 302 389 254 402 205 384 163 360 123 323 94 278Z" fill="url(#gold)" opacity=".98"/>
-<!-- continent cutouts -->
 <path d="M87 214l42-42 37-9 23 19-9 28-35 16-14 35-27-6zM185 133l38-24 27 9-12 30-28 15-19-9zM250 170l33-24 38 11 18 31-20 20-7 39-34 7-14-35-28-15zM320 260l43-22 35 17-11 38-42 27-29-20zM196 285l42-22 29 24-9 39-33 24-37-23z" fill="#050505"/>
-<!-- TV antenna -->
 <path d="M215 66 L166 24 M297 66 L346 24" fill="none" stroke="url(#gold)" stroke-width="13" stroke-linecap="round"/>
 <circle cx="158" cy="18" r="13" fill="url(#shine)"/><circle cx="354" cy="18" r="13" fill="url(#shine)"/>
 <path d="M208 82 Q256 31 304 82Z" fill="url(#shine)" stroke="#ffdf78" stroke-width="4"/>
-<!-- satellite dish foreground -->
 <path d="M112 338 Q158 278 238 303 Q211 375 146 395 Q119 378 112 338Z" fill="url(#shine)" stroke="#ffe18a" stroke-width="8"/>
 <path d="M117 337 Q166 365 233 305" fill="none" stroke="#fff0a1" stroke-width="7"/>
 <path d="M173 389 L154 449 L210 449 L226 390" fill="url(#gold)" stroke="#e9b64e" stroke-width="6"/>
 <path d="M184 391 L255 335" stroke="url(#gold)" stroke-width="9" stroke-linecap="round"/>
 <circle cx="260" cy="330" r="14" fill="url(#shine)" stroke="#ffdf79" stroke-width="4"/>
-<!-- broadcast arcs -->
 <path d="M278 300 Q324 336 285 379 M300 274 Q371 338 310 409 M320 248 Q416 338 334 438" fill="none" stroke="url(#gold)" stroke-width="12" stroke-linecap="round" filter="url(#glow)"/>
-<rect x="124" y="454" width="264" height="49" rx="13" fill="#030303" stroke="url(#gold)" stroke-width="4"/>
-<text x="256" y="489" text-anchor="middle" font-family="DejaVu Sans, Arial, sans-serif" font-size="29" font-weight="bold" letter-spacing="2.5" fill="url(#gold)" stroke="#030303" stroke-width="1.5" paint-order="stroke">SALAR TV</text>
+</g>
+<text x="256" y="389" text-anchor="middle" font-family="DejaVu Sans, Arial, sans-serif" font-size="24" font-weight="bold" letter-spacing="1.5" fill="url(#gold)" stroke="#030303" stroke-width="1" paint-order="stroke">SALAR TV</text>
 </svg>
