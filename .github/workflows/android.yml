@@ -1363,18 +1363,6 @@ jobs:
           path: SALAR-TV-debug.apk
           if-no-files-found: error
 
-      - name: Publish direct phone APK download
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: salar-tv-build-${{ github.run_number }}
-          name: SALAR TV Android APK build ${{ github.run_number }}
-          body: |
-            SALAR TV Android phone APK (ARM64).
-            Built and smoke-tested in the Android 11 emulator.
-          files: SALAR-TV-debug.apk
-          draft: false
-          prerelease: true
-
       - name: Enable KVM access for Android emulator
         run: |
           if [ -e /dev/kvm ]; then
@@ -1424,6 +1412,19 @@ jobs:
             pid="$(adb shell pidof com.salar.tv 2>/dev/null || true)"; test -n "$pid" || { echo "App process exited after launch; crash details follow"; grep -E -i "FATAL EXCEPTION|AndroidRuntime|Process: com\\.salar\\.tv|Caused by:|Exception|Unable to start activity" startup-log.txt | tail -n 160 || true; exit 1; }; echo "App process is still running after startup"
             ! grep -Eq "FATAL EXCEPTION|Process: com.salar.tv" startup-log.txt || { echo "App crash detected in Android logcat"; grep -E -i "FATAL EXCEPTION|AndroidRuntime|Process: com\\.salar\\.tv|Caused by:" startup-log.txt | tail -n 160 || true; exit 1; }
             echo "Android 11 emulator launch smoke test passed"
+
+      - name: Publish direct universal APK after successful emulator test
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: salar-tv-build-${{ github.run_number }}
+          name: SALAR TV Android universal APK build ${{ github.run_number }}
+          body: |
+            SALAR TV universal Android APK (ARM64 + x86_64).
+            The exact published APK was installed and smoke-tested in the Android 11 x86_64 emulator.
+            This does not replace installation testing on physical ARM64 hardware.
+          files: SALAR-TV-debug.apk
+          draft: false
+          prerelease: true
       - name: Upload Android startup logcat
         if: always()
         uses: actions/upload-artifact@v4
