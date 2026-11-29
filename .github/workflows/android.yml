@@ -763,10 +763,10 @@ jobs:
               seen.add(url)
               country=(x.get("country") or "").strip().lower()
               group="ایران / رادیو فارسی" if country in ("iran","ایران") else "فارسی‌زبان خارج از ایران / رادیو"
-              safe_name=name.replace("\\r"," ").replace("\\n"," ").replace(",","،").replace('"',"'")
+              safe_name=name.replace("\r"," ").replace("\n"," ").replace(",","،").replace('"',"'")
               radio_lines.append(f'#EXTINF:-1 group-title="{group}",{safe_name}')
               radio_lines.append(url)
-          pathlib.Path("verified-radio-directory.m3u").write_text("\\n".join(radio_lines)+"\\n",encoding="utf-8")
+          pathlib.Path("verified-radio-directory.m3u").write_text("\n".join(radio_lines)+"\\n",encoding="utf-8")
           out={"checked_at_utc":time.strftime("%Y-%m-%dT%H:%M:%SZ",time.gmtime()),"directory_candidates":len(pairs),"passed":len(good),"verified_persian_exported":len(seen),"failed_or_unverified":len(results)-len(good),"results":results}
           pathlib.Path("radio-directory-report.json").write_text(json.dumps(out,ensure_ascii=False,indent=2),encoding="utf-8")
           print(f"RADIO BROWSER: {len(good)}/{len(results)} Persian/Iran directory streams passed response validation; {len(seen)} Persian streams exported")
@@ -803,7 +803,7 @@ jobs:
                       pending=None
           if len(seen)<20:
               raise SystemExit(f"Too few bundled radio streams: {len(seen)}")
-          Path("patch/radio-bundle.m3u").write_text("\\n".join(out)+"\\n",encoding="utf-8")
+          Path("patch/radio-bundle.m3u").write_text("\n".join(out)+"\\n",encoding="utf-8")
           print(f"Bundled {len(seen)} unique Persian radio stream/page entries.")
           PY
           install -D patch/radio-bundle.m3u "$PROJECT_DIR/app/src/main/assets/radio-candidates.m3u"
@@ -1323,7 +1323,7 @@ jobs:
                   if line.strip() in replacements:
                       lines[i]=replacements[line.strip()]
                       changed+=1
-              playlist.write_text("\\n".join(lines)+"\\n",encoding="utf-8")
+              playlist.write_text("\n".join(lines)+"\\n",encoding="utf-8")
               print(f"Applied {changed} verified stream URL replacements to the bundled TV playlist.")
               if changed!=len(replacements):
                   raise SystemExit(f"Expected {len(replacements)} replacements but applied {changed}")
