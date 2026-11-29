@@ -22,5 +22,6 @@
 <circle cx="260" cy="330" r="14" fill="url(#shine)" stroke="#ffdf79" stroke-width="4"/>
 <!-- broadcast arcs -->
 <path d="M278 300 Q324 336 285 379 M300 274 Q371 338 310 409 M320 248 Q416 338 334 438" fill="none" stroke="url(#gold)" stroke-width="12" stroke-linecap="round" filter="url(#glow)"/>
-<path d="M70 461 Q256 492 442 461" fill="none" stroke="url(#gold)" stroke-width="8"/>
+<rect x="124" y="454" width="264" height="49" rx="13" fill="#030303" stroke="url(#gold)" stroke-width="4"/>
+<text x="256" y="489" text-anchor="middle" font-family="DejaVu Sans, Arial, sans-serif" font-size="29" font-weight="bold" letter-spacing="2.5" fill="url(#gold)" stroke="#030303" stroke-width="1.5" paint-order="stroke">SALAR TV</text>
 </svg>
