@@ -135,3 +135,5 @@ https://video.yementdy.tv/hls/yementoday.m3u8
 https://cdn-globecast.akamaized.net/live/eds/sudan_tv/hls_roku/index.m3u8
 #EXTINF:-1 tvg-id="DabangaTV.sd" tvg-logo="https://i.imgur.com/BH1N6TA.png" group-title="سودان / خبری",دبنقا
 https://hls.dabangasudan.org/hls/stream.m3u8
+#EXTINF:-1 tvg-id="AlabbassiaTV.iq" tvg-name="Alabbassia TV" tvg-logo="https://i.imgur.com/BPyrjO5.png" tvg-country="IQ" tvg-language="Arabic" group-title="عراق / دینی",Alabbassia TV (1080p)
+https://stream.alabbassia.com/live/alabbassia/index.m3u8
