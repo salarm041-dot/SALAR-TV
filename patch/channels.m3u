@@ -556,6 +556,10 @@ https://az.tvstream.az/hls/stream9/index.m3u8
 #EXTINF:-1 tvg-id="BakuTV.az" tvg-logo="https://i.imgur.com/r4FzxSg.png" group-title="آذربایجان / خبری",Baku TV
 https://rtmp.baku.tv/hls/bakutv.m3u8
 
+# ARB TV (separate from ARB 24). Public third-party candidate; not yet verified on Android.
+#EXTINF:-1 tvg-id="ARB.az" tvg-name="ARB TV" tvg-logo="https://i.imgur.com/E97M2OL.png" group-title="آذربایجان / تلویزیون",ARB TV
+http://109.205.166.68/server124/arb/index.m3u8
+
 #EXTINF:-1 tvg-id="ARB24.az" tvg-logo="https://i.imgur.com/mtvIFyq.png" group-title="آذربایجان / خبری",ARB 24
 https://operativmm.az/tvs/arb24/stream/index.m3u8
 
