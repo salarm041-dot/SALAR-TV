@@ -107,8 +107,8 @@ private var TextMain by mutableStateOf(Color(0xFFF5F1E8))
 private var SecondaryText by mutableStateOf(Color.LightGray)
 private var MutedText by mutableStateOf(Color.Gray)
 
-private const val REMOTE_TV_PLAYLIST = "https://raw.githubusercontent.com/salarm041-dot/SALAR-TV/main/patch/channels.m3u"
-private const val REMOTE_RADIO_PLAYLIST = "https://raw.githubusercontent.com/salarm041-dot/SALAR-TV/fix/radio-playback-natural-ui/patch/radio-candidates.m3u"
+private const val REMOTE_TV_PLAYLIST = "https://raw.githubusercontent.com/salarm041-dot/SALAR-TV/fix/universal-apk-install-check/patch/channels.m3u"
+private const val REMOTE_RADIO_PLAYLIST = "https://raw.githubusercontent.com/salarm041-dot/SALAR-TV/fix/universal-apk-install-check/patch/radio-candidates.m3u"
 private const val REMOTE_TELEWEBION_AUTH_PLAYLIST = "https://raw.githubusercontent.com/kgkaku/IRIB-Live-Channels-Playlist/main/irib-extvlcopt.m3u"
 // Per-channel Telewebion auth headers are refreshed from the public VLC-compatible playlist.
 
@@ -306,6 +306,11 @@ fun SalarTvApp(isInPip: Boolean = false) {
         val bundled = runCatching {
             context.assets.open("channels.m3u").bufferedReader().use { parseM3u(it.readText()) }
         }.getOrDefault(emptyList())
+        // Include Persian radio directory entries in the initial install,
+        // not only after the user manually refreshes the radio page.
+        val bundledRadio = runCatching {
+            context.assets.open("radio-candidates.m3u").bufferedReader().use { parseM3u(it.readText()) }
+        }.getOrDefault(emptyList())
         // Migrate older installs: West Azerbaijan is an Iranian provincial network, not Azerbaijan country TV.
         channels.indices.forEach { index ->
             val channel = channels[index]
@@ -346,7 +351,7 @@ fun SalarTvApp(isInPip: Boolean = false) {
             context.assets.open("world-channels.m3u").bufferedReader().use { parseM3u(it.readText()) }
         }.getOrDefault(emptyList())
         val existing = channels.map { it.url }.toSet()
-        channels.addAll((bundled + pilgrimage + arabic + world).distinctBy { it.url }.filter { it.url !in existing })
+        channels.addAll((bundled + bundledRadio + pilgrimage + arabic + world).distinctBy { it.url }.filter { it.url !in existing })
         saveChannels()
         prefs.edit().putBoolean("built_in_seeded", true).apply()
     }
@@ -3983,7 +3988,8 @@ private fun parseM3u(text: String): List<Channel> {
                 "روسیه" in meta || "russia" in meta || "ru/" in meta -> "روسیه"
                 "فرانسه" in meta || "france" in meta || "fr/" in meta -> "فرانسه"
                 "آلمان" in meta || "germany" in meta || "de/" in meta -> "آلمان"
-                "ماهواره" in meta || "satellite" in meta || "خارج از ایران" in meta || "فارسی‌زبان خارج" in meta || "فارسی زبان خارج" in meta -> "ایران"
+                "خارج از ایران" in meta || "فارسی‌زبان خارج" in meta || "فارسی زبان خارج" in meta -> "فارسی‌زبان خارج ایران"
+                "ماهواره" in meta || "satellite" in meta -> "ایران"
                 "صداوسیما" in meta || "صدا و سیما" in meta ||
                     "شبکه‌های استانی" in meta || "شبکه های استانی" in meta ||
                     "شبکه‌های سراسری" in meta || "شبکه های سراسری" in meta ||
