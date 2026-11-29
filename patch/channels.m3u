@@ -575,7 +575,7 @@ https://lives.atv.az:5443/KANAL-S/streams/kanals.m3u8
 #EXTINF:-1 tvg-id="VilayetTV.az" tvg-logo="https://vilayet.tv/wp-content/uploads/elementor/thumbs/logo-q3w2md1u47q39x7d0004wqzz74xdv1glw356ex6ph0.png" group-title="آذربایجان / عمومی",Vilayət TV
 https://nl.livekadeh.com/hls2/vilayet.m3u8
 
-#EXTINF:-1 group-title="آذربایجان / خبری",Xəzər TV
+#EXTINF:-1 group-title="آذربایجان / عمومی",Xəzər TV
 https://xezer.tvstream.az/hls/stream/main_stream.m3u8
 
 #EXTINF:-1 tvg-id="KNMusicTV.az" tvg-logo="https://www.knmusictv.com/wp-content/uploads/2026/01/LOGO2112.png" group-title="آذربایجان / موسیقی",KN Music TV
