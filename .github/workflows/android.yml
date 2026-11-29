@@ -331,7 +331,19 @@ jobs:
           if "android:configChanges=" not in tag:
               tag = tag[:-1] + ' android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation">'
           s = s[:match.start()] + tag + s[match.end():]
+          s = s.replace('android:usesCleartextTraffic="false"', 'android:networkSecurityConfig="@xml/salar_network_security_config"')
           p.write_text(s)
+          network_config = p.parent / "res" / "xml" / "salar_network_security_config.xml"
+          network_config.parent.mkdir(parents=True, exist_ok=True)
+          network_config.write_text("""<?xml version="1.0" encoding="utf-8"?>
+          <network-security-config>
+              <base-config cleartextTrafficPermitted="false" />
+              <domain-config cleartextTrafficPermitted="true">
+                  <domain includeSubdomains="true">iranseda.ir</domain>
+                  <domain includeSubdomains="true">live.irib.ir</domain>
+              </domain-config>
+          </network-security-config>
+          """, encoding="utf-8")
           PY
 
       - name: Set app version to 1.0
