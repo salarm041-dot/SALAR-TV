@@ -76,6 +76,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
+import androidx.media3.common.MimeTypes
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.datasource.ResolvingDataSource
@@ -200,16 +201,6 @@ private fun SalarTvLaunch(isInPip: Boolean, content: @Composable () -> Unit) {
         }
     }
     if (showSplash) {
-        val waveMotion = rememberInfiniteTransition(label = "salarWater")
-        val wavePhase = waveMotion.animateFloat(
-            initialValue = 0f,
-            targetValue = (Math.PI * 2.0).toFloat(),
-            animationSpec = infiniteRepeatable(
-                animation = tween(durationMillis = 2600, easing = androidx.compose.animation.core.LinearEasing),
-                repeatMode = RepeatMode.Restart
-            ),
-            label = "waterWavePhase"
-        )
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -234,24 +225,7 @@ private fun SalarTvLaunch(isInPip: Boolean, content: @Composable () -> Unit) {
                 Spacer(modifier = Modifier.height(10.dp))
                 Text("نسخه ۱٫۰", color = Color(0xFFB9A477), fontSize = 12.sp)
             }
-            Canvas(Modifier.fillMaxWidth().height(170.dp).align(Alignment.BottomCenter)) {
-                val phase = wavePhase.value
-                val waveColors = listOf(Color(0xFF9B712D).copy(alpha = 0.78f), Color(0xFFE4B95F).copy(alpha = 0.62f), Color(0xFF5C4828).copy(alpha = 0.82f))
-                val amplitudes = listOf(17f, 12f, 21f)
-                val baselines = listOf(size.height * 0.48f, size.height * 0.60f, size.height * 0.72f)
-                for (index in 0..2) {
-                    val path = Path()
-                    for (step in 0..100) {
-                        val x = size.width * step / 100f
-                        val y = baselines[index] + sin((step / 100f * Math.PI * 2.2 + phase * (if (index == 1) -1.15 else 1.0) + index * 1.25)).toFloat() * amplitudes[index]
-                        if (step == 0) path.moveTo(x, y) else path.lineTo(x, y)
-                    }
-                    path.lineTo(size.width, size.height)
-                    path.lineTo(0f, size.height)
-                    path.close()
-                    drawPath(path, waveColors[index])
-                }
-            }
+
         }
     } else {
         content()
@@ -725,7 +699,15 @@ fun SalarTvApp(isInPip: Boolean = false) {
                     useExternalPlayer = false
                 }
             } else {
-                player.setMediaItem(MediaItem.fromUri(radio.url))
+                val cleanUrl = radio.url.substringBefore("?").lowercase(Locale.ROOT)
+                val radioMime = when {
+                    cleanUrl.endsWith(".m3u8") -> MimeTypes.APPLICATION_M3U8
+                    cleanUrl.endsWith(".aac") -> MimeTypes.AUDIO_AAC
+                    cleanUrl.endsWith(".ogg") -> MimeTypes.AUDIO_OGG
+                    cleanUrl.endsWith(".mp3") || cleanUrl.contains(".mp3/") -> MimeTypes.AUDIO_MPEG
+                    else -> MimeTypes.AUDIO_MPEG
+                }
+                player.setMediaItem(MediaItem.Builder().setUri(radio.url).setMimeType(radioMime).build())
                 player.prepare()
                 player.playWhenReady = true
             }
@@ -4017,7 +3999,7 @@ fun RadioChannelsPage(
 ) {
     var query by remember { mutableStateOf("") }
     var selectedCategory by remember { mutableStateOf("همه") }
-    val cyan = Color(0xFF00D9FF); val blue = Color(0xFF286BFF); val purple = Color(0xFF9B55FF)
+    val cyan = Color(0xFFD8B56B); val blue = Color(0xFF74664B); val purple = Color(0xFF9A865C)
     val categories = listOf("همه", "سراسری", "استانی", "بین‌المللی", "فارسی‌زبان خارج ایران")
     fun categoryOf(c: Channel) = when {
         c.country == "ایران" && (c.groupTitle.contains("استانی") || c.groupTitle.contains("استان")) -> "استانی"
@@ -4028,42 +4010,47 @@ fun RadioChannelsPage(
     val filtered = channels.filter { (selectedCategory == "همه" || categoryOf(it) == selectedCategory) &&
         (it.name.contains(query, true) || it.groupTitle.contains(query, true) || it.country.contains(query, true)) }
     val active = selectedChannel?.takeIf { it.kind == "رادیو" }
-    Column(Modifier.fillMaxSize().background(Color(0xFF050B1C)).padding(12.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+    Column(Modifier.fillMaxSize().background(Color(0xFF090A0C)).padding(12.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) { Text("SALAR TV  •  رادیو زنده", color = cyan, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold); Text("پخش زنده ایستگاه‌های رادیویی", color = SecondaryText, fontSize = 10.sp) }
             IconButton(onClick = onRefresh, enabled = !isRefreshing) { if (isRefreshing) CircularProgressIndicator(Modifier.size(20.dp), color = cyan) else Icon(Icons.Default.Refresh, "به‌روزرسانی", tint = cyan) }
         }
-        Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(22.dp), colors = CardDefaults.cardColors(containerColor = Color(0xFF0B1734)), border = androidx.compose.foundation.BorderStroke(1.dp, cyan.copy(alpha = 0.6f))) {
+        Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(22.dp), colors = CardDefaults.cardColors(containerColor = Color(0xFF151515)), border = androidx.compose.foundation.BorderStroke(1.dp, cyan.copy(alpha = 0.42f))) {
             Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(92.dp).clip(RoundedCornerShape(18.dp)).background(Color(0xFF111F56)).border(2.dp, blue, RoundedCornerShape(18.dp)), contentAlignment = Alignment.Center) { if (active != null) ChannelLogo(active.logoUrl, "رادیو", 80.dp) else Icon(Icons.Default.Radio, null, tint = cyan, modifier = Modifier.size(52.dp)) }
+                    Box(Modifier.size(92.dp).clip(RoundedCornerShape(14.dp)).background(Color(0xFF202020)).border(1.dp, blue, RoundedCornerShape(14.dp)), contentAlignment = Alignment.Center) { if (active != null) ChannelLogo(active.logoUrl, "رادیو", 80.dp) else Icon(Icons.Default.Radio, null, tint = cyan, modifier = Modifier.size(52.dp)) }
                     Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                         Text(active?.name ?: "رادیو ایران", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1)
                         Text(active?.groupTitle?.ifBlank { "شبکه سراسری" } ?: "یک ایستگاه را انتخاب کنید", color = Color(0xFFB8C8E8), fontSize = 12.sp)
                         Text(if (active != null && isPlaying) "● در حال پخش زنده" else "● آمادهٔ پخش", color = Color(0xFF35E98A), fontSize = 11.sp, fontWeight = FontWeight.Bold)
                     }
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) { Icon(Icons.Default.Mic, null, tint = Color(0xFF7DBEFF), modifier = Modifier.size(38.dp)); Text("ON AIR", color = Color(0xFFFF5252), fontSize = 10.sp, fontWeight = FontWeight.Black) }
+                    Surface(shape = RoundedCornerShape(7.dp), color = Color(0xFF342B1C), border = androidx.compose.foundation.BorderStroke(1.dp, cyan.copy(alpha = 0.5f))) {
+                        Text("زنده", modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp), color = cyan, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    }
                 }
-                Row(Modifier.fillMaxWidth().height(43.dp), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.Bottom) {
-                    listOf(12,20,27,17,34,25,42,30,39,22,32,17,37,25,15,29,20).forEachIndexed { i, h -> Box(Modifier.weight(1f).padding(horizontal = 2.dp).height(h.dp).clip(RoundedCornerShape(4.dp)).background(if (i % 3 == 0) purple else if (i % 3 == 1) blue else cyan)) }
+
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text(if (active != null && isPlaying) "پخش صوتی زنده" else "برای شنیدن، ایستگاه را انتخاب کنید", color = SecondaryText, fontSize = 11.sp)
+                    Spacer(Modifier.weight(1f))
+                    Text(if (active != null && isPlaying) "LIVE" else "SALAR RADIO", color = cyan, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                 }
-                Divider(color = cyan.copy(alpha = 0.35f))
+                Divider(color = cyan.copy(alpha = 0.25f))
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceEvenly) {
                     IconButton(onClick = { active?.let(onFavorite) }, enabled = active != null) { Icon(if (active?.favorite == true) Icons.Default.Favorite else Icons.Default.FavoriteBorder, null, tint = Color.White) }
                     IconButton(onClick = onStop, enabled = active != null) { Icon(Icons.Default.StopCircle, "توقف", tint = Color.White, modifier = Modifier.size(30.dp)) }
-                    Surface(onClick = { if (active != null) onTogglePlay() }, enabled = active != null, shape = CircleShape, color = Color(0xFF063C75), border = androidx.compose.foundation.BorderStroke(3.dp, cyan), modifier = Modifier.size(64.dp)) { Box(contentAlignment = Alignment.Center) { Icon(if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow, null, tint = Color.White, modifier = Modifier.size(36.dp)) } }
+                    Surface(onClick = { if (active != null) onTogglePlay() }, enabled = active != null, shape = CircleShape, color = Color(0xFF342B1C), border = androidx.compose.foundation.BorderStroke(2.dp, cyan), modifier = Modifier.size(64.dp)) { Box(contentAlignment = Alignment.Center) { Icon(if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow, null, tint = Color.White, modifier = Modifier.size(36.dp)) } }
                     IconButton(onClick = { active?.let(onEdit) }, enabled = active != null) { Icon(Icons.Default.Edit, "ویرایش", tint = Color.White) }
                     IconButton(onClick = { active?.let(onDelete) }, enabled = active != null) { Icon(Icons.Default.Delete, "حذف", tint = Color.White) }
                 }
             }
         }
-        OutlinedTextField(value = query, onValueChange = { query = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, leadingIcon = { Icon(Icons.Default.Search, null, tint = cyan) }, placeholder = { Text("جست‌وجوی ایستگاه رادیویی") }, colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = cyan, unfocusedBorderColor = blue.copy(alpha = 0.6f), focusedTextColor = Color.White, unfocusedTextColor = Color.White))
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(7.dp)) { items(categories) { category -> FilterChip(selected = selectedCategory == category, onClick = { selectedCategory = category }, label = { Text(category, fontSize = 10.sp) }, colors = FilterChipDefaults.filterChipColors(selectedContainerColor = cyan, selectedLabelColor = Color.Black, containerColor = Color(0xFF101F45), labelColor = Color.White)) } }
+        OutlinedTextField(value = query, onValueChange = { query = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, leadingIcon = { Icon(Icons.Default.Search, null, tint = cyan) }, placeholder = { Text("جست‌وجوی ایستگاه رادیویی") }, colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = cyan, unfocusedBorderColor = blue.copy(alpha = 0.45f), focusedTextColor = Color.White, unfocusedTextColor = Color.White))
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(7.dp)) { items(categories) { category -> FilterChip(selected = selectedCategory == category, onClick = { selectedCategory = category }, label = { Text(category, fontSize = 10.sp) }, colors = FilterChipDefaults.filterChipColors(selectedContainerColor = cyan, selectedLabelColor = Color.Black, containerColor = Color(0xFF191919), labelColor = Color.White)) } }
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) { Text("فهرست ایستگاه‌ها", color = cyan, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f)); Text(filtered.size.toString() + " ایستگاه", color = MutedText, fontSize = 10.sp); if (lastRefresh.isNotBlank()) Text(" • " + lastRefresh, color = MutedText, fontSize = 9.sp) }
         LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(7.dp)) {
             items(filtered, key = { it.url }) { channel ->
-                Card(Modifier.fillMaxWidth().clickable { onSelect(channel) }, shape = RoundedCornerShape(14.dp), colors = CardDefaults.cardColors(containerColor = if (active?.url == channel.url) Color(0xFF112B55) else Color(0xFF0B142A)), border = androidx.compose.foundation.BorderStroke(1.dp, if (active?.url == channel.url) cyan.copy(alpha = 0.8f) else blue.copy(alpha = 0.25f))) {
+                Card(Modifier.fillMaxWidth().clickable { onSelect(channel) }, shape = RoundedCornerShape(14.dp), colors = CardDefaults.cardColors(containerColor = if (active?.url == channel.url) Color(0xFF2A241A) else Color(0xFF141414)), border = androidx.compose.foundation.BorderStroke(1.dp, if (active?.url == channel.url) cyan.copy(alpha = 0.8f) else blue.copy(alpha = 0.25f))) {
                     Row(Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically) { ChannelLogo(channel.logoUrl, "رادیو", 42.dp); Spacer(Modifier.width(10.dp)); Column(Modifier.weight(1f)) { Text(channel.name, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1); Text(channel.groupTitle.ifBlank { channel.country.ifBlank { "رادیو زنده" } }, color = SecondaryText, fontSize = 10.sp, maxLines = 1) }; IconButton(onClick = { onFavorite(channel) }) { Icon(if (channel.favorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder, null, tint = if (channel.favorite) Color.Red else MutedText) }; Icon(Icons.Default.PlayCircleFilled, null, tint = cyan, modifier = Modifier.size(25.dp)) }
                 }
             }
