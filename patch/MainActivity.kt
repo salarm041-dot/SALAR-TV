@@ -695,7 +695,11 @@ fun SalarTvApp(isInPip: Boolean = false) {
     }
     LaunchedEffect(selected?.url, selected?.kind, useExternalPlayer) {
         val radio = selected?.takeIf { it.kind == "رادیو" }
-        if (radio != null && radio.url.startsWith("https://radio.iranseda.ir/live/")) {
+        if (selected == null) {
+            // Leaving the player screen must stop the previous radio stream.
+            player.stop()
+            player.clearMediaItems()
+        } else if (radio != null && radio.url.startsWith("https://radio.iranseda.ir/live/")) {
             player.stop()
             player.clearMediaItems()
         } else if (radio != null) {
@@ -983,6 +987,12 @@ fun SalarTvApp(isInPip: Boolean = false) {
                                 }
                             },
                             update = { view -> if (view.url != webUrl) view.loadUrl(webUrl) },
+                            onRelease = { view ->
+                                view.stopLoading()
+                                view.onPause()
+                                view.loadUrl("about:blank")
+                                view.destroy()
+                            },
                             modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f)
                         )
                         Text(
