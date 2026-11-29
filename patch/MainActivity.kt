@@ -311,6 +311,9 @@ fun SalarTvApp(isInPip: Boolean = false) {
         val bundledRadio = runCatching {
             context.assets.open("radio-candidates.m3u").bufferedReader().use { parseM3u(it.readText()) }
         }.getOrDefault(emptyList())
+        // Remove old IranSeda web-page URLs: they are HTML pages, not audio streams.
+        // Verified direct HLS audio URLs are inserted from the bundled radio playlist below.
+        channels.removeAll { it.kind == "رادیو" && it.url.contains("radio.iranseda.ir/live/", ignoreCase = true) }
         // Migrate older installs: West Azerbaijan is an Iranian provincial network, not Azerbaijan country TV.
         channels.indices.forEach { index ->
             val channel = channels[index]
@@ -497,7 +500,7 @@ fun SalarTvApp(isInPip: Boolean = false) {
                             if (code !in 200..299) error("دریافت فهرست ناموفق بود؛ HTTP $code")
                             val body = connection.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
                             require(body.trimStart().startsWith("#EXTM3U", ignoreCase = true)) { "پاسخ سرور، فهرست معتبر M3U نیست." }
-                            var parsed = parseM3u(body).filter { it.kind == requestedKind && (it.url.startsWith("https://") || it.url.startsWith("http://")) }
+                            var parsed = parseM3u(body).filter { it.kind == requestedKind && (it.url.startsWith("https://") || it.url.startsWith("http://")) && !(requestedKind == "رادیو" && it.url.contains("radio.iranseda.ir/live/", ignoreCase = true)) }
                             if (requestedKind == "تلویزیون") {
                                 // Telewebion requires a per-channel Bearer token and Referer
                                 // for the master, variant playlists and media segments.
