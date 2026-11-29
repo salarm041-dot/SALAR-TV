@@ -3526,7 +3526,7 @@ fun SettingsPage(weakInternetMode: Boolean, onWeakInternetModeChange: (Boolean) 
                         }
                     }
                 }
-                Text("انتخاب زبان ذخیره می‌شود. ترجمه کامل همه صفحه‌ها و چینش راست‌به‌چپ/چپ‌به‌راست باید در مرحله بومی‌سازی جداگانه تکمیل شود.",
+                Text("انتخاب زبان ذخیره می‌شود و جهت چینش صفحه‌ها متناسب با زبان تغییر می‌کند؛ ترجمهٔ همهٔ بخش‌ها هنوز کامل نشده است.",
                     color = SecondaryText, fontSize = 10.sp)
             }
         }
