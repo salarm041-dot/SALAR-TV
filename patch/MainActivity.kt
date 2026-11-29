@@ -1978,7 +1978,7 @@ fun HomePage(channels: List<Channel>, onSelect: (Channel) -> Unit, onAdd: () -> 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(17.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Image(
-                painter = painterResource(id = R.drawable.ic_salar_tv),
+                painter = painterResource(id = R.drawable.salar_tv_logo),
                 contentDescription = "لوگوی SALAR TV",
                 contentScale = ContentScale.Fit,
                 modifier = Modifier.size(54.dp)
@@ -3772,7 +3772,7 @@ fun AboutPage() {
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Image(
-                    painter = painterResource(id = R.drawable.ic_salar_tv),
+                    painter = painterResource(id = R.drawable.salar_tv_logo),
                     contentDescription = "لوگوی SALAR TV",
                     contentScale = ContentScale.Fit,
                     modifier = Modifier.size(112.dp)
