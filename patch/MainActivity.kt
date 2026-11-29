@@ -201,6 +201,25 @@ private fun SalarTvLaunch(isInPip: Boolean, content: @Composable () -> Unit) {
             showSplash = false
         }
     }
+    val splashTransition = rememberInfiniteTransition(label = "salar-splash")
+    val logoScale by splashTransition.animateFloat(
+        initialValue = 0.97f,
+        targetValue = 1.03f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 1100),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "logo-scale"
+    )
+    val logoAlpha by splashTransition.animateFloat(
+        initialValue = 0.88f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 1100),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "logo-alpha"
+    )
     if (showSplash) {
         Box(
             modifier = Modifier
@@ -215,9 +234,10 @@ private fun SalarTvLaunch(isInPip: Boolean, content: @Composable () -> Unit) {
             ) {
                 Image(
                     painter = painterResource(id = R.drawable.salar_tv_logo),
-                    contentDescription = "لوگوی ثابت SALAR TV",
+                    contentDescription = "لوگوی متحرک SALAR TV",
                     contentScale = ContentScale.Fit,
                     modifier = Modifier.size(190.dp).padding(5.dp)
+                        .graphicsLayer(scaleX = logoScale, scaleY = logoScale, alpha = logoAlpha)
                 )
                 Spacer(modifier = Modifier.height(16.dp))
                 Text("SALAR TV", color = Color(0xFFE2B85F), fontSize = 29.sp, fontWeight = FontWeight.Bold)
