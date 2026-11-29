@@ -1393,18 +1393,8 @@ jobs:
             # Capture logcat before checking the process: pidof exits non-zero on a crash,
             # and set -e previously stopped the script before preserving the crash details.
             adb logcat -d -t 8000 > startup-log.txt
-            if adb shell pidof com.salar.tv >/dev/null 2>&1; then
-              echo "App process is still running after startup"
-            else
-              echo "App process exited after launch; crash details follow"
-              grep -E -i "FATAL EXCEPTION|AndroidRuntime|Process: com\\.salar\\.tv|Caused by:|Exception|Unable to start activity" startup-log.txt | tail -n 160 || true
-              exit 1
-            fi
-            if grep -Eq "FATAL EXCEPTION|Process: com.salar.tv" startup-log.txt; then
-              echo "App crash detected in Android logcat"
-              grep -E -i "FATAL EXCEPTION|AndroidRuntime|Process: com\\.salar\\.tv|Caused by:" startup-log.txt | tail -n 160 || true
-              exit 1
-            fi
+            pid="$(adb shell pidof com.salar.tv 2>/dev/null || true)"; test -n "$pid" || { echo "App process exited after launch; crash details follow"; grep -E -i "FATAL EXCEPTION|AndroidRuntime|Process: com\\.salar\\.tv|Caused by:|Exception|Unable to start activity" startup-log.txt | tail -n 160 || true; exit 1; }; echo "App process is still running after startup"
+            ! grep -Eq "FATAL EXCEPTION|Process: com.salar.tv" startup-log.txt || { echo "App crash detected in Android logcat"; grep -E -i "FATAL EXCEPTION|AndroidRuntime|Process: com\\.salar\\.tv|Caused by:" startup-log.txt | tail -n 160 || true; exit 1; }
             echo "Android 11 emulator launch smoke test passed"
       - name: Upload Android startup logcat
         if: always()
