@@ -292,6 +292,7 @@ jobs:
           install -D patch/RecordingAlarmReceiver.kt "$PROJECT_DIR/app/src/main/java/com/salar/tv/RecordingAlarmReceiver.kt"
           install -D patch/RecordingBootReceiver.kt "$PROJECT_DIR/app/src/main/java/com/salar/tv/RecordingBootReceiver.kt"
           install -D patch/channels.m3u "$PROJECT_DIR/app/src/main/assets/channels.m3u"
+          install -D patch/radio-candidates.m3u "$PROJECT_DIR/app/src/main/assets/radio-candidates.m3u"
           install -D patch/arabic-channels.m3u "$PROJECT_DIR/app/src/main/assets/arabic-channels.m3u"
           install -D patch/world-channels.m3u "$PROJECT_DIR/app/src/main/assets/world-channels.m3u"
           install -D patch/ic_salar_tv.xml "$PROJECT_DIR/app/src/main/res/drawable/ic_salar_tv.xml"
@@ -748,9 +749,27 @@ jobs:
           pairs=list(stations.items())
           with concurrent.futures.ThreadPoolExecutor(max_workers=24) as pool: results=list(pool.map(check,pairs))
           good=[x for x in results if x["valid_stream_response"]]
-          out={"checked_at_utc":time.strftime("%Y-%m-%dT%H:%M:%SZ",time.gmtime()),"directory_candidates":len(pairs),"passed":len(good),"failed_or_unverified":len(results)-len(good),"results":results}
+          # Export only validated Persian-language streams. The report may also
+          # contain non-Persian stations found by the Iran-country query.
+          radio_lines=["#EXTM3U","# Generated from Radio Browser; only Persian streams with successful response checks."]
+          seen=set()
+          for x in good:
+              language=(x.get("language") or "").lower()
+              name=x.get("name") or ""
+              if "persian" not in language and "فارسی" not in name.lower() and "farsi" not in name.lower():
+                  continue
+              url=x["url"].strip()
+              if url in seen: continue
+              seen.add(url)
+              country=(x.get("country") or "").strip().lower()
+              group="ایران / رادیو فارسی" if country in ("iran","ایران") else "فارسی‌زبان خارج از ایران / رادیو"
+              safe_name=name.replace("\\r"," ").replace("\\n"," ").replace(",","،").replace('"',"'")
+              radio_lines.append(f'#EXTINF:-1 group-title="{group}",{safe_name}')
+              radio_lines.append(url)
+          pathlib.Path("verified-radio-directory.m3u").write_text("\\n".join(radio_lines)+"\\n",encoding="utf-8")
+          out={"checked_at_utc":time.strftime("%Y-%m-%dT%H:%M:%SZ",time.gmtime()),"directory_candidates":len(pairs),"passed":len(good),"verified_persian_exported":len(seen),"failed_or_unverified":len(results)-len(good),"results":results}
           pathlib.Path("radio-directory-report.json").write_text(json.dumps(out,ensure_ascii=False,indent=2),encoding="utf-8")
-          print(f"RADIO BROWSER: {len(good)}/{len(results)} Persian/Iran directory streams passed response validation")
+          print(f"RADIO BROWSER: {len(good)}/{len(results)} Persian/Iran directory streams passed response validation; {len(seen)} Persian streams exported")
           for x in good: print("PASS",x["name"],x["country"],x["codec"],x["url"])
           for x in results:
               if not x["valid_stream_response"]: print("FAIL/UNVERIFIED",x["name"],x["status"],x["url"],x.get("detail",""))
@@ -764,6 +783,30 @@ jobs:
           path: radio-directory-report.json
           if-no-files-found: ignore
 
+      - name: Bundle validated Persian radio streams into Android assets
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          sources=[Path("patch/radio-candidates.m3u"),Path("verified-radio-directory.m3u")]
+          out=["#EXTM3U"]
+          seen=set()
+          for source in sources:
+              if not source.exists(): continue
+              lines=source.read_text(encoding="utf-8-sig").splitlines()
+              pending=None
+              for raw in lines:
+                  line=raw.strip()
+                  if line.startswith("#EXTINF"): pending=line
+                  elif line.startswith(("http://","https://")) and pending:
+                      if line not in seen:
+                          out.extend((pending,line)); seen.add(line)
+                      pending=None
+          if len(seen)<20:
+              raise SystemExit(f"Too few bundled radio streams: {len(seen)}")
+          Path("patch/radio-bundle.m3u").write_text("\\n".join(out)+"\\n",encoding="utf-8")
+          print(f"Bundled {len(seen)} unique Persian radio stream/page entries.")
+          PY
+          install -D patch/radio-bundle.m3u "$PROJECT_DIR/app/src/main/assets/radio-candidates.m3u"
 
       - name: Verify Azerbaijani TV stream candidates
         continue-on-error: true
