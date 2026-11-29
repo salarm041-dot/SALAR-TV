@@ -606,6 +606,9 @@ fun SalarTvApp(isInPip: Boolean = false) {
         // unrelated channels keep their normal request behavior.
         val httpFactory = DefaultHttpDataSource.Factory()
             .setUserAgent("Mozilla/5.0 (Linux; Android 11) AppleWebKit/537.36 Chrome/120.0.0.0 Mobile Safari/537.36")
+            // Radio directories and Icecast/Shoutcast providers commonly expect generic audio acceptance
+            // and ICY metadata negotiation; keep redirects enabled for provider/CDN handoffs.
+            .setDefaultRequestProperties(mapOf("Accept" to "*/*", "Icy-MetaData" to "1"))
             .setAllowCrossProtocolRedirects(true)
         val baseFactory = DefaultDataSource.Factory(context, httpFactory)
         val resolvingFactory = ResolvingDataSource.Factory(baseFactory) { dataSpec ->
@@ -647,7 +650,7 @@ fun SalarTvApp(isInPip: Boolean = false) {
             .setAudioAttributes(
                 androidx.media3.common.AudioAttributes.Builder()
                     .setUsage(C.USAGE_MEDIA)
-                    .setContentType(C.AUDIO_CONTENT_TYPE_MOVIE)
+                    .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
                     .build(),
                 true
             )
