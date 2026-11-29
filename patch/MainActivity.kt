@@ -67,6 +67,8 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.input.KeyboardType
@@ -818,7 +820,11 @@ fun SalarTvApp(isInPip: Boolean = false) {
         }
     }
 
-    CompositionLocalProvider(LocalDensity provides androidx.compose.ui.unit.Density(LocalDensity.current.density, appFontScale)) {
+    val appLayoutDirection = if (appLanguage in setOf("fa", "ar", "ku")) LayoutDirection.Rtl else LayoutDirection.Ltr
+    CompositionLocalProvider(
+        LocalDensity provides androidx.compose.ui.unit.Density(LocalDensity.current.density, appFontScale),
+        LocalLayoutDirection provides appLayoutDirection
+    ) {
     MaterialTheme(
         colorScheme = if (useDarkTheme) darkColorScheme(
             primary = Gold, background = Background, surface = Panel,
@@ -836,7 +842,7 @@ fun SalarTvApp(isInPip: Boolean = false) {
                         title = {
                             Column {
                                 Text("SALAR TV", color = Gold, fontWeight = FontWeight.Black, letterSpacing = 2.sp)
-                                Text("تلویزیون و رادیوی جهان", color = SecondaryText, fontSize = 10.sp)
+                                Text(mapOf("en" to "World TV & Radio", "ar" to "تلفزيون وراديو العالم", "tr" to "Dünya TV ve Radyo", "ku" to "تەلەفزیۆن و ڕادیۆی جیهان")[appLanguage] ?: "تلویزیون و رادیوی جهان", color = SecondaryText, fontSize = 10.sp)
                             }
                         },
                         actions = {
