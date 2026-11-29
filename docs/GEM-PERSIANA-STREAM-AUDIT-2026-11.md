@@ -63,3 +63,27 @@ Satellite transponder changes (frequency, polarization, symbol rate, DVB-S2 modu
 
 ## Next test gate
 Before adopting any CloudFront candidate, test it from a normal network and from the target Android device (without VPN), fetch the master/media playlist and at least one segment, then confirm sustained Media3 playback. Keep it as an unverified candidate until all gates pass.
+
+
+## Follow-up verification — public sources inspected
+### GEM CloudFront candidates
+- The public mxtv directory currently lists 24 GEM CloudFront candidates, including GEM TV, GEM Drama, GEM 24B, GEM Series, GEM River, GEM Rubix and other channel paths:
+  - https://github.com/iptv-restream/mxtv/blob/main/countries/GEM%20ONLINE.txt
+- A separate older public playlist marks many of the same CloudFront GEM paths as "Geo-blocked":
+  - https://gist.github.com/liam-thunder/a65476a40825e7d22695a1646300e6c2
+- Direct inspection of the GEM TV and GEM Drama CloudFront playlists was not accessible from the current inspection environment. No playlist body, media segment, or Android playback was verified. The geo-block indication is a warning, not a confirmed current response code. Keep all 24 paths as unverified, third-party candidates; do not make them defaults.
+
+### Persiana Sports official public playback
+- The public channel `@persianasportslive` explicitly directs viewers to its Telegram livestream:
+  - https://t.me/persianasportslive?livestream
+- The same channel says that if Telegram livestream access is unavailable, viewers can use:
+  - https://sport.persiana.live/
+- This is an official public viewing route for Persiana Sports as a service, but it is not a direct HLS URL and does not establish four separate Sports 1–4 streams. The site exposed no readable player/source data to this inspection environment.
+- Practical app integration candidate: provide a clearly labeled external "پخش زنده رسمی پرشیانا" action that opens the official Telegram live or website, while retaining the four HLS channel records as unverified. Do not silently map one generic official live feed to Sports 1–4.
+
+### Legacy non-official Persiana HLS leads
+- Public community posts list `https://stream.live12.ir/hls2/persiana.m3u8` and `https://ayassport.776740.ir.cdn.ir/hls2/persiana.m3u8` / `https://stream.sainaertebat.com/hls2/persiana.m3u8` as Persiana Sports candidates.
+- These are third-party/community sources; one older iptv-org issue explicitly recorded "No response" for the live12 URL and questioned whether it was official. They are not adopted or certified, and must not be used as official Sports 1–4 replacements.
+- Sources:
+  - https://github.com/iptv-org/iptv/issues/12111
+  - https://t.me/ayastvlink/55
