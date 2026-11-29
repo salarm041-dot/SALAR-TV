@@ -220,7 +220,7 @@ private fun SalarTvLaunch(isInPip: Boolean, content: @Composable () -> Unit) {
                 modifier = Modifier.fillMaxWidth().padding(bottom = 78.dp)
             ) {
                 Image(
-                    painter = painterResource(id = R.drawable.ic_salar_tv),
+                    painter = painterResource(id = R.drawable.salar_tv_logo),
                     contentDescription = "لوگوی ثابت SALAR TV",
                     contentScale = ContentScale.Fit,
                     modifier = Modifier.size(190.dp).padding(5.dp)
