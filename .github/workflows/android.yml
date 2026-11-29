@@ -353,7 +353,7 @@ jobs:
           from pathlib import Path
           p = Path(sys.argv[1])
           s = p.read_text()
-          s, code_count = re.subn(r'versionCode *= *[0-9]+', 'versionCode = 15', s, count=1)
+          s, code_count = re.subn(r'versionCode *= *[0-9]+', 'versionCode = 16', s, count=1)
           s, name_count = re.subn(r'versionName\s*=\s*"[^"]+"', 'versionName = "1.0"', s, count=1)
           if code_count != 1 or name_count != 1:
               raise SystemExit("Could not safely update app version in app/build.gradle.kts")
@@ -374,6 +374,7 @@ jobs:
               '    implementation("com.google.mlkit:translate:17.0.3")',
               '    implementation("com.google.mlkit:language-id:17.0.6")',
               '    implementation("dev.ffmpegkit-maintained:whisper-android:1.0.0")',
+              '    implementation("androidx.media3:media3-datasource-okhttp:1.5.1")',
           ]
           insert_at = dep_block.end()
           for dep in additions:

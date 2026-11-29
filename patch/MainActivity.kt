@@ -78,7 +78,8 @@ import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
 import androidx.media3.datasource.DefaultDataSource
-import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.datasource.okhttp.OkHttpDataSource
+import okhttp3.OkHttpClient
 import androidx.media3.datasource.ResolvingDataSource
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.common.TrackSelectionOverride
@@ -107,7 +108,7 @@ private var SecondaryText by mutableStateOf(Color.LightGray)
 private var MutedText by mutableStateOf(Color.Gray)
 
 private const val REMOTE_TV_PLAYLIST = "https://raw.githubusercontent.com/salarm041-dot/SALAR-TV/main/patch/channels.m3u"
-private const val REMOTE_RADIO_PLAYLIST = "https://raw.githubusercontent.com/salarm041-dot/SALAR-TV/main/patch/radio-candidates.m3u"
+private const val REMOTE_RADIO_PLAYLIST = "https://raw.githubusercontent.com/salarm041-dot/SALAR-TV/fix/radio-playback-natural-ui/patch/radio-candidates.m3u"
 private const val REMOTE_TELEWEBION_AUTH_PLAYLIST = "https://raw.githubusercontent.com/kgkaku/IRIB-Live-Channels-Playlist/main/irib-extvlcopt.m3u"
 // Per-channel Telewebion auth headers are refreshed from the public VLC-compatible playlist.
 
@@ -589,6 +590,10 @@ fun SalarTvApp(isInPip: Boolean = false) {
             else -> null
         }
         if (requestedKind != null) {
+            // Force one refresh after the official IranSeda radio source migration.
+            if (requestedKind == "رادیو" && prefs.getInt("radio_source_schema", 0) < 2) {
+                prefs.edit().remove("last_auto_refresh_رادیو").putInt("radio_source_schema", 2).apply()
+            }
             val lastAutoRefresh = prefs.getLong("last_auto_refresh_${requestedKind}", 0L)
             val refreshInterval = 6L * 60L * 60L * 1000L
             if (System.currentTimeMillis() - lastAutoRefresh >= refreshInterval) {
@@ -604,12 +609,14 @@ fun SalarTvApp(isInPip: Boolean = false) {
         // Some Azerbaijani providers require a browser-like User-Agent and a
         // channel-site Referer. Apply these only to the matching hosts so
         // unrelated channels keep their normal request behavior.
-        val httpFactory = DefaultHttpDataSource.Factory()
+        // OkHttp handles legacy "ICY 200 OK" responses used by some radio servers.
+        val httpClient = OkHttpClient.Builder()
+            .followRedirects(true)
+            .followSslRedirects(true)
+            .build()
+        val httpFactory = OkHttpDataSource.Factory(httpClient)
             .setUserAgent("Mozilla/5.0 (Linux; Android 11) AppleWebKit/537.36 Chrome/120.0.0.0 Mobile Safari/537.36")
-            // Radio directories and Icecast/Shoutcast providers commonly expect generic audio acceptance
-            // and ICY metadata negotiation; keep redirects enabled for provider/CDN handoffs.
             .setDefaultRequestProperties(mapOf("Accept" to "*/*", "Icy-MetaData" to "1"))
-            .setAllowCrossProtocolRedirects(true)
         val baseFactory = DefaultDataSource.Factory(context, httpFactory)
         val resolvingFactory = ResolvingDataSource.Factory(baseFactory) { dataSpec ->
             val host = dataSpec.uri.host?.lowercase().orEmpty()
@@ -688,7 +695,10 @@ fun SalarTvApp(isInPip: Boolean = false) {
     }
     LaunchedEffect(selected?.url, selected?.kind, useExternalPlayer) {
         val radio = selected?.takeIf { it.kind == "رادیو" }
-        if (radio != null) {
+        if (radio != null && radio.url.startsWith("https://radio.iranseda.ir/live/")) {
+            player.stop()
+            player.clearMediaItems()
+        } else if (radio != null) {
             if (useExternalPlayer) {
                 player.pause()
                 runCatching {
@@ -703,14 +713,12 @@ fun SalarTvApp(isInPip: Boolean = false) {
                 }
             } else {
                 val cleanUrl = radio.url.substringBefore("?").lowercase(Locale.ROOT)
-                val radioMime = when {
-                    cleanUrl.endsWith(".m3u8") -> MimeTypes.APPLICATION_M3U8
-                    cleanUrl.endsWith(".aac") -> MimeTypes.AUDIO_AAC
-                    cleanUrl.endsWith(".ogg") -> MimeTypes.AUDIO_OGG
-                    cleanUrl.endsWith(".mp3") || cleanUrl.contains(".mp3/") -> MimeTypes.AUDIO_MPEG
-                    else -> MimeTypes.AUDIO_MPEG
-                }
-                player.setMediaItem(MediaItem.Builder().setUri(radio.url).setMimeType(radioMime).build())
+                val mediaItem = MediaItem.Builder().setUri(radio.url).apply {
+                    // Only force the HLS playlist MIME. Let progressive radio streams
+                    // identify AAC/MP3/OGG from response headers and stream sniffing.
+                    if (cleanUrl.endsWith(".m3u8")) setMimeType(MimeTypes.APPLICATION_M3U8)
+                }.build()
+                player.setMediaItem(mediaItem)
                 player.prepare()
                 player.playWhenReady = true
             }
@@ -894,7 +902,7 @@ fun SalarTvApp(isInPip: Boolean = false) {
                             }
                         }
                     }
-                    if (selected!!.kind != "وب") {
+                    if (selected!!.kind != "وب" && !selected!!.url.startsWith("https://radio.iranseda.ir/live/")) {
                         Text("انتخاب پخش‌کننده", color = Gold, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             FilterChip(selected = !useExternalPlayer, onClick = { useExternalPlayer = false; if (rememberPlayerChoice) prefs.edit().putBoolean("external_player_default", false).apply() },
@@ -915,7 +923,7 @@ fun SalarTvApp(isInPip: Boolean = false) {
                                 })
                         }
                     }
-                    if (selected!!.kind == "وب") {
+                    if (selected!!.kind == "وب" || selected!!.url.startsWith("https://radio.iranseda.ir/live/")) {
                         val webUrl = selected!!.url
                         AndroidView(
                             factory = { ctx ->
@@ -924,7 +932,7 @@ fun SalarTvApp(isInPip: Boolean = false) {
                                     settings.domStorageEnabled = true
                                     settings.mediaPlaybackRequiresUserGesture = false
                                     settings.loadsImagesAutomatically = true
-                                    settings.mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_NEVER_ALLOW
+                                    settings.mixedContentMode = if (webUrl.startsWith("https://radio.iranseda.ir/live/")) android.webkit.WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE else android.webkit.WebSettings.MIXED_CONTENT_NEVER_ALLOW
                                     webViewClient = object : android.webkit.WebViewClient() {
                                         override fun onReceivedError(
                                             view: android.webkit.WebView,
@@ -977,8 +985,13 @@ fun SalarTvApp(isInPip: Boolean = false) {
                             update = { view -> if (view.url != webUrl) view.loadUrl(webUrl) },
                             modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f)
                         )
-                        Text("صفحهٔ پخش رسمی درون برنامه باز می‌شود؛ دکمهٔ تمام‌صفحهٔ ویدئو نیز پشتیبانی می‌شود. دسترسی نهایی به وضعیت پخش منبع و اینترنت بستگی دارد.",
-                            color = SecondaryText, fontSize = 11.sp)
+                        Text(
+                            if (selected!!.url.startsWith("https://radio.iranseda.ir/live/"))
+                                "پخش از صفحهٔ رسمی ایران‌صدا انجام می‌شود؛ برای شروع یا توقف، دکمهٔ پخش داخل همین پنجره را بزنید."
+                            else
+                                "صفحهٔ پخش رسمی درون برنامه باز می‌شود؛ دسترسی نهایی به وضعیت پخش منبع و اینترنت بستگی دارد.",
+                            color = SecondaryText, fontSize = 11.sp
+                        )
                     } else if (!useExternalPlayer) {
                         var playerMenuExpanded by remember(selected!!.url) { mutableStateOf(false) }
                         var showPlayerFullscreen by remember(selected!!.url) { mutableStateOf(false) }

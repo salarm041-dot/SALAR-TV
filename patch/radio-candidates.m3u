@@ -3,16 +3,12 @@
 https://stream.zeno.fm/8p9trg4dkg0uv
 #EXTINF:-1 group-title="رادیو فارسی خارج از ایران / گفت‌وگو",رادیو همراه ۱۰۰٫۳
 https://stream.zeno.fm/gxdq0awu30duv
-#EXTINF:-1 group-title="رادیو فارسی خارج از ایران / موسیقی",رادیو شادی
-https://streamdb6web.securenetsystems.net/cirrusencore/SHADI
 #EXTINF:-1 group-title="رادیو فارسی خارج از ایران",رادیو ایران اینترنشنال
 https://stream.radiojar.com/iintl_c
 #EXTINF:-1 group-title="رادیو فارسی ایران",رادیو نواهنگ
 https://navairan.com/;stream.nsv
 #EXTINF:-1 group-title="رادیو فارسی ایران",رادیو گو
 https://stream.zeno.fm/v5kxmagseg0uv
-#EXTINF:-1 group-title="رادیو فارسی خارج از ایران",رادیو البلاد / یعقوبی
-https://streamer.radio.co/sb38bf6e66/listen
 #EXTINF:-1 group-title="رادیو فارسی ایران",رادیو فاز
 https://free.rcast.net/230792
 #EXTINF:-1 group-title="رادیو فارسی خارج از ایران",رادیو همراه
@@ -29,8 +25,6 @@ https://streams.radio.co/s08eb94fbc/listen
 https://serverkw.quran-uni.com:8144/;
 #EXTINF:-1 group-title="رادیو فارسی خارج از ایران",پرشین وایب
 https://radio.aydayazdani.com/stream
-#EXTINF:-1 group-title="رادیو فارسی خارج از ایران",رادیو شادی
-https://ice9.securenetsystems.net/SHADI
 #EXTINF:-1 group-title="رادیو فارسی خارج از ایران",امید برای فردا
 https://radio.truth.fm:8000/pipfa
 #EXTINF:-1 group-title="رادیو فارسی خارج از ایران",پرستنده (موسیقی عبادی فارسی)
@@ -42,36 +36,114 @@ https://radio.gachsaran.org/gach
 #EXTINF:-1 group-title="رادیو فارسی ایران",رادیو سیمرغ
 https://stream.zeno.fm/jl8n7thgcdftv
 
-# شبکه‌های سراسری ایران‌صدا — جریان‌های زنده شناخته‌شده
-#EXTINF:-1 group-title="ایران / شبکه‌های سراسری رادیو",رادیو جوان
-http://s1.cdn1.iranseda.ir:1935/liveedge/radio-javan/playlist.m3u8
-#EXTINF:-1 group-title="ایران / شبکه‌های سراسری رادیو",رادیو پیام
-http://s1.cdn1.iranseda.ir:1935/liveedge/radio-payam/playlist.m3u8
-#EXTINF:-1 group-title="ایران / شبکه‌های سراسری رادیو",رادیو فرهنگ
-http://s0.cdn1.iranseda.ir:1935/liveedge/radio-farhang/playlist.m3u8
-#EXTINF:-1 group-title="ایران / شبکه‌های سراسری رادیو",رادیو ورزش
-http://s0.cdn1.iranseda.ir:1935/liveedge/radio-varzesh/playlist.m3u8
-#EXTINF:-1 group-title="ایران / شبکه‌های سراسری رادیو",رادیو ایران
-http://s1.cdn1.iranseda.ir:1935/liveedge/radio-iran/playlist.m3u8
-#EXTINF:-1 group-title="ایران / شبکه‌های سراسری رادیو",رادیو تهران
-http://s1.cdn1.iranseda.ir:1935/liveedge/radio-tehran/playlist.m3u8
+# پخش زندهٔ رسمی ایران‌صدا؛ پخش در پنجرهٔ رسمی درون برنامه.
+#EXTINF:-1 group-title="ایران / شبکه‌های سراسری رادیو",رادیو خبر
+https://radio.iranseda.ir/live/?VALID=TRUE&ch=26
+#EXTINF:-1 group-title="ایران / شبکه‌های سراسری رادیو",رادیو آوا
+https://radio.iranseda.ir/live/?VALID=TRUE&ch=21
 #EXTINF:-1 group-title="ایران / شبکه‌های سراسری رادیو",رادیو اقتصاد
-http://s2.cdn1.iranseda.ir:1935/liveedge/radio-eghtesad/playlist.m3u8
-#EXTINF:-1 group-title="ایران / شبکه‌های سراسری رادیو",رادیو سلامت
-http://cdn1.live.irib.ir:1935/e-radio/r-salamat.stream/playlist.m3u8
+https://radio.iranseda.ir/live/?VALID=TRUE&ch=19
 #EXTINF:-1 group-title="ایران / شبکه‌های سراسری رادیو",رادیو قرآن
-http://cdn1.live.irib.ir:1935/e-radio/r-quran.stream/playlist.m3u8
-#EXTINF:-1 group-title="ایران / شبکه‌های سراسری رادیو",رادیو معارف
-http://cdn1.live.irib.ir:1935/e-radio/r-maaref.stream/playlist.m3u8
-#EXTINF:-1 group-title="ایران / شبکه‌های سراسری رادیو",رادیو گفت‌وگو
-http://cdn1.live.irib.ir:1935/e-radio/r-goftogoo.stream/playlist.m3u8
-#EXTINF:-1 group-title="ایران / شبکه‌های سراسری رادیو",رادیو نمایش
-http://cdn1.live.irib.ir:1935/e-radio/r-namayesh.stream/playlist.m3u8
+https://radio.iranseda.ir/live/?VALID=TRUE&ch=15
+#EXTINF:-1 group-title="ایران / شبکه‌های سراسری رادیو",رادیو تلاوت
+https://radio.iranseda.ir/live/?VALID=TRUE&ch=28
+#EXTINF:-1 group-title="ایران / شبکه‌های سراسری رادیو",رادیو ایران
+https://radio.iranseda.ir/live/?VALID=TRUE&ch=11
+#EXTINF:-1 group-title="ایران / شبکه‌های سراسری رادیو",رادیو پیام
+https://radio.iranseda.ir/live/?VALID=TRUE&ch=12
+#EXTINF:-1 group-title="ایران / شبکه‌های سراسری رادیو",رادیو ترتیل
+https://radio.iranseda.ir/live/?VALID=TRUE&ch=101
+#EXTINF:-1 group-title="ایران / شبکه‌های سراسری رادیو",رادیو تهران
+https://radio.iranseda.ir/live/?VALID=TRUE&ch=20
+#EXTINF:-1 group-title="ایران / شبکه‌های سراسری رادیو",رادیو جوان
+https://radio.iranseda.ir/live/?VALID=TRUE&ch=13
+#EXTINF:-1 group-title="ایران / شبکه‌های سراسری رادیو",رادیو سلامت
+https://radio.iranseda.ir/live/?VALID=TRUE&ch=17
 #EXTINF:-1 group-title="ایران / شبکه‌های سراسری رادیو",رادیو صبا
-http://cdn1.live.irib.ir:1935/e-radio/r-saba.stream/playlist.m3u8
+https://radio.iranseda.ir/live/?VALID=TRUE&ch=23
+#EXTINF:-1 group-title="ایران / شبکه‌های سراسری رادیو",رادیو فرهنگ
+https://radio.iranseda.ir/live/?VALID=TRUE&ch=16
+#EXTINF:-1 group-title="ایران / شبکه‌های سراسری رادیو",رادیو گفت‌وگو
+https://radio.iranseda.ir/live/?VALID=TRUE&ch=29
+#EXTINF:-1 group-title="ایران / شبکه‌های سراسری رادیو",رادیو معارف
+https://radio.iranseda.ir/live/?VALID=TRUE&ch=14
+#EXTINF:-1 group-title="ایران / شبکه‌های سراسری رادیو",رادیو نمایش
+https://radio.iranseda.ir/live/?VALID=TRUE&ch=22
+#EXTINF:-1 group-title="ایران / شبکه‌های سراسری رادیو",رادیو ورزش
+https://radio.iranseda.ir/live/?VALID=TRUE&ch=18
+#EXTINF:-1 group-title="ایران / شبکه‌های سراسری رادیو",رادیو ورزش بانوان
+https://radio.iranseda.ir/live/?VALID=TRUE&ch=720
+#EXTINF:-1 group-title="ایران / شبکه‌های استانی رادیو",رادیو البرز
+https://radio.iranseda.ir/live/?VALID=TRUE&ch=501
+#EXTINF:-1 group-title="ایران / شبکه‌های استانی رادیو",رادیو خوزستان
+https://radio.iranseda.ir/live/?VALID=TRUE&ch=502
+#EXTINF:-1 group-title="ایران / شبکه‌های استانی رادیو",رادیو کردستان
+https://radio.iranseda.ir/live/?VALID=TRUE&ch=503
+#EXTINF:-1 group-title="ایران / شبکه‌های استانی رادیو",رادیو یزد
+https://radio.iranseda.ir/live/?VALID=TRUE&ch=504
+#EXTINF:-1 group-title="ایران / شبکه‌های استانی رادیو",رادیو مازندران
+https://radio.iranseda.ir/live/?VALID=TRUE&ch=505
+#EXTINF:-1 group-title="ایران / شبکه‌های استانی رادیو",رادیو چهارمحال و بختیاری
+https://radio.iranseda.ir/live/?VALID=TRUE&ch=506
+#EXTINF:-1 group-title="ایران / شبکه‌های استانی رادیو",رادیو گلستان
+https://radio.iranseda.ir/live/?VALID=TRUE&ch=507
+#EXTINF:-1 group-title="ایران / شبکه‌های استانی رادیو",رادیو آذربایجان غربی
+https://radio.iranseda.ir/live/?VALID=TRUE&ch=508
 #EXTINF:-1 group-title="ایران / شبکه‌های استانی رادیو",رادیو آذربایجان شرقی (تبریز)
-http://altcdn.iranseda.ir:1935/channel-live/smil:r-tabriz/playlist.m3u8
+https://radio.iranseda.ir/live/?VALID=TRUE&ch=509
+#EXTINF:-1 group-title="ایران / شبکه‌های استانی رادیو",رادیو اردبیل
+https://radio.iranseda.ir/live/?VALID=TRUE&ch=510
+#EXTINF:-1 group-title="ایران / شبکه‌های استانی رادیو",رادیو کرمانشاه
+https://radio.iranseda.ir/live/?VALID=TRUE&ch=511
+#EXTINF:-1 group-title="ایران / شبکه‌های استانی رادیو",رادیو ایلام
+https://radio.iranseda.ir/live/?VALID=TRUE&ch=512
+#EXTINF:-1 group-title="ایران / شبکه‌های استانی رادیو",رادیو کرمان
+https://radio.iranseda.ir/live/?VALID=TRUE&ch=513
+#EXTINF:-1 group-title="ایران / شبکه‌های استانی رادیو",رادیو خلیج فارس
+https://radio.iranseda.ir/live/?VALID=TRUE&ch=514
 #EXTINF:-1 group-title="ایران / شبکه‌های استانی رادیو",رادیو باران (گیلان)
-http://cdn1.live.irib.ir:1935/e-radio/r-baran.stream/playlist.m3u8
-#EXTINF:-1 group-title="فارسی‌زبان خارج از ایران / موسیقی",رادیو جوان (جریان جایگزین HTTPS)
-https://radio.sr-api.ir/hls/stream.m3u8
+https://radio.iranseda.ir/live/?VALID=TRUE&ch=515
+#EXTINF:-1 group-title="ایران / شبکه‌های استانی رادیو",رادیو قم
+https://radio.iranseda.ir/live/?VALID=TRUE&ch=516
+#EXTINF:-1 group-title="ایران / شبکه‌های استانی رادیو",رادیو مرکزی
+https://radio.iranseda.ir/live/?VALID=TRUE&ch=517
+#EXTINF:-1 group-title="ایران / شبکه‌های استانی رادیو",رادیو همدان
+https://radio.iranseda.ir/live/?VALID=TRUE&ch=518
+#EXTINF:-1 group-title="ایران / شبکه‌های استانی رادیو",رادیو زنجان
+https://radio.iranseda.ir/live/?VALID=TRUE&ch=519
+#EXTINF:-1 group-title="ایران / شبکه‌های استانی رادیو",رادیو سمنان
+https://radio.iranseda.ir/live/?VALID=TRUE&ch=520
+#EXTINF:-1 group-title="ایران / شبکه‌های استانی رادیو",رادیو کیش
+https://radio.iranseda.ir/live/?VALID=TRUE&ch=521
+#EXTINF:-1 group-title="ایران / شبکه‌های استانی رادیو",رادیو کهگیلویه و بویراحمد
+https://radio.iranseda.ir/live/?VALID=TRUE&ch=522
+#EXTINF:-1 group-title="ایران / شبکه‌های استانی رادیو",رادیو بوشهر
+https://radio.iranseda.ir/live/?VALID=TRUE&ch=523
+#EXTINF:-1 group-title="ایران / شبکه‌های استانی رادیو",رادیو فارس
+https://radio.iranseda.ir/live/?VALID=TRUE&ch=524
+#EXTINF:-1 group-title="ایران / شبکه‌های استانی رادیو",رادیو اصفهان
+https://radio.iranseda.ir/live/?VALID=TRUE&ch=525
+#EXTINF:-1 group-title="ایران / شبکه‌های استانی رادیو",رادیو لرستان
+https://radio.iranseda.ir/live/?VALID=TRUE&ch=526
+#EXTINF:-1 group-title="ایران / شبکه‌های استانی رادیو",رادیو آبادان
+https://radio.iranseda.ir/live/?VALID=TRUE&ch=527
+#EXTINF:-1 group-title="ایران / شبکه‌های استانی رادیو",رادیو خراسان رضوی
+https://radio.iranseda.ir/live/?VALID=TRUE&ch=528
+#EXTINF:-1 group-title="ایران / شبکه‌های استانی رادیو",رادیو خراسان جنوبی
+https://radio.iranseda.ir/live/?VALID=TRUE&ch=529
+#EXTINF:-1 group-title="ایران / شبکه‌های استانی رادیو",رادیو خراسان شمالی
+https://radio.iranseda.ir/live/?VALID=TRUE&ch=530
+#EXTINF:-1 group-title="ایران / شبکه‌های استانی رادیو",رادیو مهاباد
+https://radio.iranseda.ir/live/?VALID=TRUE&ch=531
+#EXTINF:-1 group-title="ایران / شبکه‌های استانی رادیو",رادیو سیستان و بلوچستان
+https://radio.iranseda.ir/live/?VALID=TRUE&ch=532
+#EXTINF:-1 group-title="ایران / شبکه‌های استانی رادیو",رادیو قزوین
+https://radio.iranseda.ir/live/?VALID=TRUE&ch=533
+#EXTINF:-1 group-title="ایران / شبکه‌های استانی رادیو",رادیو کاشان
+https://radio.iranseda.ir/live/?VALID=TRUE&ch=535
+#EXTINF:-1 group-title="ایران / شبکه‌های استانی رادیو",رادیو مریوان
+https://radio.iranseda.ir/live/?VALID=TRUE&ch=536
+#EXTINF:-1 group-title="ایران / شبکه‌های استانی رادیو",رادیو مراغه
+https://radio.iranseda.ir/live/?VALID=TRUE&ch=537
+#EXTINF:-1 group-title="ایران / شبکه‌های استانی رادیو",رادیو زابل
+https://radio.iranseda.ir/live/?VALID=TRUE&ch=538
