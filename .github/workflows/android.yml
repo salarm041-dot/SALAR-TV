@@ -405,13 +405,13 @@ jobs:
                       isEnable = true
                       reset()
                       include("arm64-v8a", "x86_64")
-                      isUniversalApk = false
+                      isUniversalApk = true
                   }
               }
           """
               source = source[:match.end()] + block + source[match.end():]
           p.write_text(source)
-          print("Configured separate ARM64 phone and x86_64 emulator APKs")
+          print("Configured one universal APK for ARM64 phones and x86_64 emulator testing")
           PY
 
       - name: Build APK
@@ -1293,31 +1293,41 @@ jobs:
                   raise SystemExit(f"Expected exactly one {abi} APK with native libraries, found {len(matches)}")
               return matches[0]
 
-          phone_apk = find_abi_apk("arm64-v8a")
-          emulator_apk = find_abi_apk("x86_64")
-          for apk_path, abi in ((phone_apk, "arm64-v8a"), (emulator_apk, "x86_64")):
-              with ZipFile(apk_path) as apk:
-                  names = set(apk.namelist())
-                  required = {"AndroidManifest.xml", "classes.dex", "assets/channels.m3u", "assets/arabic-channels.m3u", "assets/world-channels.m3u"}
-                  missing = required - names
-                  if missing:
-                      raise SystemExit(f"{abi} APK missing required files: {sorted(missing)}")
+          universal_matches = []
+          for candidate in apks:
+              try:
+                  with ZipFile(candidate) as z:
+                      names = set(z.namelist())
+                      has_arm64 = any(n.startswith("lib/arm64-v8a/") and n.endswith(".so") for n in names)
+                      has_x86 = any(n.startswith("lib/x86_64/") and n.endswith(".so") for n in names)
+                      if has_arm64 and has_x86:
+                          universal_matches.append(candidate)
+              except Exception:
+                  pass
+          if len(universal_matches) != 1:
+              raise SystemExit(f"Expected exactly one universal APK containing ARM64 and x86_64 libraries, found {len(universal_matches)}")
+          universal_apk = universal_matches[0]
+          with ZipFile(universal_apk) as apk:
+              names = set(apk.namelist())
+              required = {"AndroidManifest.xml", "classes.dex", "assets/channels.m3u", "assets/arabic-channels.m3u", "assets/world-channels.m3u"}
+              missing = required - names
+              if missing:
+                  raise SystemExit(f"Universal APK missing required files: {sorted(missing)}")
+              for abi in ("arm64-v8a", "x86_64"):
                   if not any(n.startswith(f"lib/{abi}/") and n.endswith(".so") for n in names):
-                      raise SystemExit(f"{abi} APK has no native libraries for its target architecture")
-                  playlist = apk.read("assets/channels.m3u").decode("utf-8-sig")
-                  entries = re.findall(r"(?m)^#EXTINF", playlist)
-                  if len(entries) < 280:
-                      raise SystemExit(f"{abi} APK playlist mismatch: expected at least 280 entries, found {len(entries)}")
-                  verified_path=Path("verified-persian-candidates.m3u")
-                  # Newly verified candidates are intentionally excluded until explicit approval.
-                  if not any("شبکه‌های استانی" in line for line in playlist.splitlines()):
-                      raise SystemExit(f"{abi} APK provincial channels metadata missing")
+                      raise SystemExit(f"Universal APK has no native libraries for {abi}")
+              playlist = apk.read("assets/channels.m3u").decode("utf-8-sig")
+              entries = re.findall(r"(?m)^#EXTINF", playlist)
+              if len(entries) < 280:
+                  raise SystemExit(f"Universal APK playlist mismatch: expected at least 280 entries, found {len(entries)}")
+              if not any("شبکه‌های استانی" in line for line in playlist.splitlines()):
+                  raise SystemExit("Universal APK provincial channels metadata missing")
 
           with open(os.environ["GITHUB_ENV"], "a") as env:
-              env.write(f"SALAR_TV_APK_PATH={phone_apk.resolve()}\n")
-              env.write(f"SALAR_TV_EMULATOR_APK_PATH={emulator_apk.resolve()}\n")
-          print(f"ARM64 phone APK OK: {phone_apk} ({phone_apk.stat().st_size} bytes)")
-          print(f"x86_64 emulator APK OK: {emulator_apk} ({emulator_apk.stat().st_size} bytes)")
+              env.write(f"SALAR_TV_APK_PATH={universal_apk.resolve()}\n")
+              env.write(f"SALAR_TV_EMULATOR_APK_PATH={universal_apk.resolve()}\n")
+          print(f"UNIVERSAL phone/emulator APK OK: {universal_apk} ({universal_apk.stat().st_size} bytes)")
+          print("The exact same APK contains both ARM64 and x86_64 native libraries.")
           PY
 
       - name: Stage APKs
@@ -1344,7 +1354,7 @@ jobs:
           stat -c 'APK_BYTES=%s' "$GITHUB_WORKSPACE/SALAR-TV-debug.apk"
           echo "=== ABI CONTENTS ==="
           unzip -Z1 "$GITHUB_WORKSPACE/SALAR-TV-debug.apk" | grep '^lib/' | sort -u
-          echo "Phone APK signature and metadata verification passed."
+          echo "Universal APK signature and metadata verification passed."
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
