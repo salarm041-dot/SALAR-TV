@@ -46,3 +46,20 @@ In `patch/channels.m3u` on `fix/radio-playback-natural-ui`:
 
 ## Important distinction
 Satellite transponder changes (frequency, polarization, symbol rate, DVB-S2 modulation) do not reveal or directly determine the broadcaster's internet HLS URL. A receiver can tune the new HD service while an old third-party IPTV proxy continues to fail, or vice versa.
+
+
+## Additional GEM internet-stream lead — 2026-11-29
+- The current official GEM website lists its channel catalogue and says the networks are available on Yahsat; the pages inspected do not publish direct HLS playlist URLs:
+  - https://www.gemgroup.tv/
+  - https://www.gemgroup.tv/en/channels
+- A public third-party IPTV repository publishes CloudFront HLS candidates under `d2e40kvaojifd6.cloudfront.net`, including:
+  - GEM TV: `https://d2e40kvaojifd6.cloudfront.net/stream/gem_tv/playlist.m3u8`
+  - GEM Drama: `https://d2e40kvaojifd6.cloudfront.net/stream/gem_drama/playlist.m3u8`
+  - GEM 24B: `https://d2e40kvaojifd6.cloudfront.net/stream/24b/playlist.m3u8`
+- These are third-party directory entries, not broadcaster-confirmed sources. Attempts to open the manifests from the available inspection environment were inaccessible. Therefore no HTTP/HLS/media-segment or Android playback success is claimed, and none of these candidates has been inserted into the app.
+- Source listing: https://github.com/iptv-restream/mxtv/blob/main/countries/GEM%20ONLINE.txt
+- A separate public directory currently reports zero playable sources for GEM Sport in its browser check; this is a failed check from that directory's environment, not proof that the channel is universally offline:
+  - https://publiciptv.com/channels/gemsporttr
+
+## Next test gate
+Before adopting any CloudFront candidate, test it from a normal network and from the target Android device (without VPN), fetch the master/media playlist and at least one segment, then confirm sustained Media3 playback. Keep it as an unverified candidate until all gates pass.
