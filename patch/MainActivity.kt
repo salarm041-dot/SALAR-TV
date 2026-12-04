@@ -190,29 +190,20 @@ private fun SalarTvLaunch(isInPip: Boolean, content: @Composable () -> Unit) {
             showSplash = false
         } else {
             showSplash = true
-            delay(2300)
+            delay(2600)
             showSplash = false
         }
     }
     if (showSplash) {
-        val splashMotion = rememberInfiniteTransition(label = "salarSplash")
-        val pulse = splashMotion.animateFloat(
-            initialValue = 0.86f,
-            targetValue = 1.12f,
+        val waveMotion = rememberInfiniteTransition(label = "salarSplashWave")
+        val wavePhase = waveMotion.animateFloat(
+            initialValue = 0.35f,
+            targetValue = 1f,
             animationSpec = infiniteRepeatable(
-                animation = tween(durationMillis = 780),
+                animation = tween(durationMillis = 650),
                 repeatMode = RepeatMode.Reverse
             ),
-            label = "logoPulse"
-        )
-        val tilt = splashMotion.animateFloat(
-            initialValue = -5f,
-            targetValue = 5f,
-            animationSpec = infiniteRepeatable(
-                animation = tween(durationMillis = 1500),
-                repeatMode = RepeatMode.Reverse
-            ),
-            label = "logoTilt"
+            label = "audioWave"
         )
         Box(
             modifier = Modifier
@@ -224,18 +215,14 @@ private fun SalarTvLaunch(isInPip: Boolean, content: @Composable () -> Unit) {
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center
             ) {
+                // Keep the approved brand mark still: no pulse, tilt, or scaling animation.
                 Image(
                     painter = painterResource(id = R.drawable.ic_salar_tv),
-                    contentDescription = "لوگوی کامل SALAR TV",
+                    contentDescription = "لوگوی SALAR TV",
                     contentScale = ContentScale.Fit,
                     modifier = Modifier
                         .size(148.dp)
                         .padding(9.dp)
-                        .graphicsLayer {
-                            scaleX = pulse.value
-                            scaleY = pulse.value
-                            rotationZ = tilt.value
-                        }
                 )
                 Spacer(modifier = Modifier.height(22.dp))
                 Text(
@@ -244,29 +231,30 @@ private fun SalarTvLaunch(isInPip: Boolean, content: @Composable () -> Unit) {
                     fontSize = 29.sp,
                     fontWeight = FontWeight.Bold
                 )
-                Spacer(modifier = Modifier.height(10.dp))
-                Text(
-                    text = "سید سالار موسوی ملکی",
-                    color = Color(0xFFF5F1E8),
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.Medium
-                )
                 Spacer(modifier = Modifier.height(12.dp))
+                Row(
+                    modifier = Modifier.height(34.dp),
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    val waveHeights = listOf(0.35f, 0.62f, 0.9f, 0.55f, 1f, 0.68f, 0.4f, 0.76f, 0.48f)
+                    waveHeights.forEachIndexed { index, factor ->
+                        Box(
+                            modifier = Modifier
+                                .width(4.dp)
+                                .fillMaxHeight(factor * (0.35f + wavePhase.value * 0.65f))
+                                .background(
+                                    Color(0xFFE2B85F),
+                                    RoundedCornerShape(4.dp)
+                                )
+                        )
+                    }
+                }
+                Spacer(modifier = Modifier.height(16.dp))
                 Text(
                     text = "نسخه ۱٫۰",
                     color = Color(0xFFB9A477),
-                    fontSize = 12.sp
-                )
-                Spacer(modifier = Modifier.height(8.dp))
-                Text(
-                    text = "Salar.m041@gmail.com",
-                    color = Color(0xFFB9A477),
-                    fontSize = 11.sp
-                )
-                Text(
-                    text = "Instagram: @Salar_mousavi_41",
-                    color = Color(0xFFB9A477),
-                    fontSize = 11.sp
+                    fontSize = 13.sp
                 )
             }
         }
