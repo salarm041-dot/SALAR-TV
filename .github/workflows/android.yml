@@ -1,5 +1,6 @@
 
 name: Build SALAR TV APK
+# Rebuild after the Compose pointer-input import fix.
 
 on:
   workflow_dispatch:
