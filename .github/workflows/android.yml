@@ -1137,8 +1137,19 @@ jobs:
             adb logcat -c
             adb shell am force-stop com.salar.tv || true
             adb shell am start -W -n com.salar.tv/.MainActivity
-            sleep 15
-            adb shell pidof com.salar.tv
-            adb logcat -d -t 5000 > startup-log.txt
-            if ! grep -Eq "FATAL EXCEPTION|Process: com.salar.tv" startup-log.txt; then echo "Android 11 emulator launch smoke test passed"; else echo "App crashed during startup smoke test"; exit 1; fi
+            echo "Checking app process stability for three minutes"
+            for minute in 1 2 3; do
+              sleep 60
+              if ! adb shell pidof com.salar.tv >/dev/null; then
+                adb logcat -d -t 8000 > startup-log.txt
+                echo "SALAR TV process exited during stability test (minute ${minute})"
+                exit 1
+              fi
+            done
+            adb logcat -d -t 8000 > startup-log.txt
+            if grep -Eq "FATAL EXCEPTION|Process: com.salar.tv|ANR in com.salar.tv" startup-log.txt; then
+              echo "App reported a fatal exception or ANR during stability test"
+              exit 1
+            fi
+            echo "Android 11 three-minute process stability test passed"
 
