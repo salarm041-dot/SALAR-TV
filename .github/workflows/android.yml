@@ -7,6 +7,7 @@ on:
     branches:
       - main
       - feature/multiview-card-controls
+      - fix/hls-m3u-url-normalization
 
 permissions:
   contents: write
