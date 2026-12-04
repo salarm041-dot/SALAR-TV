@@ -713,7 +713,7 @@ fun SalarTvApp(isInPip: Boolean = false) {
 
     // PiP must render only the video surface. The normal app scaffold and all controls
     // are removed while the Activity is in picture-in-picture mode.
-    if (isInPip && selected != null && selected!!.kind != "وب" && !useExternalPlayer) {
+    if (isInPip && selected != null && selected!!.kind != "وب" && !selected!!.url.contains("salintv.com/video/", ignoreCase = true) && !selected!!.url.contains("salintv.com/video/", ignoreCase = true) && !useExternalPlayer) {
         AndroidView(
             factory = { ctx -> PlayerView(ctx).apply {
                 this.player = player
@@ -880,11 +880,11 @@ fun SalarTvApp(isInPip: Boolean = false) {
                                 horizontalArrangement = Arrangement.spacedBy(5.dp)
                             ) {
                                 Icon(Icons.Default.FiberManualRecord, contentDescription = null, modifier = Modifier.size(8.dp))
-                                Text(if (selected!!.kind == "وب") "آنلاین" else "پخش زنده", fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                                Text(if ((selected!!.kind == "وب" || selected!!.url.contains("salintv.com/video/", ignoreCase = true))) "آنلاین" else "پخش زنده", fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                             }
                         }
                     }
-                    if (selected!!.kind != "وب") {
+                    if (selected!!.kind != "وب" && !selected!!.url.contains("salintv.com/video/", ignoreCase = true)) {
                         Text("انتخاب پخش‌کننده", color = Gold, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             FilterChip(selected = !useExternalPlayer, onClick = { useExternalPlayer = false; if (rememberPlayerChoice) prefs.edit().putBoolean("external_player_default", false).apply() },
@@ -905,7 +905,7 @@ fun SalarTvApp(isInPip: Boolean = false) {
                                 })
                         }
                     }
-                    if (selected!!.kind == "وب") {
+                    if ((selected!!.kind == "وب" || selected!!.url.contains("salintv.com/video/", ignoreCase = true))) {
                         val webUrl = selected!!.url
                         AndroidView(
                             factory = { ctx ->
@@ -1488,7 +1488,7 @@ fun SalarTvApp(isInPip: Boolean = false) {
                         val streamAddress = selected!!.url
                         val officialWebPage = streamAddress.contains("ott.iranintl.com", ignoreCase = true) ||
                             streamAddress.contains("iranintl.com/live", ignoreCase = true)
-                        if (selected!!.kind == "وب") {
+                        if ((selected!!.kind == "وب" || selected!!.url.contains("salintv.com/video/", ignoreCase = true))) {
                             player.pause()
                         } else if (officialWebPage) {
                             player.pause()
