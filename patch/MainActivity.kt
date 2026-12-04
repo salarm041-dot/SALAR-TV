@@ -44,6 +44,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.consume
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.horizontalScroll
@@ -1548,7 +1551,17 @@ fun SalarTvApp(isInPip: Boolean = false) {
                         onAdd = { channel -> channels.add(channel); saveChannels() }
                     )
                     "دوبله هوشمند زنده" -> LiveDubbingPage()
+                    "مرتب‌سازی شبکه‌ها" -> ReorderChannelsPage(
+                        channels = channels,
+                        onReorder = { reordered ->
+                            channels.clear()
+                            channels.addAll(reordered)
+                            saveChannels()
+                        },
+                        onBack = { page = "تنظیمات" }
+                    )
                     "تنظیمات" -> SettingsPage(
+                        onManageChannels = { page = "مرتب‌سازی شبکه‌ها" },
                         weakInternetMode = weakInternetMode,
                         onWeakInternetModeChange = { enabled ->
                             weakInternetMode = enabled
@@ -2401,9 +2414,7 @@ fun ChannelList(channels: List<Channel>, onSelect: (Channel) -> Unit, onFavorite
                     Divider(color = Gold.copy(alpha = 0.28f))
                 }
                 items(
-                    sectionChannels.sortedWith(
-                        compareBy<Channel> { channelSortOrder(it) }.thenBy { it.name.lowercase(Locale.ROOT) }
-                    ).chunked(if (largeCards) 2 else 1),
+                    sectionChannels.chunked(if (largeCards) 2 else 1),
                     key = { rowChannels -> rowChannels.first().url }
                 ) { rowChannels ->
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -3356,7 +3367,8 @@ fun ChildLockPage(
 }
 
 @Composable
-fun SettingsPage(weakInternetMode: Boolean, onWeakInternetModeChange: (Boolean) -> Unit,
+fun SettingsPage(onManageChannels: () -> Unit,
+                 weakInternetMode: Boolean, onWeakInternetModeChange: (Boolean) -> Unit,
                  appLanguage: String, onAppLanguageChange: (String) -> Unit,
                  themeMode: String, onThemeModeChange: (String) -> Unit, onChildLock: () -> Unit,
                  fontScale: Float, onFontScaleChange: (Float) -> Unit) {
@@ -3405,6 +3417,27 @@ fun SettingsPage(weakInternetMode: Boolean, onWeakInternetModeChange: (Boolean) 
                     Switch(checked = weakInternetMode, onCheckedChange = onWeakInternetModeChange)
                 }
                 Text("این گزینه فقط در شبکه‌هایی که چند کیفیت واقعی ارائه می‌کنند می‌تواند کیفیت را پایین‌تر انتخاب کند؛ لینک تک‌کیفیتی را به چندکیفیتی تبدیل نمی‌کند.", color = MutedText, fontSize = 10.sp)
+            }
+        }
+        Divider(color = Gold.copy(alpha = 0.3f))
+        Text("مدیریت صفحات و ترتیب شبکه‌ها", color = Gold, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+        Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(14.dp)) {
+            Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Default.DragIndicator, null, tint = Gold, modifier = Modifier.size(26.dp))
+                    Spacer(Modifier.width(10.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text("چیدمان دلخواه شبکه‌ها", color = TextMain, fontWeight = FontWeight.Bold)
+                        Text("هر شبکه را نگه دارید، بکشید و در جای دلخواه رها کنید.", color = SecondaryText, fontSize = 11.sp)
+                    }
+                }
+                Button(onClick = onManageChannels, modifier = Modifier.fillMaxWidth(),
+                    colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = Color.Black)) {
+                    Icon(Icons.Default.Reorder, null)
+                    Spacer(Modifier.width(8.dp))
+                    Text("تنظیم ترتیب شبکه‌ها")
+                }
+                Text("ترتیب انتخابی ذخیره می‌شود و در فهرست شبکه‌ها اعمال خواهد شد.", color = MutedText, fontSize = 10.sp)
             }
         }
         Divider(color = Gold.copy(alpha = 0.3f))
@@ -3824,6 +3857,67 @@ private fun parseM3u(text: String): List<Channel> {
     return result.distinctBy { it.url }
 }
 
+
+@Composable
+fun ReorderChannelsPage(channels: List<Channel>, onReorder: (List<Channel>) -> Unit, onBack: () -> Unit) {
+    val ordered = remember { mutableStateListOf<Channel>().apply { addAll(channels) } }
+    var draggedIndex by remember { mutableIntStateOf(-1) }
+    var dragDistance by remember { mutableFloatStateOf(0f) }
+    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, "بازگشت", tint = Gold) }
+            Column(Modifier.weight(1f)) {
+                Text("چیدمان دلخواه شبکه‌ها", color = Gold, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                Text("برای جابه‌جایی، یک شبکه را نگه دارید و بکشید.", color = SecondaryText, fontSize = 11.sp)
+            }
+            Text(ordered.size.toString(), color = Gold, fontWeight = FontWeight.Bold)
+        }
+        LazyColumn(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+            items(ordered, key = { it.url }) { channel ->
+                val currentIndex = ordered.indexOfFirst { it.url == channel.url }
+                Card(
+                    modifier = Modifier.fillMaxWidth().pointerInput(channel.url) {
+                        detectDragGesturesAfterLongPress(
+                            onDragStart = { draggedIndex = currentIndex; dragDistance = 0f },
+                            onDragEnd = { draggedIndex = -1; dragDistance = 0f },
+                            onDragCancel = { draggedIndex = -1; dragDistance = 0f },
+                            onDrag = { change, amount ->
+                                change.consume()
+                                dragDistance += amount.y
+                                val steps = (dragDistance / 62f).toInt()
+                                if (steps != 0 && draggedIndex >= 0) {
+                                    val target = (draggedIndex + steps).coerceIn(0, ordered.lastIndex)
+                                    if (target != draggedIndex) {
+                                        val moved = ordered.removeAt(draggedIndex)
+                                        ordered.add(target, moved)
+                                        draggedIndex = target
+                                        dragDistance -= steps * 62f
+                                        onReorder(ordered.toList())
+                                    }
+                                }
+                            }
+                        )
+                    },
+                    colors = CardDefaults.cardColors(containerColor = if (draggedIndex == currentIndex) Gold.copy(alpha = 0.18f) else Panel),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, if (draggedIndex == currentIndex) Gold else Gold.copy(alpha = 0.2f)),
+                    shape = RoundedCornerShape(14.dp)
+                ) {
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 13.dp, vertical = 11.dp),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        ChannelLogo(channel.logoUrl, channel.kind, 42.dp)
+                        Spacer(Modifier.width(11.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(channel.name, color = TextMain, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                            Text(channel.country + " • " + channel.kind, color = SecondaryText, fontSize = 10.sp)
+                        }
+                        Icon(Icons.Default.DragHandle, "برای جابه‌جایی نگه دارید", tint = Gold, modifier = Modifier.size(25.dp))
+                    }
+                }
+            }
+        }
+        Text("با هر جابه‌جایی، ترتیب جدید در حافظهٔ برنامه ذخیره می‌شود.", color = MutedText, fontSize = 10.sp)
+    }
+}
 
 @Composable
 fun RadioChannelsPage(
