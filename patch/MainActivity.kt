@@ -255,6 +255,17 @@ private fun SalarTvLaunch(isInPip: Boolean, content: @Composable () -> Unit) {
                     color = Color(0xFFB9A477),
                     fontSize = 12.sp
                 )
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(
+                    text = "Salar.m041@gmail.com",
+                    color = Color(0xFFB9A477),
+                    fontSize = 11.sp
+                )
+                Text(
+                    text = "Instagram: @Salar_mousavi_41",
+                    color = Color(0xFFB9A477),
+                    fontSize = 11.sp
+                )
             }
         }
     } else {
