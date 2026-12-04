@@ -3714,6 +3714,17 @@ private fun toggleFavorite(list: MutableList<Channel>, channel: Channel, save: (
     save()
 }
 
+private fun normalizeM3uStreamUrl(raw: String): String? {
+    // M3U sources sometimes copy a URL together with trailing JavaScript delimiters.
+    // Remove only common trailing code punctuation; do not rewrite query parameters.
+    val candidate = raw.trim().trimEnd(';', '`')
+    if (candidate.isBlank() || candidate.any { it.isWhitespace() }) return null
+    val parsed = runCatching { URL(candidate) }.getOrNull() ?: return null
+    if (!(parsed.protocol.equals("http", true) || parsed.protocol.equals("https", true))) return null
+    if (parsed.host.isBlank()) return null
+    return candidate
+}
+
 private fun parseM3u(text: String): List<Channel> {
     val result = mutableListOf<Channel>()
     var title = "شبکه بدون نام"
@@ -3790,9 +3801,12 @@ private fun parseM3u(text: String): List<Channel> {
                     if (headerName.isNotBlank() && headerValue.isNotBlank()) httpHeaders[headerName] = headerValue
                 }
             }
-        } else if (line.startsWith("http://") || line.startsWith("https://")) {
-            result.add(Channel(title, line, country, kind, logoUrl = logoUrl, groupTitle = groupTitle,
-                vpnRequired = vpnRequired, httpHeaders = httpHeaders.toMap()))
+        } else if (line.startsWith("http://", true) || line.startsWith("https://", true)) {
+            val streamUrl = normalizeM3uStreamUrl(line)
+            if (streamUrl != null) {
+                result.add(Channel(title, streamUrl, country, kind, logoUrl = logoUrl, groupTitle = groupTitle,
+                    vpnRequired = vpnRequired, httpHeaders = httpHeaders.toMap()))
+            }
             title = "شبکه بدون نام"; country = "سایر"; kind = "تلویزیون"; logoUrl = ""; groupTitle = ""; vpnRequired = false; httpHeaders = mutableMapOf()
         }
     }
