@@ -3726,6 +3726,9 @@ private fun categoryForChannel(channel: Channel): String {
         "irib tv1", "irib tv2", "irib tv3", "irib tv4", "irib tv5"
     )
     if (nationalNames.any { it in value }) return "شبکه‌های سراسری"
+    // Xəzər TV is a general-entertainment channel, not a news channel.
+    // Keep it in the Azerbaijan "عمومی" section even if its source group is tagged as news.
+    if (listOf("xəzər", "xezer", "khazar").any { it in value }) return "عمومی"
     return when {
         listOf("خبر", "news", "haber", "bbc", "cnn", "irinn", "voa persian", "congress tv", "revolution tv").any { it in value } -> "خبری"
         listOf("ورزش", "sport", "sports", "varzesh", "trt spor", "persiana fight").any { it in value } -> "ورزشی"
