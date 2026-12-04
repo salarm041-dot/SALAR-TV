@@ -312,12 +312,14 @@ fun SalarTvApp(isInPip: Boolean = false) {
         prefs.edit().putString("channels", arr.toString()).apply()
     }
 
-    // Enable Persian subtitle translation once for existing installs as well as new installs.
+    // Stability migration: translation remains available in player controls, but expensive
+    // live translation overlays are opt-in instead of starting enabled on every install.
     LaunchedEffect(Unit) {
-        if (!prefs.getBoolean("persian_subtitle_default_migrated", false)) {
+        if (!prefs.getBoolean("stability_defaults_v2_migrated", false)) {
             prefs.edit()
-                .putBoolean("live_subtitle_enabled", true)
-                .putBoolean("persian_subtitle_default_migrated", true)
+                .putBoolean("live_subtitle_enabled", false)
+                .putBoolean("live_speech_translation_enabled", false)
+                .putBoolean("stability_defaults_v2_migrated", true)
                 .apply()
         }
     }
@@ -540,26 +542,24 @@ fun SalarTvApp(isInPip: Boolean = false) {
                         val existingUrls = channels.map { it.url.trim().lowercase(Locale.ROOT) }.toMutableSet()
                         val existingIdentities = channels.map { channelIdentity(it) }.toMutableSet()
 
-                        // A provider may rotate a stream URL without changing the channel.
-                        // Match by URL first, then stable channel name; replace the old URL
-                        // while preserving the user's favorite flag and custom-only entries.
+                        // Refresh descriptive metadata only. Never replace an existing stream URL
+                        // automatically: the user may have supplied and tested a working address.
+                        // URL changes must be an explicit user-approved operation.
                         channels.indices.forEach { index ->
                             val current = channels[index]
                             if (current.kind == requestedKind) {
                                 val latest = remoteByUrl[current.url.trim().lowercase(Locale.ROOT)]
                                     ?: remoteByIdentity[channelIdentity(current)]
                                 if (latest != null) {
-                                    existingUrls.remove(current.url.trim().lowercase(Locale.ROOT))
-                                    existingUrls.add(latest.url.trim().lowercase(Locale.ROOT))
                                     channels[index] = current.copy(
                                         name = latest.name,
-                                        url = latest.url,
                                         country = latest.country,
                                         logoUrl = latest.logoUrl,
                                         groupTitle = latest.groupTitle,
                                         favorite = current.favorite,
-                                        vpnRequired = latest.vpnRequired,
-                                        httpHeaders = latest.httpHeaders.ifEmpty { current.httpHeaders }
+                                        vpnRequired = current.vpnRequired,
+                                        httpHeaders = if (latest.url.trim().equals(current.url.trim(), ignoreCase = true))
+                                            latest.httpHeaders.ifEmpty { current.httpHeaders } else current.httpHeaders
                                     )
                                     updated++
                                 }
@@ -683,7 +683,9 @@ fun SalarTvApp(isInPip: Boolean = false) {
             // Keep a useful reserve of media data for brief drops in bandwidth.
             .setLoadControl(
                 DefaultLoadControl.Builder()
-                    .setBufferDurationsMs(60_000, 120_000, 2_500, 5_000)
+                    .setBufferDurationsMs(15_000, 35_000, 1_500, 3_000)
+                    .setTargetBufferBytes(24 * 1024 * 1024)
+                    .setPrioritizeTimeOverSizeThresholds(false)
                     .build()
             )
             .build()
@@ -713,7 +715,7 @@ fun SalarTvApp(isInPip: Boolean = false) {
 
     // PiP must render only the video surface. The normal app scaffold and all controls
     // are removed while the Activity is in picture-in-picture mode.
-    if (isInPip && selected != null && selected!!.kind != "وب" && !selected!!.url.contains("salintv.com/video/", ignoreCase = true) && !useExternalPlayer) {
+    if (isInPip && selected != null && selected!!.kind != "وب" && !useExternalPlayer) {
         AndroidView(
             factory = { ctx -> PlayerView(ctx).apply {
                 this.player = player
@@ -880,11 +882,11 @@ fun SalarTvApp(isInPip: Boolean = false) {
                                 horizontalArrangement = Arrangement.spacedBy(5.dp)
                             ) {
                                 Icon(Icons.Default.FiberManualRecord, contentDescription = null, modifier = Modifier.size(8.dp))
-                                Text(if ((selected!!.kind == "وب" || selected!!.url.contains("salintv.com/video/", ignoreCase = true))) "آنلاین" else "پخش زنده", fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                                Text(if ((selected!!.kind == "وب")) "آنلاین" else "پخش زنده", fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                             }
                         }
                     }
-                    if (selected!!.kind != "وب" && !selected!!.url.contains("salintv.com/video/", ignoreCase = true)) {
+                    if (selected!!.kind != "وب") {
                         Text("انتخاب پخش‌کننده", color = Gold, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             FilterChip(selected = !useExternalPlayer, onClick = { useExternalPlayer = false; if (rememberPlayerChoice) prefs.edit().putBoolean("external_player_default", false).apply() },
@@ -905,7 +907,7 @@ fun SalarTvApp(isInPip: Boolean = false) {
                                 })
                         }
                     }
-                    if ((selected!!.kind == "وب" || selected!!.url.contains("salintv.com/video/", ignoreCase = true))) {
+                    if ((selected!!.kind == "وب")) {
                         val webUrl = selected!!.url
                         AndroidView(
                             factory = { ctx ->
@@ -974,9 +976,9 @@ fun SalarTvApp(isInPip: Boolean = false) {
                         var showPlayerFullscreen by remember(selected!!.url) { mutableStateOf(false) }
                         var recordingActive by remember(selected!!.url) { mutableStateOf(false) }
                         var playerLandscape by remember(selected!!.url) { mutableStateOf(false) }
-                        var showLiveSpeechTranslation by remember { mutableStateOf(prefs.getBoolean("live_speech_translation_enabled", true)) }
+                        var showLiveSpeechTranslation by remember { mutableStateOf(prefs.getBoolean("live_speech_translation_enabled", false)) }
                         var liveSpeechSubtitle by remember(selected!!.url) { mutableStateOf("") }
-                        var showSubtitleTranslation by remember(selected!!.url) { mutableStateOf(prefs.getBoolean("live_subtitle_enabled", true)) }
+                        var showSubtitleTranslation by remember(selected!!.url) { mutableStateOf(prefs.getBoolean("live_subtitle_enabled", false)) }
                         var showSubtitleDialog by remember(selected!!.url) { mutableStateOf(false) }
                         var showQualityDialog by remember(selected!!.url) { mutableStateOf(false) }
                         var qualityChoices by remember(selected!!.url) { mutableStateOf(emptyList<VideoQualityChoice>()) }
@@ -997,7 +999,7 @@ fun SalarTvApp(isInPip: Boolean = false) {
                         }
                         var subtitleChoices by remember(selected!!.url) { mutableStateOf(emptyList<SubtitleChoice>()) }
                         var menuDubbingEnabled by remember { mutableStateOf(prefs.getBoolean("live_dubbing_enabled", true)) }
-                        var menuSubtitleEnabled by remember { mutableStateOf(prefs.getBoolean("live_subtitle_enabled", true)) }
+                        var menuSubtitleEnabled by remember { mutableStateOf(prefs.getBoolean("live_subtitle_enabled", false)) }
                         var menuDubbingVoice by remember { mutableStateOf(if (prefs.getString("live_dubbing_voice", "زیر") == "بم" || prefs.getString("live_dubbing_voice", "") == "مرد") "بم" else "زیر") }
                         Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f)) {
                             AndroidView(
@@ -1488,7 +1490,7 @@ fun SalarTvApp(isInPip: Boolean = false) {
                         val streamAddress = selected!!.url
                         val officialWebPage = streamAddress.contains("ott.iranintl.com", ignoreCase = true) ||
                             streamAddress.contains("iranintl.com/live", ignoreCase = true)
-                        if ((selected!!.kind == "وب" || selected!!.url.contains("salintv.com/video/", ignoreCase = true))) {
+                        if ((selected!!.kind == "وب")) {
                             player.pause()
                         } else if (officialWebPage) {
                             player.pause()
@@ -3535,7 +3537,7 @@ fun SettingsPage(onManageChannels: () -> Unit,
 fun LiveDubbingPage() {
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("salar_tv", 0) }
-    var subtitleEnabled by remember { mutableStateOf(prefs.getBoolean("live_subtitle_enabled", true)) }
+    var subtitleEnabled by remember { mutableStateOf(prefs.getBoolean("live_subtitle_enabled", false)) }
     var enabled by remember { mutableStateOf(prefs.getBoolean("live_dubbing_enabled", true)) }
     var keepOriginal by remember { mutableStateOf(prefs.getBoolean("live_dubbing_original", true)) }
     var voice by remember { mutableStateOf(if (prefs.getString("live_dubbing_voice", "زیر") == "بم" || prefs.getString("live_dubbing_voice", "") == "مرد") "بم" else "زیر") }
