@@ -810,11 +810,7 @@ fun SalarTvApp(isInPip: Boolean = false) {
                                 Text("تلویزیون و رادیوی جهان", color = SecondaryText, fontSize = 10.sp)
                             }
                         },
-                        actions = {
-                            IconButton(onClick = { page = "افزودن منابع" }) {
-                                Icon(Icons.Default.AddLink, "افزودن لینک", tint = Gold)
-                            }
-                        },
+                        actions = {},
                         colors = TopAppBarDefaults.topAppBarColors(containerColor = Background)
                     )
                 }
@@ -1894,7 +1890,7 @@ fun HomePage(channels: List<Channel>, onSelect: (Channel) -> Unit, onAdd: () -> 
         Triple("شبکه‌های خارجی", "کشورهای جهان", Icons.Default.Public),
         Triple("زمان‌بندی‌ها", "ضبط خودکار برنامه", Icons.Default.CalendarMonth),
         Triple("زیارت آنلاین", "پخش حرم‌های مطهر", Icons.Default.AccountBalance),
-        Triple("افزودن منابع", "لینک و فهرست M3U", Icons.Default.AddCircle),
+        Triple("افزودن شبکه", "لینک مستقیم یا فایل M3U", Icons.Default.AddCircle),
         Triple("تنظیمات", "شخصی‌سازی برنامه", Icons.Default.Settings),
         Triple("علاقه‌مندی‌ها", "شبکه‌های منتخب", Icons.Default.Favorite)
     )
@@ -1914,10 +1910,6 @@ fun HomePage(channels: List<Channel>, onSelect: (Channel) -> Unit, onAdd: () -> 
                     Text("TV", color = gold, fontSize = 24.sp, fontWeight = FontWeight.Black)
                 }
                 Text("تلویزیون، رادیو و سرگرمی آنلاین", color = SecondaryText, fontSize = 11.sp)
-            }
-            Surface(shape = RoundedCornerShape(14.dp), color = Color(0xFF101F36),
-                border = androidx.compose.foundation.BorderStroke(1.dp, gold.copy(alpha = 0.65f))) {
-                IconButton(onClick = onAdd) { Icon(Icons.Default.AddLink, "افزودن منبع", tint = gold) }
             }
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
