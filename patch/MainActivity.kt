@@ -713,7 +713,7 @@ fun SalarTvApp(isInPip: Boolean = false) {
 
     // PiP must render only the video surface. The normal app scaffold and all controls
     // are removed while the Activity is in picture-in-picture mode.
-    if (isInPip && selected != null && selected!!.kind != "وب" && !selected!!.url.contains("salintv.com/video/", ignoreCase = true) && !selected!!.url.contains("salintv.com/video/", ignoreCase = true) && !useExternalPlayer) {
+    if (isInPip && selected != null && selected!!.kind != "وب" && !selected!!.url.contains("salintv.com/video/", ignoreCase = true) && !useExternalPlayer) {
         AndroidView(
             factory = { ctx -> PlayerView(ctx).apply {
                 this.player = player
