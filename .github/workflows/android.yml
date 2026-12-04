@@ -1138,25 +1138,19 @@ jobs:
             adb shell am force-stop com.salar.tv || true
             adb shell am start -W -n com.salar.tv/.MainActivity
             echo "Checking app process stability for three minutes"
-            python3 - <<'PY'
-            import subprocess, time, sys
-            for minute in range(1, 4):
-                time.sleep(60)
-                check = subprocess.run(
-                    ["adb", "shell", "pidof", "com.salar.tv"],
-                    capture_output=True, text=True
-                )
-                if check.returncode != 0 or not check.stdout.strip():
-                    with open("startup-log.txt", "w") as log:
-                        subprocess.run(["adb", "logcat", "-d", "-t", "8000"], stdout=log)
-                    print(f"SALAR TV process exited during stability test (minute {minute})")
-                    sys.exit(1)
-            with open("startup-log.txt", "w") as log:
-                subprocess.run(["adb", "logcat", "-d", "-t", "8000"], stdout=log)
-            log_text = open("startup-log.txt", encoding="utf-8", errors="replace").read()
-            if any(marker in log_text for marker in ("FATAL EXCEPTION", "Process: com.salar.tv", "ANR in com.salar.tv")):
-                print("App reported a fatal exception or ANR during stability test")
-                sys.exit(1)
-            print("Android 11 three-minute process stability test passed")
-            PY
+            for minute in 1 2 3; do
+              sleep 60
+              app_pid="$(adb shell pidof com.salar.tv | tr -d '\r')"
+              if [ -z "$app_pid" ]; then
+                adb logcat -d -t 8000 > startup-log.txt
+                echo "SALAR TV process exited during stability test (minute $minute)"
+                exit 1
+              fi
+            done
+            adb logcat -d -t 8000 > startup-log.txt
+            if grep -Eq "FATAL EXCEPTION|Process: com.salar.tv|ANR in com.salar.tv" startup-log.txt; then
+              echo "App reported a fatal exception or ANR during stability test"
+              exit 1
+            fi
+            echo "Android 11 three-minute process stability test passed"
 
