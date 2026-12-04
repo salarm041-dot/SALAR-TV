@@ -2485,6 +2485,8 @@ fun AddSourcesPage(selectedM3uName: String, onAdd: (Channel) -> Unit, onImport: 
     var mode by remember { mutableStateOf("url") }
     var name by remember { mutableStateOf("") }
     var url by remember { mutableStateOf("") }
+    var m3uUrl by remember { mutableStateOf("") }
+    var m3uInputMode by remember { mutableStateOf("internet") }
     var server by remember { mutableStateOf("") }
     var username by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
@@ -2515,21 +2517,7 @@ fun AddSourcesPage(selectedM3uName: String, onAdd: (Channel) -> Unit, onImport: 
                 Button(enabled = !busy, onClick = {
                     val clean = url.trim()
                     if (!(clean.startsWith("https://") || clean.startsWith("http://"))) status = "آدرس معتبر http/https را وارد کنید."
-                    else if (clean.substringBefore("?").endsWith(".m3u", true) || clean.substringBefore("?").endsWith(".m3u8", true)) {
-                        busy = true; status = "در حال دریافت فهرست M3U از اینترنت…"
-                        scope.launch {
-                            val result = withContext(Dispatchers.IO) { runCatching {
-                                val connection = URL(clean).openConnection()
-                                connection.connectTimeout = 12000; connection.readTimeout = 25000
-                                connection.getInputStream().bufferedReader(Charsets.UTF_8).use { parseM3u(it.readText()) }
-                            } }
-                            result.onSuccess { imported ->
-                                if (imported.isEmpty()) status = "فهرست دریافت شد اما شبکه قابل‌شناسایی نداشت."
-                                else { imported.forEach(onAdd); status = "تعداد ${imported.size} شبکه از فهرست اینترنتی اضافه شد." }
-                            }.onFailure { err -> status = "دریافت فهرست ناموفق: ${err.message ?: "خطای شبکه"}" }
-                            busy = false
-                        }
-                    } else if (name.isNotBlank()) {
+                    else if (name.isNotBlank()) {
                         onAdd(Channel(name.trim(), clean, country, kind, vpnRequired = vpnRequired)); name = ""; url = ""; vpnRequired = false; status = "لینک شبکه ذخیره شد."
                     } else status = "برای لینک پخش مستقیم، نام شبکه را وارد کنید."
                 }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Gold)) { Text(if (busy) "در حال دریافت…" else "ذخیره لینک / دریافت فهرست", color = Color.Black) }
@@ -2582,9 +2570,54 @@ fun AddSourcesPage(selectedM3uName: String, onAdd: (Channel) -> Unit, onImport: 
                 }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Gold)) { Text(if (busy) "در حال دریافت…" else "اتصال و دریافت شبکه‌های زنده", color = Color.Black) }
             }
             else -> {
-                Text("فایل M3U یا M3U8 را از حافظه گوشی انتخاب کنید.", color = SecondaryText)
-                OutlinedButton(onClick = onImport, modifier = Modifier.fillMaxWidth()) { Icon(Icons.Default.FileOpen, null); Spacer(Modifier.width(8.dp)); Text("انتخاب فایل M3U / M3U8") }
-                OutlinedTextField(value = selectedM3uName, onValueChange = {}, readOnly = true, label = { Text("فایل انتخاب‌شده و نتیجه واردکردن") }, placeholder = { Text("نام فایل و تعداد شبکه‌ها اینجا نمایش داده می‌شود") }, modifier = Modifier.fillMaxWidth(), singleLine = false)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(selected = m3uInputMode == "internet", onClick = { m3uInputMode = "internet" }, label = { Text("آدرس اینترنتی M3U") })
+                    FilterChip(selected = m3uInputMode == "file", onClick = { m3uInputMode = "file" }, label = { Text("فایل گوشی") })
+                }
+                if (m3uInputMode == "internet") {
+                    Text("آدرس کامل فهرست را وارد کنید؛ لازم نیست انتهای آن .m3u باشد.", color = SecondaryText, fontSize = 12.sp)
+                    OutlinedTextField(m3uUrl, { m3uUrl = it }, label = { Text("لینک اینترنتی فهرست M3U / M3U8") }, placeholder = { Text("https://example.com/playlist") }, modifier = Modifier.fillMaxWidth(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri), singleLine = true)
+                    Button(enabled = !busy, onClick = {
+                        val clean = m3uUrl.trim()
+                        if (!(clean.startsWith("https://") || clean.startsWith("http://"))) status = "لینک معتبر http/https را وارد کنید."
+                        else {
+                            busy = true
+                            status = "در حال دریافت و بررسی فهرست…"
+                            scope.launch {
+                                val result = withContext(Dispatchers.IO) { runCatching {
+                                    val connection = (URL(clean).openConnection() as HttpURLConnection)
+                                    connection.connectTimeout = 15000
+                                    connection.readTimeout = 30000
+                                    connection.instanceFollowRedirects = true
+                                    connection.setRequestProperty("User-Agent", "SALAR-TV-Android/1.0")
+                                    connection.setRequestProperty("Accept", "application/x-mpegURL, application/vnd.apple.mpegurl, text/plain, */*")
+                                    try {
+                                        val code = connection.responseCode
+                                        if (code !in 200..299) error("دریافت فهرست ناموفق بود؛ HTTP $code")
+                                        val body = connection.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+                                        require(body.trimStart().startsWith("#EXTM3U", ignoreCase = true)) { "محتوای آدرس، فهرست معتبر M3U نیست." }
+                                        parseM3u(body).filter { it.kind == kind && (it.url.startsWith("https://") || it.url.startsWith("http://")) }
+                                    } finally { connection.disconnect() }
+                                } }
+                                result.onSuccess { imported ->
+                                    if (imported.isEmpty()) status = "فهرست معتبر است، اما شبکه‌ای از نوع انتخاب‌شده ($kind) پیدا نشد."
+                                    else {
+                                        imported.forEach { channel -> onAdd(channel.copy(country = country)) }
+                                        status = "تعداد ${imported.size} شبکه از فهرست اینترنتی اضافه شد."
+                                        m3uUrl = ""
+                                    }
+                                }.onFailure { err -> status = "واردکردن فهرست ناموفق: ${err.message ?: "خطای شبکه"}" }
+                                busy = false
+                            }
+                        }
+                    }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Gold)) {
+                        Text(if (busy) "در حال دریافت…" else "دریافت و افزودن شبکه‌ها", color = Color.Black)
+                    }
+                } else {
+                    Text("فایل M3U یا M3U8 را از حافظه گوشی انتخاب کنید.", color = SecondaryText)
+                    OutlinedButton(onClick = onImport, modifier = Modifier.fillMaxWidth()) { Icon(Icons.Default.FileOpen, null); Spacer(Modifier.width(8.dp)); Text("انتخاب فایل M3U / M3U8") }
+                    OutlinedTextField(value = selectedM3uName, onValueChange = {}, readOnly = true, label = { Text("فایل انتخاب‌شده و نتیجه واردکردن") }, placeholder = { Text("نام فایل و تعداد شبکه‌ها اینجا نمایش داده می‌شود") }, modifier = Modifier.fillMaxWidth(), singleLine = false)
+                }
             }
         }
         if (mode != "xtream") {
