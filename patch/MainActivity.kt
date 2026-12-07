@@ -1485,6 +1485,14 @@ fun SalarTvApp(isInPip: Boolean = false) {
                     }
                     LaunchedEffect(selectedPlaybackUrl, selected!!.httpHeaders, useExternalPlayer, selected!!.kind) {
                         val streamAddress = selectedPlaybackUrl ?: selected!!.url
+                        // Use music audio-focus semantics for radio streams, movie semantics for TV.
+                        player.setAudioAttributes(
+                            androidx.media3.common.AudioAttributes.Builder()
+                                .setUsage(C.USAGE_MEDIA)
+                                .setContentType(if (selected!!.kind == "رادیو") C.AUDIO_CONTENT_TYPE_MUSIC else C.AUDIO_CONTENT_TYPE_MOVIE)
+                                .build(),
+                            true
+                        )
                         val officialWebPage = streamAddress.contains("ott.iranintl.com", ignoreCase = true) ||
                             streamAddress.contains("iranintl.com/live", ignoreCase = true)
                         if (selected!!.kind == "وب") {
