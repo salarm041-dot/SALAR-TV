@@ -170,7 +170,7 @@ jobs:
           if "android.permission.RECORD_AUDIO" not in s:
               raise SystemExit("RECORD_AUDIO permission missing after manifest update")
           s = s.replace('android:icon="@drawable/ic_salar_tv"', 'android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher"')
-          app_match = re.search(r'<application\\b[^>]*>', s)
+          app_match = re.search(r'<application\b[^>]*>', s)
           if not app_match:
               raise SystemExit("Application manifest tag not found")
           app_tag = app_match.group(0)
