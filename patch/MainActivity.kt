@@ -123,7 +123,9 @@ data class Channel(
     val logoUrl: String = "",
     val groupTitle: String = "",
     val vpnRequired: Boolean = false,
-    val httpHeaders: Map<String, String> = emptyMap()
+    val httpHeaders: Map<String, String> = emptyMap(),
+    val backupUrl: String = "",
+    val preferredSource: Int = 0
 )
 
 data class SubtitleChoice(val groupIndex: Int, val trackIndex: Int, val label: String)
@@ -283,7 +285,9 @@ fun SalarTvApp(isInPip: Boolean = false) {
                             val storedHeaders = o.optJSONObject("httpHeaders") ?: JSONObject()
                             val keys = storedHeaders.keys()
                             while (keys.hasNext()) { val key = keys.next(); put(key, storedHeaders.optString(key)) }
-                        }))
+                        },
+                        o.optString("backupUrl"),
+                        o.optInt("preferredSource", 0).coerceIn(0, 1)))
                 }
             }
         }
@@ -294,7 +298,8 @@ fun SalarTvApp(isInPip: Boolean = false) {
             arr.put(JSONObject().put("name", c.name).put("url", c.url)
                 .put("country", c.country).put("kind", c.kind).put("favorite", c.favorite)
                 .put("logoUrl", c.logoUrl).put("groupTitle", c.groupTitle)
-                .put("vpnRequired", c.vpnRequired).put("httpHeaders", JSONObject(c.httpHeaders)))
+                .put("vpnRequired", c.vpnRequired).put("httpHeaders", JSONObject(c.httpHeaders))
+                .put("backupUrl", c.backupUrl).put("preferredSource", c.preferredSource))
         }
         prefs.edit().putString("channels", arr.toString()).apply()
     }
@@ -368,6 +373,9 @@ fun SalarTvApp(isInPip: Boolean = false) {
     var lastChannelRefresh by remember { mutableStateOf(prefs.getString("last_channel_refresh", "") ?: "") }
     val refreshScope = rememberCoroutineScope()
     var selected by remember { mutableStateOf<Channel?>(null) }
+    val selectedPlaybackUrl = selected?.let { channel ->
+        if (channel.preferredSource == 1 && channel.backupUrl.isNotBlank()) channel.backupUrl else channel.url
+    }
     val lockedChannelUrls = remember {
         mutableStateListOf<String>().apply {
             runCatching {
@@ -957,9 +965,9 @@ fun SalarTvApp(isInPip: Boolean = false) {
                         Text("صفحهٔ پخش رسمی درون برنامه باز می‌شود؛ دکمهٔ تمام‌صفحهٔ ویدئو نیز پشتیبانی می‌شود. دسترسی نهایی به وضعیت پخش منبع و اینترنت بستگی دارد.",
                             color = SecondaryText, fontSize = 11.sp)
                     } else if (!useExternalPlayer) {
-                        var playerMenuExpanded by remember(selected!!.url) { mutableStateOf(false) }
-                        var showPlayerFullscreen by remember(selected!!.url) { mutableStateOf(false) }
-                        var recordingActive by remember(selected!!.url) { mutableStateOf(false) }
+                        var playerMenuExpanded by remember(selectedPlaybackUrl) { mutableStateOf(false) }
+                        var showPlayerFullscreen by remember(selectedPlaybackUrl) { mutableStateOf(false) }
+                        var recordingActive by remember(selectedPlaybackUrl) { mutableStateOf(false) }
                         var playerLandscape by remember(selected!!.url) { mutableStateOf(false) }
                         var showLiveSpeechTranslation by remember { mutableStateOf(prefs.getBoolean("live_speech_translation_enabled", true)) }
                         var liveSpeechSubtitle by remember(selected!!.url) { mutableStateOf("") }
@@ -970,7 +978,7 @@ fun SalarTvApp(isInPip: Boolean = false) {
                         var showDubbingDialog by remember(selected!!.url) { mutableStateOf(false) }
                         var showPlayerHelp by remember(selected!!.url) { mutableStateOf(false) }
                         var playbackError by remember(selected!!.url) { mutableStateOf("") }
-                        DisposableEffect(player, selected!!.url) {
+                        DisposableEffect(player, selectedPlaybackUrl) {
                             val listener = object : Player.Listener {
                                 override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
                                     playbackError = "خطای پخش: ${error.errorCodeName} — ${error.message ?: "جزئیات موجود نیست"}"
@@ -1044,7 +1052,7 @@ fun SalarTvApp(isInPip: Boolean = false) {
                                             playerMenuExpanded = false
                                         }
                                     )
-                                    if (!selected!!.url.contains("iranintl.com", ignoreCase = true)) {
+                                    if (!(selectedPlaybackUrl ?: selected!!.url).contains("iranintl.com", ignoreCase = true)) {
                                         DropdownMenuItem(
                                             text = { Text(if (recordingActive) "توقف ضبط شبکه" else "شروع ضبط شبکه") },
                                             leadingIcon = { Icon(if (recordingActive) Icons.Default.Stop else Icons.Default.FiberManualRecord, null) },
@@ -1056,7 +1064,7 @@ fun SalarTvApp(isInPip: Boolean = false) {
                                                 } else {
                                                     val recordIntent = Intent(context, HlsRecorderService::class.java).apply {
                                                         putExtra("name", selected!!.name)
-                                                        putExtra("url", selected!!.url)
+                                                        putExtra("url", selectedPlaybackUrl ?: selected!!.url)
                                                         putExtra("duration", 360)
                                                     }
                                                     runCatching {
@@ -1471,8 +1479,8 @@ fun SalarTvApp(isInPip: Boolean = false) {
                             }
                         }
                     }
-                    LaunchedEffect(selected!!.url, selected!!.httpHeaders, useExternalPlayer, selected!!.kind) {
-                        val streamAddress = selected!!.url
+                    LaunchedEffect(selectedPlaybackUrl, selected!!.httpHeaders, useExternalPlayer, selected!!.kind) {
+                        val streamAddress = selectedPlaybackUrl ?: selected!!.url
                         val officialWebPage = streamAddress.contains("ott.iranintl.com", ignoreCase = true) ||
                             streamAddress.contains("iranintl.com/live", ignoreCase = true)
                         if (selected!!.kind == "وب") {
@@ -1506,7 +1514,7 @@ fun SalarTvApp(isInPip: Boolean = false) {
                     }
                     Text("در صورت پشتیبانی منبع، پخش زنده در این قسمت نمایش داده می‌شود.", color = SecondaryText, fontSize = 12.sp)
                     Spacer(Modifier.height(10.dp))
-                    if (selected!!.url.contains("iranintl.com", ignoreCase = true)) {
+                    if ((selectedPlaybackUrl ?: selected!!.url).contains("iranintl.com", ignoreCase = true)) {
                         Text("پخش ایران اینترنشنال از صفحه رسمی شبکه باز می‌شود؛ ضبط مستقیم این صفحه در برنامه فعال نیست.",
                             color = SecondaryText, fontSize = 12.sp)
                     }
@@ -1723,6 +1731,8 @@ fun SalarTvApp(isInPip: Boolean = false) {
         val original = editingChannel!!
         var name by remember(original.url) { mutableStateOf(original.name) }
         var url by remember(original.url) { mutableStateOf(original.url) }
+        var backupUrl by remember(original.url) { mutableStateOf(original.backupUrl) }
+        var preferredSource by remember(original.url) { mutableIntStateOf(original.preferredSource.coerceIn(0, 1)) }
         var country by remember(original.url) { mutableStateOf(original.country) }
         var kind by remember(original.url) { mutableStateOf(original.kind) }
         AlertDialog(
@@ -1731,7 +1741,15 @@ fun SalarTvApp(isInPip: Boolean = false) {
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(name, { name = it }, label = { Text("نام شبکه") }, singleLine = true)
-                    OutlinedTextField(url, { url = it }, label = { Text("لینک پخش") }, singleLine = true)
+                    OutlinedTextField(url, { url = it }, label = { Text("سرور اول / لینک اصلی") }, singleLine = true)
+                    OutlinedTextField(backupUrl, { backupUrl = it }, label = { Text("سرور دوم / لینک جایگزین (اختیاری)") }, placeholder = { Text("https://...") }, singleLine = true)
+                    if (backupUrl.isNotBlank()) {
+                        Text("منبع فعال برای پخش", color = Gold, fontSize = 12.sp)
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            FilterChip(selected = preferredSource == 0, onClick = { preferredSource = 0 }, label = { Text("سرور اول") })
+                            FilterChip(selected = preferredSource == 1, onClick = { preferredSource = 1 }, label = { Text("سرور دوم") })
+                        }
+                    }
                     Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         listOf("ایران", "ترکیه", "آذربایجان", "سایر").forEach {
                             FilterChip(selected = country == it, onClick = { country = it }, label = { Text(it) })
@@ -1746,11 +1764,20 @@ fun SalarTvApp(isInPip: Boolean = false) {
             },
             confirmButton = {
                 TextButton(onClick = {
-                    if (name.isNotBlank() && (url.startsWith("http://") || url.startsWith("https://"))) {
+                    if (name.isNotBlank() &&
+                        (url.startsWith("http://") || url.startsWith("https://")) &&
+                        (backupUrl.isBlank() || backupUrl.startsWith("http://") || backupUrl.startsWith("https://"))) {
                         val index = channels.indexOfFirst { it.url == original.url }
-                        if (index >= 0) channels[index] = original.copy(
-                            name = name.trim(), url = url.trim(), country = country, kind = kind
-                        )
+                        if (index >= 0) {
+                            val updated = original.copy(
+                                name = name.trim(), url = url.trim(),
+                                backupUrl = backupUrl.trim(),
+                                preferredSource = if (backupUrl.isBlank()) 0 else preferredSource,
+                                country = country, kind = kind
+                            )
+                            channels[index] = updated
+                            if (selected?.url == original.url) selected = updated
+                        }
                         saveChannels()
                         editingChannel = null
                     }
@@ -1762,7 +1789,7 @@ fun SalarTvApp(isInPip: Boolean = false) {
 
     if (showSchedule) {
         var title by remember { mutableStateOf(selected?.name ?: "") }
-        var streamUrl by remember { mutableStateOf(selected?.url ?: "") }
+        var streamUrl by remember { mutableStateOf(selectedPlaybackUrl ?: selected?.url ?: "") }
         var dateTime by remember { mutableStateOf("") }
         var duration by remember { mutableStateOf("60") }
         var scheduleError by remember { mutableStateOf("") }
@@ -2482,6 +2509,7 @@ fun AddSourcesPage(selectedM3uName: String, onAdd: (Channel) -> Unit, onImport: 
     var mode by remember { mutableStateOf("url") }
     var name by remember { mutableStateOf("") }
     var url by remember { mutableStateOf("") }
+    var backupUrl by remember { mutableStateOf("") }
     var server by remember { mutableStateOf("") }
     var username by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
@@ -2501,7 +2529,8 @@ fun AddSourcesPage(selectedM3uName: String, onAdd: (Channel) -> Unit, onImport: 
         when (mode) {
             "url" -> {
                 OutlinedTextField(name, { name = it }, label = { Text("نام شبکه / ایستگاه") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-                OutlinedTextField(url, { url = it }, label = { Text("آدرس مستقیم پخش") }, placeholder = { Text("https://example.com/live.m3u8") }, modifier = Modifier.fillMaxWidth(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri), singleLine = true)
+                OutlinedTextField(url, { url = it }, label = { Text("سرور اول / لینک اصلی") }, placeholder = { Text("https://example.com/live.m3u8") }, modifier = Modifier.fillMaxWidth(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri), singleLine = true)
+                OutlinedTextField(backupUrl, { backupUrl = it }, label = { Text("سرور دوم / لینک جایگزین (اختیاری)") }, placeholder = { Text("https://backup.example/live.m3u8") }, modifier = Modifier.fillMaxWidth(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri), singleLine = true)
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text("این لینک به VPN نیاز دارد", color = TextMain, fontSize = 13.sp)
@@ -2526,8 +2555,13 @@ fun AddSourcesPage(selectedM3uName: String, onAdd: (Channel) -> Unit, onImport: 
                             }.onFailure { err -> status = "دریافت فهرست ناموفق: ${err.message ?: "خطای شبکه"}" }
                             busy = false
                         }
+                    } else if (backupUrl.isNotBlank() &&
+                        !(backupUrl.trim().startsWith("https://") || backupUrl.trim().startsWith("http://"))) {
+                        status = "آدرس سرور دوم باید با http یا https شروع شود."
                     } else if (name.isNotBlank()) {
-                        onAdd(Channel(name.trim(), clean, country, kind, vpnRequired = vpnRequired)); name = ""; url = ""; vpnRequired = false; status = "لینک شبکه ذخیره شد."
+                        onAdd(Channel(name.trim(), clean, country, kind, vpnRequired = vpnRequired, backupUrl = backupUrl.trim()))
+                        name = ""; url = ""; backupUrl = ""; vpnRequired = false
+                        status = "شبکه با سرور اول و دوم ذخیره شد. منبع فعال را از بخش ویرایش شبکه انتخاب کنید."
                     } else status = "برای لینک پخش مستقیم، نام شبکه را وارد کنید."
                 }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Gold)) { Text(if (busy) "در حال دریافت…" else "ذخیره لینک / دریافت فهرست", color = Color.Black) }
             }
