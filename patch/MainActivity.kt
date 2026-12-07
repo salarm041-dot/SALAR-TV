@@ -2522,6 +2522,10 @@ fun AddSourcesPage(selectedM3uName: String, onAdd: (Channel) -> Unit, onImport: 
     var vpnRequired by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf("") }
+    var m3uInputMode by remember { mutableStateOf("file") }
+    var m3uUrl by remember { mutableStateOf("") }
+    var m3uUrlBusy by remember { mutableStateOf(false) }
+    var m3uUrlStatus by remember { mutableStateOf("") }
     val scope = rememberCoroutineScope()
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text("مدیریت منابع پخش", color = Gold, fontSize = 20.sp, fontWeight = FontWeight.Bold)
