@@ -146,6 +146,7 @@ jobs:
           install -D patch/world-channels.m3u "$PROJECT_DIR/app/src/main/assets/world-channels.m3u"
           install -D patch/ic_salar_tv.xml "$PROJECT_DIR/app/src/main/res/drawable/ic_salar_tv.xml"
           install -D patch/ic_salar_tv_foreground.xml "$PROJECT_DIR/app/src/main/res/drawable/ic_salar_tv_foreground.xml"
+          install -D patch/salar-tv-icon.jpg "$PROJECT_DIR/app/src/main/res/drawable-nodpi/salar_tv_icon.jpg"
           install -D patch/ic_launcher_fallback.xml "$PROJECT_DIR/app/src/main/res/mipmap/ic_launcher.xml"
           install -D patch/ic_launcher_adaptive.xml "$PROJECT_DIR/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml"
           python3 - "$PROJECT_DIR/app/src/main/AndroidManifest.xml" <<'PY'
