@@ -133,6 +133,18 @@ jobs:
           path: world-stream-report.json
           if-no-files-found: ignore
 
+      - name: Discover and validate IranSeda radio streams
+        continue-on-error: true
+        run: |
+          python3 patch/fetch_iranseda_radio.py
+      - name: Upload IranSeda radio validation report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: SALAR-TV-IranSeda-Radio-Report
+          path: iranseda-radio-build-report.txt
+          if-no-files-found: ignore
+
       - name: Apply corrected app source and recording module
         run: |
           install -D patch/MainActivity.kt "$PROJECT_DIR/app/src/main/java/com/salar/tv/MainActivity.kt"
