@@ -344,8 +344,17 @@ fun SalarTvApp(isInPip: Boolean = false) {
         val world = runCatching {
             context.assets.open("world-channels.m3u").bufferedReader().use { parseM3u(it.readText()) }
         }.getOrDefault(emptyList())
-        val existing = channels.map { it.url }.toSet()
-        channels.addAll((bundled + pilgrimage + arabic + world).distinctBy { it.url }.filter { it.url !in existing })
+        // Seed the radio directory on every app launch as well. Earlier builds
+        // shipped radio-candidates.m3u only as a remote refresh source, so the
+        // national and provincial stations never appeared on a fresh install.
+        val bundledRadio = runCatching {
+            context.assets.open("radio-candidates.m3u").bufferedReader().use { parseM3u(it.readText()) }
+        }.getOrDefault(emptyList()).filter { it.kind == "رادیو" }
+        val existing = channels.map { it.url.trim().lowercase(Locale.ROOT) }.toMutableSet()
+        val freshBuiltIns = (bundled + pilgrimage + arabic + world + bundledRadio)
+            .distinctBy { it.url.trim().lowercase(Locale.ROOT) }
+            .filter { it.url.isNotBlank() && existing.add(it.url.trim().lowercase(Locale.ROOT)) }
+        channels.addAll(freshBuiltIns)
         saveChannels()
         prefs.edit().putBoolean("built_in_seeded", true).apply()
     }
