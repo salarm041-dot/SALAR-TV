@@ -2535,7 +2535,7 @@ private fun RadioPlayerScreen(
         Row(Modifier.fillMaxWidth().background(Panel.copy(alpha = .9f), RoundedCornerShape(16.dp))
             .border(1.dp, Gold.copy(alpha = .22f), RoundedCornerShape(16.dp)).padding(horizontal = 14.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Default.RadioTower, null, tint = Gold, modifier = Modifier.size(28.dp))
+            Icon(Icons.Default.Radio, null, tint = Gold, modifier = Modifier.size(28.dp))
             Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f)) {
                 Text(channel.name + "  •  " + radioCategory(channel), color = TextMain, fontWeight = FontWeight.Bold, fontSize = 13.sp)
