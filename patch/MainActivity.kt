@@ -1038,7 +1038,25 @@ fun SalarTvApp(isInPip: Boolean = false) {
                         DisposableEffect(player, selectedPlaybackUrl) {
                             val listener = object : Player.Listener {
                                 override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
-                                    playbackError = "خطای پخش: ${error.errorCodeName} — ${error.message ?: "جزئیات موجود نیست"}"
+                                    // Keep diagnostics useful without exposing URL query tokens.
+                                    val details = buildString {
+                                        append("خطای پخش: ${error.errorCodeName}")
+                                        append("\\nپیام: ${error.message ?: "جزئیات موجود نیست"}")
+                                        var cause: Throwable? = error
+                                        var depth = 0
+                                        while (cause != null && depth < 6) {
+                                            if (cause is androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException) {
+                                                append("\\nکد پاسخ سرور: ${cause.responseCode} ${cause.responseMessage.orEmpty()}")
+                                                val safeUri = runCatching { cause.dataSpec.uri.buildUpon().clearQuery().build().toString() }.getOrDefault("نامشخص")
+                                                append("\\nنشانی درخواست: $safeUri")
+                                            } else if (depth > 0) {
+                                                append("\\nعلت $depth: ${cause.javaClass.simpleName}: ${cause.message ?: "بدون پیام"}")
+                                            }
+                                            cause = cause.cause
+                                            depth++
+                                        }
+                                    }
+                                    playbackError = details
                                 }
                                 override fun onPlaybackStateChanged(playbackState: Int) {
                                     if (playbackState == Player.STATE_READY) playbackError = ""
