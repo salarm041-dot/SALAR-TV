@@ -386,6 +386,8 @@ fun SalarTvApp(isInPip: Boolean = false) {
     var lastChannelRefresh by remember { mutableStateOf(prefs.getString("last_channel_refresh", "") ?: "") }
     val refreshScope = rememberCoroutineScope()
     var selected by remember { mutableStateOf<Channel?>(null) }
+    var backgroundRadioEnabled by remember { mutableStateOf(prefs.getBoolean("background_radio_enabled", false)) }
+    var backgroundRadioActive by remember { mutableStateOf(false) }
     val selectedPlaybackUrl = selected?.let { channel ->
         if (channel.preferredSource == 1 && channel.backupUrl.isNotBlank()) channel.backupUrl else channel.url
     }
@@ -701,6 +703,14 @@ fun SalarTvApp(isInPip: Boolean = false) {
             )
             .build()
     }
+    val backgroundRadioEnabledState = rememberUpdatedState(backgroundRadioEnabled)
+    LaunchedEffect(backgroundRadioEnabled, backgroundRadioActive) {
+        if (!backgroundRadioEnabled && backgroundRadioActive && selected == null) {
+            player.pause()
+            player.clearMediaItems()
+            backgroundRadioActive = false
+        }
+    }
     LaunchedEffect(trackSelector, weakInternetMode) {
         // Cap adaptive HLS selection in weak-network mode. This only helps when
         // the stream actually publishes multiple renditions; it cannot invent one.
@@ -723,6 +733,20 @@ fun SalarTvApp(isInPip: Boolean = false) {
             page = pageHistory.removeAt(pageHistory.lastIndex)
         } else {
             page = "خانه"
+        }
+    }
+
+    DisposableEffect(player, selected?.url) {
+        val leavingSelection = selected
+        onDispose {
+            val nextSelection = selectedChannelState.value
+            if (nextSelection != null || leavingSelection?.kind != "رادیو" || !backgroundRadioEnabledState.value) {
+                player.pause()
+                player.clearMediaItems()
+                backgroundRadioActive = false
+            } else {
+                backgroundRadioActive = true
+            }
         }
     }
 
@@ -1607,6 +1631,11 @@ fun SalarTvApp(isInPip: Boolean = false) {
                         onFontScaleChange = { scale ->
                             appFontScale = scale.coerceIn(0.85f, 1.3f)
                             prefs.edit().putFloat("font_scale", appFontScale).apply()
+                        },
+                        backgroundRadioEnabled = backgroundRadioEnabled,
+                        onBackgroundRadioEnabledChange = { enabled ->
+                            backgroundRadioEnabled = enabled
+                            prefs.edit().putBoolean("background_radio_enabled", enabled).apply()
                         }
                     )
                     "قفل کودک" -> ChildLockPage(
@@ -3480,7 +3509,8 @@ fun ChildLockPage(
 fun SettingsPage(weakInternetMode: Boolean, onWeakInternetModeChange: (Boolean) -> Unit,
                  appLanguage: String, onAppLanguageChange: (String) -> Unit,
                  themeMode: String, onThemeModeChange: (String) -> Unit, onChildLock: () -> Unit,
-                 fontScale: Float, onFontScaleChange: (Float) -> Unit) {
+                 fontScale: Float, onFontScaleChange: (Float) -> Unit,
+                 backgroundRadioEnabled: Boolean, onBackgroundRadioEnabledChange: (Boolean) -> Unit) {
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("salar_tv", 0) }
     var confirmDelete by remember { mutableStateOf(prefs.getBoolean("confirm_before_delete", true)) }
@@ -3526,6 +3556,18 @@ fun SettingsPage(weakInternetMode: Boolean, onWeakInternetModeChange: (Boolean) 
                     Switch(checked = weakInternetMode, onCheckedChange = onWeakInternetModeChange)
                 }
                 Text("این گزینه فقط در شبکه‌هایی که چند کیفیت واقعی ارائه می‌کنند می‌تواند کیفیت را پایین‌تر انتخاب کند؛ لینک تک‌کیفیتی را به چندکیفیتی تبدیل نمی‌کند.", color = MutedText, fontSize = 10.sp)
+            }
+        }
+        Divider(color = Gold.copy(alpha = 0.3f))
+        Text("پخش در پس‌زمینه", color = Gold, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+        Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(12.dp)) {
+            Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("ادامه پخش رادیو پس از خروج از صفحه", color = TextMain, fontWeight = FontWeight.SemiBold)
+                    Text("اگر روشن باشد، صدای رادیو هنگام برگشت به فهرست یا صفحه‌های دیگر ادامه می‌یابد. خاموش باشد، با خروج از پخش صدا متوقف می‌شود.",
+                        color = SecondaryText, fontSize = 11.sp)
+                }
+                Switch(checked = backgroundRadioEnabled, onCheckedChange = onBackgroundRadioEnabledChange)
             }
         }
         Divider(color = Gold.copy(alpha = 0.3f))
