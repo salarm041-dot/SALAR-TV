@@ -144,6 +144,7 @@ jobs:
           install -D patch/channels.m3u "$PROJECT_DIR/app/src/main/assets/channels.m3u"
           install -D patch/arabic-channels.m3u "$PROJECT_DIR/app/src/main/assets/arabic-channels.m3u"
           install -D patch/world-channels.m3u "$PROJECT_DIR/app/src/main/assets/world-channels.m3u"
+          install -D patch/radio-candidates.m3u "$PROJECT_DIR/app/src/main/assets/radio-candidates.m3u"
           install -D patch/ic_salar_tv.xml "$PROJECT_DIR/app/src/main/res/drawable/ic_salar_tv.xml"
           install -D patch/ic_salar_tv_foreground.xml "$PROJECT_DIR/app/src/main/res/drawable/ic_salar_tv_foreground.xml"
           install -D patch/salar-tv-icon.jpg "$PROJECT_DIR/app/src/main/res/drawable-nodpi/salar_tv_icon.jpg"
