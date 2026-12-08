@@ -38,6 +38,7 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -369,6 +370,18 @@ fun SalarTvApp(isInPip: Boolean = false) {
         }
     }
     var page by remember { mutableStateOf("خانه") }
+    var pageBeforePlayer by remember { mutableStateOf("خانه") }
+    val pageHistory = remember { mutableStateListOf<String>() }
+    var lastObservedPage by remember { mutableStateOf("خانه") }
+    var handlingBackNavigation by remember { mutableStateOf(false) }
+    var iranTvSection by remember { mutableStateOf("همه") }
+    LaunchedEffect(page) {
+        if (lastObservedPage != page) {
+            if (handlingBackNavigation) handlingBackNavigation = false
+            else pageHistory.add(lastObservedPage)
+            lastObservedPage = page
+        }
+    }
     var isRefreshingChannels by remember { mutableStateOf(false) }
     var lastChannelRefresh by remember { mutableStateOf(prefs.getString("last_channel_refresh", "") ?: "") }
     val refreshScope = rememberCoroutineScope()
@@ -393,12 +406,17 @@ fun SalarTvApp(isInPip: Boolean = false) {
         prefs.edit().putString("child_locked_urls", JSONArray(lockedChannelUrls).toString()).apply()
     }
     fun selectChannel(channel: Channel) {
+        pageBeforePlayer = page
         if (channel.url in lockedChannelUrls) {
             pendingLockedChannel = channel
             childPinEntry = ""
             childPinError = ""
             showChildPinDialog = true
         } else selected = channel
+    }
+    fun closeSelectedPlayer() {
+        selected = null
+        page = pageBeforePlayer
     }
     var showAdd by remember { mutableStateOf(false) }
     var showSchedule by remember { mutableStateOf(false) }
@@ -697,6 +715,17 @@ fun SalarTvApp(isInPip: Boolean = false) {
         // when the user wants Persian TTS dubbing to stand out.
         player.volume = if (liveDubbingEnabled && !keepOriginalAudio) 0.25f else 1f
     }
+    BackHandler(enabled = !isInPip && (selected != null || page != "خانه" || pageHistory.isNotEmpty())) {
+        if (selected != null) {
+            closeSelectedPlayer()
+        } else if (pageHistory.isNotEmpty()) {
+            handlingBackNavigation = true
+            page = pageHistory.removeAt(pageHistory.lastIndex)
+        } else {
+            page = "خانه"
+        }
+    }
+
     DisposableEffect(player) {
         (context as? MainActivity)?.activePlayer = player
         onDispose {
@@ -857,7 +886,7 @@ fun SalarTvApp(isInPip: Boolean = false) {
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        IconButton(onClick = { selected = null }, modifier = Modifier.size(40.dp)) {
+                        IconButton(onClick = { closeSelectedPlayer() }, modifier = Modifier.size(40.dp)) {
                             Icon(Icons.Default.ArrowBack, contentDescription = "بازگشت", tint = Gold)
                         }
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -1645,6 +1674,8 @@ fun SalarTvApp(isInPip: Boolean = false) {
                         onRefresh = { refreshChannels("تلویزیون") },
                         isRefreshing = isRefreshingChannels,
                         lastRefresh = lastChannelRefresh,
+                        section = iranTvSection,
+                        onSectionChange = { iranTvSection = it },
                         onMultiView = { page = "چندنمایی" }
                     )
                     page.takeIf { it.startsWith("کشور:") } -> {
@@ -1728,6 +1759,7 @@ fun SalarTvApp(isInPip: Boolean = false) {
             confirmButton = {
                 TextButton(onClick = {
                     if (hashChildPin(childPinEntry) == childPinHash && childPinEntry.isNotBlank()) {
+                        pageBeforePlayer = page
                         selected = pendingLockedChannel
                         showChildPinDialog = false
                         pendingLockedChannel = null
@@ -2254,8 +2286,8 @@ fun WorldChannelsPage(channels: List<Channel>, onGroup: (String) -> Unit) {
 fun IranTvPage(channels: List<Channel>, onSelect: (Channel) -> Unit, onFavorite: (Channel) -> Unit,
                onEdit: (Channel) -> Unit, onDelete: (Channel) -> Unit,
                onRefresh: () -> Unit, isRefreshing: Boolean, lastRefresh: String,
+               section: String, onSectionChange: (String) -> Unit,
                onMultiView: () -> Unit = {}) {
-    var section by remember { mutableStateOf("همه") }
     val iran = channels.filter { it.kind == "تلویزیون" && it.country == "ایران" }
     fun isNational(c: Channel) = categoryForChannel(c) == "شبکه‌های سراسری"
     fun isProvincial(c: Channel) = categoryForChannel(c) == "شبکه‌های استانی"
@@ -2292,7 +2324,7 @@ fun IranTvPage(channels: List<Channel>, onSelect: (Channel) -> Unit, onFavorite:
             horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             listOf("همه", "سراسری", "استانی", "ماهواره").forEach { tab ->
                 val selected = section == tab
-                Surface(Modifier.weight(1f).clickable { section = tab },
+                Surface(Modifier.weight(1f).clickable { onSectionChange(tab) },
                     color = if (selected) Gold else Color.Transparent, shape = RoundedCornerShape(11.dp)) {
                     Text(tab, color = if (selected) Background else SecondaryText,
                         fontSize = 11.sp, fontWeight = FontWeight.Bold,
