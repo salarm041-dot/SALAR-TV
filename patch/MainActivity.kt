@@ -3993,21 +3993,27 @@ private fun parseM3u(text: String): List<Channel> {
 
 
 private fun radioCategory(channel: Channel): String {
-    val meta = "${channel.groupTitle} ${channel.name}".lowercase()
+    val group = channel.groupTitle.lowercase()
         .replace('ي', 'ی').replace('ك', 'ک')
-    val provincialTerms = listOf(
-        "استانی", "تبریز", "آذربایجان شرقی", "ارومیه", "آذربایجان غربی", "اردبیل",
-        "اصفهان", "البرز", "ایلام", "بوشهر", "تهران", "چهارمحال", "بختیاری",
-        "خراسان", "خوزستان", "زنجان", "سمنان", "سیستان", "بلوچستان", "فارس",
-        "قزوین", "قم", "کردستان", "کرمان", "کرمانشاه", "کهگیلویه", "گلستان",
-        "گیلان", "لرستان", "مازندران", "مرکزی", "هرمزگان", "همدان", "یزد",
-        "باران"
-    )
+    val name = channel.name.lowercase()
+        .replace('ي', 'ی').replace('ك', 'ک')
+    // Trust explicit playlist grouping first; this prevents national Radio Tehran
+    // from being misclassified as a provincial station merely by its name.
     return when {
+        listOf("شبکه‌های استانی", "شبکه های استانی", "رادیوهای استانی", "استانی /")
+            .any { it in group } -> "استانی"
+        listOf("شبکه‌های سراسری", "شبکه های سراسری", "رادیوهای سراسری")
+            .any { it in group } -> "سراسری"
         listOf("خارج از ایران", "بین‌المللی", "بین المللی", "international",
             "iran international", "فارسی‌زبان خارج", "فارسی زبان خارج")
-            .any { it in meta } -> "بین‌المللی"
-        provincialTerms.any { it in meta } -> "استانی"
+            .any { it in group || it in name } -> "بین‌المللی"
+        // Name-based provincial detection is only a fallback for uncategorized entries.
+        listOf("تبریز", "آذربایجان شرقی", "ارومیه", "آذربایجان غربی", "اردبیل",
+            "اصفهان", "البرز", "ایلام", "بوشهر", "چهارمحال", "بختیاری",
+            "خراسان", "خوزستان", "زنجان", "سمنان", "سیستان", "بلوچستان", "فارس",
+            "قزوین", "قم", "کردستان", "کرمان", "کرمانشاه", "کهگیلویه", "گلستان",
+            "گیلان", "لرستان", "مازندران", "مرکزی", "هرمزگان", "همدان", "یزد", "باران")
+            .any { it in name } -> "استانی"
         else -> "سراسری"
     }
 }
