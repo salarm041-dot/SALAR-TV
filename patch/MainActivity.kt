@@ -3900,6 +3900,26 @@ private fun parseM3u(text: String): List<Channel> {
 }
 
 
+private fun radioCategory(channel: Channel): String {
+    val meta = "${channel.groupTitle} ${channel.name}".lowercase()
+        .replace('ي', 'ی').replace('ك', 'ک')
+    val provincialTerms = listOf(
+        "استانی", "تبریز", "آذربایجان شرقی", "ارومیه", "آذربایجان غربی", "اردبیل",
+        "اصفهان", "البرز", "ایلام", "بوشهر", "تهران", "چهارمحال", "بختیاری",
+        "خراسان", "خوزستان", "زنجان", "سمنان", "سیستان", "بلوچستان", "فارس",
+        "قزوین", "قم", "کردستان", "کرمان", "کرمانشاه", "کهگیلویه", "گلستان",
+        "گیلان", "لرستان", "مازندران", "مرکزی", "هرمزگان", "همدان", "یزد",
+        "باران"
+    )
+    return when {
+        listOf("خارج از ایران", "بین‌المللی", "بین المللی", "international",
+            "iran international", "فارسی‌زبان خارج", "فارسی زبان خارج")
+            .any { it in meta } -> "بین‌المللی"
+        provincialTerms.any { it in meta } -> "استانی"
+        else -> "سراسری"
+    }
+}
+
 @Composable
 fun RadioChannelsPage(
     channels: List<Channel>,
@@ -3912,12 +3932,20 @@ fun RadioChannelsPage(
     lastRefresh: String
 ) {
     var query by remember { mutableStateOf("") }
-    val filtered = channels.filter { it.name.contains(query, ignoreCase = true) || it.groupTitle.contains(query, ignoreCase = true) }
+    var selectedCategory by remember { mutableStateOf("سراسری") }
+    val categories = listOf("سراسری", "استانی", "بین‌المللی")
+    val counts = categories.associateWith { category -> channels.count { radioCategory(it) == category } }
+    // A non-empty search spans all three categories; otherwise the selected tab is applied.
+    val filtered = channels.filter { channel ->
+        (query.isNotBlank() || radioCategory(channel) == selectedCategory) &&
+            (channel.name.contains(query, ignoreCase = true) ||
+                channel.groupTitle.contains(query, ignoreCase = true))
+    }
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text("رادیو زنده", color = TextMain, fontSize = 23.sp, fontWeight = FontWeight.ExtraBold)
-                Text("\${filtered.size} ایستگاه رادیویی • پخش زنده", color = SecondaryText, fontSize = 11.sp)
+                Text("${filtered.size} ایستگاه رادیویی • پخش زنده", color = SecondaryText, fontSize = 11.sp)
             }
             Surface(shape = RoundedCornerShape(16.dp), color = Panel) {
                 Icon(Icons.Default.GraphicEq, null, tint = Gold, modifier = Modifier.padding(12.dp).size(28.dp))
@@ -3929,7 +3957,7 @@ fun RadioChannelsPage(
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
                     Text("صدای زنده، همیشه همراه", color = TextMain, fontWeight = FontWeight.Bold)
-                    Text("شبکه‌های سراسری، استانی و فارسی‌زبان", color = SecondaryText, fontSize = 11.sp)
+                    Text("رادیوهای سراسری، استانی و فارسی‌زبان خارج از ایران", color = SecondaryText, fontSize = 11.sp)
                 }
                 Icon(Icons.Default.Waves, null, tint = Gold, modifier = Modifier.size(26.dp))
             }
@@ -3939,8 +3967,30 @@ fun RadioChannelsPage(
             modifier = Modifier.fillMaxWidth(),
             singleLine = true,
             leadingIcon = { Icon(Icons.Default.Search, null) },
-            placeholder = { Text("جست‌وجوی شبکه رادیویی") }
+            placeholder = { Text("جست‌وجوی همه ایستگاه‌های رادیویی") }
         )
+        Row(Modifier.fillMaxWidth().background(Panel, RoundedCornerShape(14.dp)).padding(4.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            categories.forEach { category ->
+                val active = selectedCategory == category
+                Surface(
+                    modifier = Modifier.weight(1f).clickable { selectedCategory = category; query = "" },
+                    color = if (active && query.isBlank()) Gold else Color.Transparent,
+                    shape = RoundedCornerShape(10.dp)
+                ) {
+                    Column(Modifier.padding(vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(category, color = if (active && query.isBlank()) Background else SecondaryText,
+                            fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        Text((counts[category] ?: 0).toString() + " ایستگاه",
+                            color = if (active && query.isBlank()) Background.copy(alpha = .8f) else MutedText,
+                            fontSize = 9.sp)
+                    }
+                }
+            }
+        }
+        if (query.isNotBlank()) {
+            Text("نتایج جست‌وجو در همه دسته‌ها", color = Gold, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+        }
         Button(onClick = onRefresh, enabled = !isRefreshing, modifier = Modifier.fillMaxWidth(),
             colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = Color.Black)) {
             if (isRefreshing) CircularProgressIndicator(Modifier.size(18.dp), color = Color.Black, strokeWidth = 2.dp)
@@ -3964,7 +4014,7 @@ fun RadioChannelsPage(
                         Spacer(Modifier.width(12.dp))
                         Column(Modifier.weight(1f)) {
                             Text(channel.name, color = TextMain, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                            Text(channel.groupTitle.ifBlank { "رادیو زنده" }, color = SecondaryText, fontSize = 10.sp)
+                            Text(channel.groupTitle.ifBlank { radioCategory(channel) }, color = SecondaryText, fontSize = 10.sp)
                         }
                         IconButton(onClick = { onFavorite(channel) }) {
                             Icon(if (channel.favorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
@@ -3976,7 +4026,9 @@ fun RadioChannelsPage(
                     }
                 }
             }
-            if (filtered.isEmpty()) item { Text("ایستگاهی پیدا نشد؛ فهرست را بروزرسانی یا منبعی اضافه کنید.", color = SecondaryText) }
+            if (filtered.isEmpty()) item {
+                Text("ایستگاهی در این دسته پیدا نشد؛ فهرست را بروزرسانی یا منبعی اضافه کنید.", color = SecondaryText)
+            }
         }
     }
 }
