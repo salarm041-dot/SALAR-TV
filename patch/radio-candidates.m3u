@@ -1,39 +1,39 @@
 #EXTM3U
-#EXTINF:-1 group-title="رادیو فارسی خارج از ایران / گفت‌وگو",رادیو همراه
+#EXTINF:-1 group-title="رادیو فارسی خارج از ایران / بین‌المللی",رادیو همراه
 https://stream.zeno.fm/8p9trg4dkg0uv
-#EXTINF:-1 group-title="رادیو فارسی خارج از ایران / گفت‌وگو",رادیو همراه ۱۰۰٫۳
+#EXTINF:-1 group-title="رادیو فارسی خارج از ایران / بین‌المللی",رادیو همراه ۱۰۰٫۳
 https://stream.zeno.fm/gxdq0awu30duv
-#EXTINF:-1 group-title="رادیو فارسی خارج از ایران / موسیقی",رادیو شادی
+#EXTINF:-1 group-title="رادیو فارسی خارج از ایران / بین‌المللی",رادیو شادی
 https://streamdb6web.securenetsystems.net/cirrusencore/SHADI
-#EXTINF:-1 group-title="رادیو فارسی خارج از ایران",رادیو ایران اینترنشنال
+#EXTINF:-1 group-title="رادیو فارسی خارج از ایران / بین‌المللی",رادیو ایران اینترنشنال
 https://stream.radiojar.com/iintl_c
 #EXTINF:-1 group-title="رادیو فارسی ایران",رادیو نواهنگ
 https://navairan.com/;stream.nsv
 #EXTINF:-1 group-title="رادیو فارسی ایران",رادیو گو
 https://stream.zeno.fm/v5kxmagseg0uv
-#EXTINF:-1 group-title="رادیو فارسی خارج از ایران",رادیو البلاد / یعقوبی
+#EXTINF:-1 group-title="رادیو فارسی خارج از ایران / بین‌المللی",رادیو البلاد / یعقوبی
 https://streamer.radio.co/sb38bf6e66/listen
 #EXTINF:-1 group-title="رادیو فارسی ایران",رادیو فاز
 https://free.rcast.net/230792
-#EXTINF:-1 group-title="رادیو فارسی خارج از ایران",رادیو همراه
+#EXTINF:-1 group-title="رادیو فارسی خارج از ایران / بین‌المللی",رادیو همراه
 https://stream.zenolive.com/gxdq0awu30duv.aac
-#EXTINF:-1 group-title="رادیو فارسی ایران",رادیو مژده (موسیقی و گفت‌وگوی مسیحی)
+#EXTINF:-1 group-title="رادیو فارسی خارج از ایران / بین‌المللی",رادیو مژده (موسیقی و گفت‌وگوی مسیحی)
 https://ic2326.c1261.fastserv.com/rm128
-#EXTINF:-1 group-title="رادیو فارسی ایران",رادیو ZZA (زن، زندگی، آزادی)
+#EXTINF:-1 group-title="رادیو فارسی خارج از ایران / بین‌المللی",رادیو ZZA (زن، زندگی، آزادی)
 https://listen.radioking.com/radio/526993/stream/585379
-#EXTINF:-1 group-title="رادیو فارسی ایران",رادیو مجاهد
+#EXTINF:-1 group-title="رادیو فارسی خارج از ایران / بین‌المللی",رادیو مجاهد
 https://s2.radio.co/s830691c74/listen
-#EXTINF:-1 group-title="رادیو فارسی خارج از ایران",رادیو مهر (دری/فارسی)
+#EXTINF:-1 group-title="رادیو فارسی خارج از ایران / بین‌المللی",رادیو مهر (دری/فارسی)
 https://streams.radio.co/s08eb94fbc/listen
-#EXTINF:-1 group-title="رادیو فارسی خارج از ایران",ترجمهٔ فارسی قرآن
+#EXTINF:-1 group-title="رادیو فارسی خارج از ایران / بین‌المللی",ترجمهٔ فارسی قرآن
 https://serverkw.quran-uni.com:8144/;
-#EXTINF:-1 group-title="رادیو فارسی خارج از ایران",پرشین وایب
+#EXTINF:-1 group-title="رادیو فارسی خارج از ایران / بین‌المللی",پرشین وایب
 https://radio.aydayazdani.com/stream
-#EXTINF:-1 group-title="رادیو فارسی خارج از ایران",رادیو شادی
+#EXTINF:-1 group-title="رادیو فارسی خارج از ایران / بین‌المللی",رادیو شادی
 https://ice9.securenetsystems.net/SHADI
-#EXTINF:-1 group-title="رادیو فارسی خارج از ایران",امید برای فردا
+#EXTINF:-1 group-title="رادیو فارسی خارج از ایران / بین‌المللی",امید برای فردا
 https://radio.truth.fm:8000/pipfa
-#EXTINF:-1 group-title="رادیو فارسی خارج از ایران",پرستنده (موسیقی عبادی فارسی)
+#EXTINF:-1 group-title="رادیو فارسی خارج از ایران / بین‌المللی",پرستنده (موسیقی عبادی فارسی)
 https://streamer.radio.co/sa75a4bb19/listen
 #EXTINF:-1 group-title="رادیو فارسی ایران",رادیو سیمرغ (موسیقی ایرانی)
 https://stream.zeno.fm/9svfnobkrxrvv
@@ -75,3 +75,7 @@ http://altcdn.iranseda.ir:1935/channel-live/smil:r-tabriz/playlist.m3u8
 http://cdn1.live.irib.ir:1935/e-radio/r-baran.stream/playlist.m3u8
 #EXTINF:-1 group-title="فارسی‌زبان خارج از ایران / موسیقی",رادیو جوان (جریان جایگزین HTTPS)
 https://radio.sr-api.ir/hls/stream.m3u8
+
+# صدای آمریکا فارسی — جریان صوتی رادیویی؛ پاسخ صوتی در بررسی منبع ثالث گزارش شده، پخش روی دستگاه باید آزموده شود
+#EXTINF:-1 group-title="رادیو فارسی خارج از ایران / خبر",رادیو صدای آمریکا (VOA فارسی)
+https://stream.radiojar.com/y58cqgggq3quv
