@@ -387,7 +387,7 @@ def main():
             candidates.append(url)
 
         # Sequential bounded probing avoids nested pools and orphaned sockets.
-        candidates = page_candidates[:2] + fallback_candidates[:2]
+        candidates = candidates[:4]
         for url in candidates:
             try:
                 if quick_validate(url):
