@@ -88,21 +88,21 @@ def parse_channels(kind):
     }
 
     out, seen = [], set()
-    articles = re.split(r'<article\\s+class=["\\']col-plus-lg-4', page, flags=re.I)
+    articles = re.split(r'<article\s+class=["\']col-plus-lg-4', page, flags=re.I)
     for article in articles[1:]:
         id_match = re.search(
-            r'live/\\?VALID=TRUE&amp;ch=(\\d+)|live/\\?VALID=TRUE&ch=(\\d+)',
+            r'live/\?VALID=TRUE&amp;ch=(\d+)|live/\?VALID=TRUE&ch=(\d+)',
             article, re.I
         )
         if not id_match:
             continue
         ch = next((value for value in id_match.groups() if value), None)
-        title_match = re.search(r'<h4\\b[^>]*>(.*?)</h4>', article, re.I | re.S)
+        title_match = re.search(r'<h4\b[^>]*>(.*?)</h4>', article, re.I | re.S)
         name = clean(title_match.group(1)) if title_match else ""
         if not name:
-            image = re.search(r'<img\\b[^>]*alt=["\\']([^"\\']+)["\\']', article, re.I)
+            image = re.search(r'<img\b[^>]*alt=["\']([^"\']+)["\']', article, re.I)
             name = clean(image.group(1)) if image else ""
-        name = re.sub(r"^رادیو\\s*", "", name).strip()
+        name = re.sub(r"^رادیو\s*", "", name).strip()
         key = norm(name)
         if not ch or not name or ch in seen:
             continue
