@@ -372,16 +372,31 @@ fun SalarTvApp(isInPip: Boolean = false) {
         val bundledRadioByIdentity = bundledRadio.associateBy { radioIdentity(it.name) }
         if (!prefs.getBoolean("radio_stream_migration_v1", false)) {
             // Correct URLs/names for existing built-in stations without disturbing
-            // their list positions or favorites.
+            // their list positions or favorites. Collapse duplicate built-in
+            // station names while retaining a favorite flag from any duplicate.
+            val firstRadioIndex = mutableMapOf<String, Int>()
+            val duplicateRadioIndexes = mutableListOf<Int>()
             channels.indices.forEach { index ->
                 val old = channels[index]
                 if (isBundledRadio(old)) {
-                    val fresh = bundledRadioByIdentity[radioIdentity(old.name)]
-                    if (fresh != null && old.url != fresh.url) {
-                        channels[index] = fresh.copy(favorite = old.favorite)
+                    val key = radioIdentity(old.name)
+                    val firstIndex = firstRadioIndex[key]
+                    if (firstIndex == null) {
+                        firstRadioIndex[key] = index
+                        val fresh = bundledRadioByIdentity[key]
+                        if (fresh != null && old.url != fresh.url) {
+                            channels[index] = fresh.copy(favorite = old.favorite)
+                        }
+                    } else {
+                        val first = channels[firstIndex]
+                        if (old.favorite && !first.favorite) {
+                            channels[firstIndex] = first.copy(favorite = true)
+                        }
+                        duplicateRadioIndexes.add(index)
                     }
                 }
             }
+            duplicateRadioIndexes.asReversed().forEach { channels.removeAt(it) }
             // Remove only explicitly obsolete/out-of-scope entries from earlier
             // bundled releases; user-created stations and custom groups stay intact.
             val obsoleteRadioNames = listOf(
