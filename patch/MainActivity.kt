@@ -38,12 +38,15 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.horizontalScroll
@@ -98,8 +101,8 @@ private var TextMain by mutableStateOf(Color(0xFFF5F1E8))
 private var SecondaryText by mutableStateOf(Color.LightGray)
 private var MutedText by mutableStateOf(Color.Gray)
 
-private const val REMOTE_TV_PLAYLIST = "https://raw.githubusercontent.com/salarm041-dot/SALAR-TV/main/patch/channels.m3u"
-private const val REMOTE_RADIO_PLAYLIST = "https://raw.githubusercontent.com/salarm041-dot/SALAR-TV/main/patch/radio-candidates.m3u"
+private const val REMOTE_TV_PLAYLIST = "https://raw.githubusercontent.com/salarm041-dot/SALAR-TV/feature/dual-server-stage09/patch/channels.m3u"
+private const val REMOTE_RADIO_PLAYLIST = "https://raw.githubusercontent.com/salarm041-dot/SALAR-TV/feature/dual-server-stage09/patch/radio-candidates.m3u"
 private const val REMOTE_TELEWEBION_AUTH_PLAYLIST = "https://raw.githubusercontent.com/kgkaku/IRIB-Live-Channels-Playlist/main/irib-extvlcopt.m3u"
 // Per-channel Telewebion auth headers are refreshed from the public VLC-compatible playlist.
 
@@ -123,7 +126,9 @@ data class Channel(
     val logoUrl: String = "",
     val groupTitle: String = "",
     val vpnRequired: Boolean = false,
-    val httpHeaders: Map<String, String> = emptyMap()
+    val httpHeaders: Map<String, String> = emptyMap(),
+    val backupUrl: String = "",
+    val preferredSource: Int = 0
 )
 
 data class SubtitleChoice(val groupIndex: Int, val trackIndex: Int, val label: String)
@@ -283,7 +288,9 @@ fun SalarTvApp(isInPip: Boolean = false) {
                             val storedHeaders = o.optJSONObject("httpHeaders") ?: JSONObject()
                             val keys = storedHeaders.keys()
                             while (keys.hasNext()) { val key = keys.next(); put(key, storedHeaders.optString(key)) }
-                        }))
+                        },
+                        o.optString("backupUrl"),
+                        o.optInt("preferredSource", 0).coerceIn(0, 1)))
                 }
             }
         }
@@ -294,7 +301,8 @@ fun SalarTvApp(isInPip: Boolean = false) {
             arr.put(JSONObject().put("name", c.name).put("url", c.url)
                 .put("country", c.country).put("kind", c.kind).put("favorite", c.favorite)
                 .put("logoUrl", c.logoUrl).put("groupTitle", c.groupTitle)
-                .put("vpnRequired", c.vpnRequired).put("httpHeaders", JSONObject(c.httpHeaders)))
+                .put("vpnRequired", c.vpnRequired).put("httpHeaders", JSONObject(c.httpHeaders))
+                .put("backupUrl", c.backupUrl).put("preferredSource", c.preferredSource))
         }
         prefs.edit().putString("channels", arr.toString()).apply()
     }
@@ -338,8 +346,75 @@ fun SalarTvApp(isInPip: Boolean = false) {
         val world = runCatching {
             context.assets.open("world-channels.m3u").bufferedReader().use { parseM3u(it.readText()) }
         }.getOrDefault(emptyList())
-        val existing = channels.map { it.url }.toSet()
-        channels.addAll((bundled + pilgrimage + arabic + world).distinctBy { it.url }.filter { it.url !in existing })
+        // Seed the radio directory on every app launch as well. Earlier builds
+        // shipped radio-candidates.m3u only as a remote refresh source, so the
+        // national and provincial stations never appeared on a fresh install.
+        val bundledRadio = runCatching {
+            context.assets.open("radio-candidates.m3u").bufferedReader().use { parseM3u(it.readText()) }
+        }.getOrDefault(emptyList()).filter { it.kind == "رادیو" }
+
+        // Migrate built-in radio entries to the freshly validated bundle on
+        // existing installs. Preserve user-added stations, favorites and the
+        // user's drag-and-drop order, but remove dead/out-of-scope built-ins.
+        val bundledRadioGroups = listOf(
+            "ایران / شبکه‌های سراسری رادیو",
+            "ایران / شبکه‌های استانی رادیو",
+            "رادیو فارسی خارج از ایران",
+            "رادیو فارسی ایران",
+            "فارسی‌زبان خارج از ایران"
+        )
+        fun isBundledRadio(channel: Channel): Boolean =
+            channel.kind == "رادیو" && bundledRadioGroups.any { channel.groupTitle.contains(it) }
+        fun radioIdentity(name: String): String =
+            name.replace(Regex("""\s*[\(（](?:تبریز|گیلان|مشهد|ارومیه|اردبیل|کرمانشاه)[\)）]"""), "")
+                .lowercase(Locale.ROOT).replace("ي", "ی").replace("ك", "ک")
+                .replace(Regex("""[^\p{L}\p{N}]"""), "")
+        val bundledRadioByIdentity = bundledRadio.associateBy { radioIdentity(it.name) }
+        if (!prefs.getBoolean("radio_stream_migration_v1", false)) {
+            // Correct URLs/names for existing built-in stations without disturbing
+            // their list positions or favorites. Collapse duplicate built-in
+            // station names while retaining a favorite flag from any duplicate.
+            val firstRadioIndex = mutableMapOf<String, Int>()
+            val duplicateRadioIndexes = mutableListOf<Int>()
+            channels.indices.forEach { index ->
+                val old = channels[index]
+                if (isBundledRadio(old)) {
+                    val key = radioIdentity(old.name)
+                    val firstIndex = firstRadioIndex[key]
+                    if (firstIndex == null) {
+                        firstRadioIndex[key] = index
+                        val fresh = bundledRadioByIdentity[key]
+                        if (fresh != null && old.url != fresh.url) {
+                            channels[index] = fresh.copy(favorite = old.favorite)
+                        }
+                    } else {
+                        val first = channels[firstIndex]
+                        if (old.favorite && !first.favorite) {
+                            channels[firstIndex] = first.copy(favorite = true)
+                        }
+                        duplicateRadioIndexes.add(index)
+                    }
+                }
+            }
+            duplicateRadioIndexes.asReversed().forEach { channels.removeAt(it) }
+            // Remove only explicitly obsolete/out-of-scope entries from earlier
+            // bundled releases; user-created stations and custom groups stay intact.
+            val obsoleteRadioNames = listOf(
+                "رادیو مهر", "رادیو البلاد", "امبدد", "رادیو فرانسه فارسی",
+                "رادیو صدای آمریکا", "رادیو عربی", "رادیو انگلیسی", "رادیو دری",
+                "رادیو باران (گیلان)", "رادیو جوان (جریان جایگزین HTTPS)"
+            )
+            channels.removeAll { channel ->
+                channel.kind == "رادیو" && obsoleteRadioNames.any { channel.name.contains(it) }
+            }
+            prefs.edit().putBoolean("radio_stream_migration_v1", true).apply()
+        }
+
+        val existing = channels.map { it.url.trim().lowercase(Locale.ROOT) }.toMutableSet()
+        val freshBuiltIns = (bundled + pilgrimage + arabic + world + bundledRadio)
+            .distinctBy { it.url.trim().lowercase(Locale.ROOT) }
+            .filter { it.url.isNotBlank() && existing.add(it.url.trim().lowercase(Locale.ROOT)) }
+        channels.addAll(freshBuiltIns)
         saveChannels()
         prefs.edit().putBoolean("built_in_seeded", true).apply()
     }
@@ -364,10 +439,27 @@ fun SalarTvApp(isInPip: Boolean = false) {
         }
     }
     var page by remember { mutableStateOf("خانه") }
+    var pageBeforePlayer by remember { mutableStateOf("خانه") }
+    val pageHistory = remember { mutableStateListOf<String>() }
+    var lastObservedPage by remember { mutableStateOf("خانه") }
+    var handlingBackNavigation by remember { mutableStateOf(false) }
+    var iranTvSection by remember { mutableStateOf("همه") }
+    LaunchedEffect(page) {
+        if (lastObservedPage != page) {
+            if (handlingBackNavigation) handlingBackNavigation = false
+            else pageHistory.add(lastObservedPage)
+            lastObservedPage = page
+        }
+    }
     var isRefreshingChannels by remember { mutableStateOf(false) }
     var lastChannelRefresh by remember { mutableStateOf(prefs.getString("last_channel_refresh", "") ?: "") }
     val refreshScope = rememberCoroutineScope()
     var selected by remember { mutableStateOf<Channel?>(null) }
+    var backgroundRadioEnabled by remember { mutableStateOf(prefs.getBoolean("background_radio_enabled", false)) }
+    var backgroundRadioActive by remember { mutableStateOf(false) }
+    val selectedPlaybackUrl = selected?.let { channel ->
+        if (channel.preferredSource == 1 && channel.backupUrl.isNotBlank()) channel.backupUrl else channel.url
+    }
     val lockedChannelUrls = remember {
         mutableStateListOf<String>().apply {
             runCatching {
@@ -385,12 +477,17 @@ fun SalarTvApp(isInPip: Boolean = false) {
         prefs.edit().putString("child_locked_urls", JSONArray(lockedChannelUrls).toString()).apply()
     }
     fun selectChannel(channel: Channel) {
+        pageBeforePlayer = page
         if (channel.url in lockedChannelUrls) {
             pendingLockedChannel = channel
             childPinEntry = ""
             childPinError = ""
             showChildPinDialog = true
         } else selected = channel
+    }
+    fun closeSelectedPlayer() {
+        selected = null
+        page = pageBeforePlayer
     }
     var showAdd by remember { mutableStateOf(false) }
     var showSchedule by remember { mutableStateOf(false) }
@@ -675,6 +772,14 @@ fun SalarTvApp(isInPip: Boolean = false) {
             )
             .build()
     }
+    val backgroundRadioEnabledState = rememberUpdatedState(backgroundRadioEnabled)
+    LaunchedEffect(backgroundRadioEnabled, backgroundRadioActive) {
+        if (!backgroundRadioEnabled && backgroundRadioActive && selected == null) {
+            player.pause()
+            player.clearMediaItems()
+            backgroundRadioActive = false
+        }
+    }
     LaunchedEffect(trackSelector, weakInternetMode) {
         // Cap adaptive HLS selection in weak-network mode. This only helps when
         // the stream actually publishes multiple renditions; it cannot invent one.
@@ -684,11 +789,37 @@ fun SalarTvApp(isInPip: Boolean = false) {
                 .build()
         )
     }
-    LaunchedEffect(player, liveDubbingEnabled, keepOriginalAudio) {
-        // Preserve speech-recognition input while lowering the original track
-        // when the user wants Persian TTS dubbing to stand out.
-        player.volume = if (liveDubbingEnabled && !keepOriginalAudio) 0.25f else 1f
+    LaunchedEffect(player, liveDubbingEnabled, keepOriginalAudio, selected?.kind) {
+        // Live dubbing gain applies to TV playback only; radio has its own user-controlled volume.
+        if (selected?.kind != "رادیو") {
+            player.volume = if (liveDubbingEnabled && !keepOriginalAudio) 0.25f else 1f
+        }
     }
+    BackHandler(enabled = !isInPip && (selected != null || page != "خانه" || pageHistory.isNotEmpty())) {
+        if (selected != null) {
+            closeSelectedPlayer()
+        } else if (pageHistory.isNotEmpty()) {
+            handlingBackNavigation = true
+            page = pageHistory.removeAt(pageHistory.lastIndex)
+        } else {
+            page = "خانه"
+        }
+    }
+
+    DisposableEffect(player, selected?.url) {
+        val leavingSelection = selected
+        onDispose {
+            val nextSelection = selectedChannelState.value
+            if (nextSelection != null || leavingSelection?.kind != "رادیو" || !backgroundRadioEnabledState.value) {
+                player.pause()
+                player.clearMediaItems()
+                backgroundRadioActive = false
+            } else {
+                backgroundRadioActive = true
+            }
+        }
+    }
+
     DisposableEffect(player) {
         (context as? MainActivity)?.activePlayer = player
         onDispose {
@@ -719,6 +850,10 @@ fun SalarTvApp(isInPip: Boolean = false) {
     }
 
     var selectedM3uName by remember { mutableStateOf("") }
+    var m3uInputMode by remember { mutableStateOf("file") }
+    var m3uUrl by remember { mutableStateOf("") }
+    var m3uUrlBusy by remember { mutableStateOf(false) }
+    var m3uUrlStatus by remember { mutableStateOf("") }
     val m3uLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
         uri ?: return@rememberLauncherForActivityResult
         runCatching {
@@ -840,12 +975,13 @@ fun SalarTvApp(isInPip: Boolean = false) {
         ) { padding ->
             Column(Modifier.padding(padding).fillMaxSize().then(if (page == "چندنمایی") Modifier else Modifier.padding(16.dp))) {
                 if (selected != null) {
+                    if (selected!!.kind != "رادیو") {
                     Row(
                         Modifier.fillMaxWidth().padding(bottom = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        IconButton(onClick = { selected = null }, modifier = Modifier.size(40.dp)) {
+                        IconButton(onClick = { closeSelectedPlayer() }, modifier = Modifier.size(40.dp)) {
                             Icon(Icons.Default.ArrowBack, contentDescription = "بازگشت", tint = Gold)
                         }
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -871,7 +1007,8 @@ fun SalarTvApp(isInPip: Boolean = false) {
                             }
                         }
                     }
-                    if (selected!!.kind != "وب") {
+                    }
+                    if (selected!!.kind != "وب" && selected!!.kind != "رادیو") {
                         Text("انتخاب پخش‌کننده", color = Gold, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             FilterChip(selected = !useExternalPlayer, onClick = { useExternalPlayer = false; if (rememberPlayerChoice) prefs.edit().putBoolean("external_player_default", false).apply() },
@@ -892,7 +1029,28 @@ fun SalarTvApp(isInPip: Boolean = false) {
                                 })
                         }
                     }
-                    if (selected!!.kind == "وب") {
+                    if (selected!!.kind == "رادیو") {
+                        val radioStations = channels.filter { it.kind == "رادیو" }
+                        val currentIndex = radioStations.indexOfFirst { it.url == selected!!.url }
+                        RadioPlayerScreen(
+                            channel = selected!!, player = player,
+                            useExternalPlayer = useExternalPlayer,
+                            onExternalPlayerChange = { enabled ->
+                                useExternalPlayer = enabled
+                                if (rememberPlayerChoice) prefs.edit().putBoolean("external_player_default", enabled).apply()
+                            },
+                            rememberPlayerChoice = rememberPlayerChoice,
+                            onRememberPlayerChoiceChange = { enabled ->
+                                rememberPlayerChoice = enabled
+                                if (enabled) prefs.edit().putBoolean("external_player_default", useExternalPlayer).apply()
+                                else prefs.edit().remove("external_player_default").apply()
+                            },
+                            onBack = { closeSelectedPlayer() },
+                            onFavorite = { toggleFavorite(channels, selected!!, ::saveChannels) },
+                            onPrevious = { if (currentIndex > 0) selectChannel(radioStations[currentIndex - 1]) },
+                            onNext = { if (currentIndex >= 0 && currentIndex < radioStations.lastIndex) selectChannel(radioStations[currentIndex + 1]) }
+                        )
+                    } else if (selected!!.kind == "وب") {
                         val webUrl = selected!!.url
                         AndroidView(
                             factory = { ctx ->
@@ -957,9 +1115,9 @@ fun SalarTvApp(isInPip: Boolean = false) {
                         Text("صفحهٔ پخش رسمی درون برنامه باز می‌شود؛ دکمهٔ تمام‌صفحهٔ ویدئو نیز پشتیبانی می‌شود. دسترسی نهایی به وضعیت پخش منبع و اینترنت بستگی دارد.",
                             color = SecondaryText, fontSize = 11.sp)
                     } else if (!useExternalPlayer) {
-                        var playerMenuExpanded by remember(selected!!.url) { mutableStateOf(false) }
-                        var showPlayerFullscreen by remember(selected!!.url) { mutableStateOf(false) }
-                        var recordingActive by remember(selected!!.url) { mutableStateOf(false) }
+                        var playerMenuExpanded by remember(selectedPlaybackUrl) { mutableStateOf(false) }
+                        var showPlayerFullscreen by remember(selectedPlaybackUrl) { mutableStateOf(false) }
+                        var recordingActive by remember(selectedPlaybackUrl) { mutableStateOf(false) }
                         var playerLandscape by remember(selected!!.url) { mutableStateOf(false) }
                         var showLiveSpeechTranslation by remember { mutableStateOf(prefs.getBoolean("live_speech_translation_enabled", true)) }
                         var liveSpeechSubtitle by remember(selected!!.url) { mutableStateOf("") }
@@ -970,10 +1128,28 @@ fun SalarTvApp(isInPip: Boolean = false) {
                         var showDubbingDialog by remember(selected!!.url) { mutableStateOf(false) }
                         var showPlayerHelp by remember(selected!!.url) { mutableStateOf(false) }
                         var playbackError by remember(selected!!.url) { mutableStateOf("") }
-                        DisposableEffect(player, selected!!.url) {
+                        DisposableEffect(player, selectedPlaybackUrl) {
                             val listener = object : Player.Listener {
                                 override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
-                                    playbackError = "خطای پخش: ${error.errorCodeName} — ${error.message ?: "جزئیات موجود نیست"}"
+                                    // Keep diagnostics useful without exposing URL query tokens.
+                                    val details = buildString {
+                                        append("خطای پخش: ${error.errorCodeName}")
+                                        append("\nپیام: ${error.message ?: "جزئیات موجود نیست"}")
+                                        var cause: Throwable? = error
+                                        var depth = 0
+                                        while (cause != null && depth < 6) {
+                                            if (cause is androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException) {
+                                                append("\nکد پاسخ سرور: ${cause.responseCode} ${cause.responseMessage.orEmpty()}")
+                                                val safeUri = runCatching { cause.dataSpec.uri.buildUpon().clearQuery().build().toString() }.getOrDefault("نامشخص")
+                                                append("\nنشانی درخواست: $safeUri")
+                                            } else if (depth > 0) {
+                                                append("\nعلت $depth: ${cause.javaClass.simpleName}: ${cause.message ?: "بدون پیام"}")
+                                            }
+                                            cause = cause.cause
+                                            depth++
+                                        }
+                                    }
+                                    playbackError = details
                                 }
                                 override fun onPlaybackStateChanged(playbackState: Int) {
                                     if (playbackState == Player.STATE_READY) playbackError = ""
@@ -1044,7 +1220,7 @@ fun SalarTvApp(isInPip: Boolean = false) {
                                             playerMenuExpanded = false
                                         }
                                     )
-                                    if (!selected!!.url.contains("iranintl.com", ignoreCase = true)) {
+                                    if (!(selectedPlaybackUrl ?: selected!!.url).contains("iranintl.com", ignoreCase = true)) {
                                         DropdownMenuItem(
                                             text = { Text(if (recordingActive) "توقف ضبط شبکه" else "شروع ضبط شبکه") },
                                             leadingIcon = { Icon(if (recordingActive) Icons.Default.Stop else Icons.Default.FiberManualRecord, null) },
@@ -1056,7 +1232,7 @@ fun SalarTvApp(isInPip: Boolean = false) {
                                                 } else {
                                                     val recordIntent = Intent(context, HlsRecorderService::class.java).apply {
                                                         putExtra("name", selected!!.name)
-                                                        putExtra("url", selected!!.url)
+                                                        putExtra("url", selectedPlaybackUrl ?: selected!!.url)
                                                         putExtra("duration", 360)
                                                     }
                                                     runCatching {
@@ -1471,8 +1647,23 @@ fun SalarTvApp(isInPip: Boolean = false) {
                             }
                         }
                     }
-                    LaunchedEffect(selected!!.url, selected!!.httpHeaders, useExternalPlayer, selected!!.kind) {
-                        val streamAddress = selected!!.url
+                    LaunchedEffect(selectedPlaybackUrl, selected!!.httpHeaders, useExternalPlayer, selected!!.kind) {
+                        val streamAddress = selectedPlaybackUrl ?: selected!!.url
+                        // Radio is audio-first: disable video tracks even if a broadcaster
+                        // publishes an audio+video HLS feed. TV playback restores video.
+                        trackSelector.setParameters(
+                            trackSelector.buildUponParameters()
+                                .setTrackTypeDisabled(C.TRACK_TYPE_VIDEO, selected!!.kind == "رادیو")
+                                .build()
+                        )
+                        // Use music audio-focus semantics for radio streams, movie semantics for TV.
+                        player.setAudioAttributes(
+                            androidx.media3.common.AudioAttributes.Builder()
+                                .setUsage(C.USAGE_MEDIA)
+                                .setContentType(if (selected!!.kind == "رادیو") C.AUDIO_CONTENT_TYPE_MUSIC else C.AUDIO_CONTENT_TYPE_MOVIE)
+                                .build(),
+                            true
+                        )
                         val officialWebPage = streamAddress.contains("ott.iranintl.com", ignoreCase = true) ||
                             streamAddress.contains("iranintl.com/live", ignoreCase = true)
                         if (selected!!.kind == "وب") {
@@ -1499,14 +1690,29 @@ fun SalarTvApp(isInPip: Boolean = false) {
                                 useExternalPlayer = false
                             }
                         } else {
-                            player.setMediaItem(MediaItem.fromUri(streamAddress))
+                            // IranSeda national and provincial radio endpoints are HLS.
+                            // Declare HLS explicitly so Media3 treats every station identically,
+                            // even when the broadcaster returns a URL without a .m3u8 suffix.
+                            val isIranSedaRadioHls = selected!!.kind == "رادیو" &&
+                                (selected!!.groupTitle.contains("شبکه‌های سراسری") ||
+                                 selected!!.groupTitle.contains("شبکه‌های استانی") ||
+                                 selected!!.groupTitle.contains("شبکه های سراسری") ||
+                                 selected!!.groupTitle.contains("شبکه های استانی") ||
+                                 streamAddress.substringBefore("?").endsWith(".m3u8", ignoreCase = true))
+                            val mediaItem = if (isIranSedaRadioHls) {
+                                MediaItem.Builder()
+                                    .setUri(streamAddress)
+                                    .setMimeType(androidx.media3.common.MimeTypes.APPLICATION_M3U8)
+                                    .build()
+                            } else MediaItem.fromUri(streamAddress)
+                            player.setMediaItem(mediaItem)
                             player.prepare()
                             player.playWhenReady = true
                         }
                     }
                     Text("در صورت پشتیبانی منبع، پخش زنده در این قسمت نمایش داده می‌شود.", color = SecondaryText, fontSize = 12.sp)
                     Spacer(Modifier.height(10.dp))
-                    if (selected!!.url.contains("iranintl.com", ignoreCase = true)) {
+                    if ((selectedPlaybackUrl ?: selected!!.url).contains("iranintl.com", ignoreCase = true)) {
                         Text("پخش ایران اینترنشنال از صفحه رسمی شبکه باز می‌شود؛ ضبط مستقیم این صفحه در برنامه فعال نیست.",
                             color = SecondaryText, fontSize = 12.sp)
                     }
@@ -1625,6 +1831,8 @@ fun SalarTvApp(isInPip: Boolean = false) {
                         onRefresh = { refreshChannels("تلویزیون") },
                         isRefreshing = isRefreshingChannels,
                         lastRefresh = lastChannelRefresh,
+                        section = iranTvSection,
+                        onSectionChange = { iranTvSection = it },
                         onMultiView = { page = "چندنمایی" }
                     )
                     page.takeIf { it.startsWith("کشور:") } -> {
@@ -1655,7 +1863,21 @@ fun SalarTvApp(isInPip: Boolean = false) {
                         onDelete = { c -> channels.removeAll { it.url == c.url }; saveChannels() },
                         onRefresh = { refreshChannels("رادیو") },
                         isRefreshing = isRefreshingChannels,
-                        lastRefresh = lastChannelRefresh
+                        lastRefresh = lastChannelRefresh,
+                        backgroundRadioEnabled = backgroundRadioEnabled,
+                        onBackgroundRadioEnabledChange = { enabled ->
+                            backgroundRadioEnabled = enabled
+                            prefs.edit().putBoolean("background_radio_enabled", enabled).apply()
+                        },
+                        onMove = { from, to ->
+                            val fromIndex = channels.indexOfFirst { it.url == from.url }
+                            val toIndex = channels.indexOfFirst { it.url == to.url }
+                            if (fromIndex >= 0 && toIndex >= 0 && fromIndex != toIndex) {
+                                val moved = channels.removeAt(fromIndex)
+                                channels.add(toIndex, moved)
+                                saveChannels()
+                            }
+                        }
                     )
                     "علاقه‌مندی‌ها" -> ChannelList(channels.filter { it.favorite }, onSelect = { selectChannel(it) },
                         onFavorite = { c -> toggleFavorite(channels, c, ::saveChannels) },
@@ -1708,6 +1930,7 @@ fun SalarTvApp(isInPip: Boolean = false) {
             confirmButton = {
                 TextButton(onClick = {
                     if (hashChildPin(childPinEntry) == childPinHash && childPinEntry.isNotBlank()) {
+                        pageBeforePlayer = page
                         selected = pendingLockedChannel
                         showChildPinDialog = false
                         pendingLockedChannel = null
@@ -1723,6 +1946,8 @@ fun SalarTvApp(isInPip: Boolean = false) {
         val original = editingChannel!!
         var name by remember(original.url) { mutableStateOf(original.name) }
         var url by remember(original.url) { mutableStateOf(original.url) }
+        var backupUrl by remember(original.url) { mutableStateOf(original.backupUrl) }
+        var preferredSource by remember(original.url) { mutableIntStateOf(original.preferredSource.coerceIn(0, 1)) }
         var country by remember(original.url) { mutableStateOf(original.country) }
         var kind by remember(original.url) { mutableStateOf(original.kind) }
         AlertDialog(
@@ -1731,7 +1956,15 @@ fun SalarTvApp(isInPip: Boolean = false) {
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(name, { name = it }, label = { Text("نام شبکه") }, singleLine = true)
-                    OutlinedTextField(url, { url = it }, label = { Text("لینک پخش") }, singleLine = true)
+                    OutlinedTextField(url, { url = it }, label = { Text("سرور اول / لینک اصلی") }, singleLine = true)
+                    OutlinedTextField(backupUrl, { backupUrl = it }, label = { Text("سرور دوم / لینک جایگزین (اختیاری)") }, placeholder = { Text("https://...") }, singleLine = true)
+                    if (backupUrl.isNotBlank()) {
+                        Text("منبع فعال برای پخش", color = Gold, fontSize = 12.sp)
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            FilterChip(selected = preferredSource == 0, onClick = { preferredSource = 0 }, label = { Text("سرور اول") })
+                            FilterChip(selected = preferredSource == 1, onClick = { preferredSource = 1 }, label = { Text("سرور دوم") })
+                        }
+                    }
                     Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         listOf("ایران", "ترکیه", "آذربایجان", "سایر").forEach {
                             FilterChip(selected = country == it, onClick = { country = it }, label = { Text(it) })
@@ -1746,11 +1979,20 @@ fun SalarTvApp(isInPip: Boolean = false) {
             },
             confirmButton = {
                 TextButton(onClick = {
-                    if (name.isNotBlank() && (url.startsWith("http://") || url.startsWith("https://"))) {
+                    if (name.isNotBlank() &&
+                        (url.startsWith("http://") || url.startsWith("https://")) &&
+                        (backupUrl.isBlank() || backupUrl.startsWith("http://") || backupUrl.startsWith("https://"))) {
                         val index = channels.indexOfFirst { it.url == original.url }
-                        if (index >= 0) channels[index] = original.copy(
-                            name = name.trim(), url = url.trim(), country = country, kind = kind
-                        )
+                        if (index >= 0) {
+                            val updated = original.copy(
+                                name = name.trim(), url = url.trim(),
+                                backupUrl = backupUrl.trim(),
+                                preferredSource = if (backupUrl.isBlank()) 0 else preferredSource,
+                                country = country, kind = kind
+                            )
+                            channels[index] = updated
+                            if (selected?.url == original.url) selected = updated
+                        }
                         saveChannels()
                         editingChannel = null
                     }
@@ -1762,7 +2004,7 @@ fun SalarTvApp(isInPip: Boolean = false) {
 
     if (showSchedule) {
         var title by remember { mutableStateOf(selected?.name ?: "") }
-        var streamUrl by remember { mutableStateOf(selected?.url ?: "") }
+        var streamUrl by remember { mutableStateOf(selectedPlaybackUrl ?: selected?.url ?: "") }
         var dateTime by remember { mutableStateOf("") }
         var duration by remember { mutableStateOf("60") }
         var scheduleError by remember { mutableStateOf("") }
@@ -1889,7 +2131,7 @@ fun HomePage(channels: List<Channel>, onSelect: (Channel) -> Unit, onAdd: () -> 
         Color(0xFFFFC247), Color(0xFF28C9E8), Color(0xFF9BA9C5), Color(0xFFFF6E9A))
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(17.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(54.dp).background(
+            Box(Modifier.size(44.dp).background(
                 androidx.compose.ui.graphics.Brush.linearGradient(listOf(Gold.copy(alpha = .98f), Gold.copy(alpha = .42f), Background)),
                 RoundedCornerShape(16.dp)), contentAlignment = Alignment.Center) {
                 Icon(Icons.Default.LiveTv, null, tint = Background, modifier = Modifier.size(35.dp))
@@ -2215,8 +2457,8 @@ fun WorldChannelsPage(channels: List<Channel>, onGroup: (String) -> Unit) {
 fun IranTvPage(channels: List<Channel>, onSelect: (Channel) -> Unit, onFavorite: (Channel) -> Unit,
                onEdit: (Channel) -> Unit, onDelete: (Channel) -> Unit,
                onRefresh: () -> Unit, isRefreshing: Boolean, lastRefresh: String,
+               section: String, onSectionChange: (String) -> Unit,
                onMultiView: () -> Unit = {}) {
-    var section by remember { mutableStateOf("همه") }
     val iran = channels.filter { it.kind == "تلویزیون" && it.country == "ایران" }
     fun isNational(c: Channel) = categoryForChannel(c) == "شبکه‌های سراسری"
     fun isProvincial(c: Channel) = categoryForChannel(c) == "شبکه‌های استانی"
@@ -2253,7 +2495,7 @@ fun IranTvPage(channels: List<Channel>, onSelect: (Channel) -> Unit, onFavorite:
             horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             listOf("همه", "سراسری", "استانی", "ماهواره").forEach { tab ->
                 val selected = section == tab
-                Surface(Modifier.weight(1f).clickable { section = tab },
+                Surface(Modifier.weight(1f).clickable { onSectionChange(tab) },
                     color = if (selected) Gold else Color.Transparent, shape = RoundedCornerShape(11.dp)) {
                     Text(tab, color = if (selected) Background else SecondaryText,
                         fontSize = 11.sp, fontWeight = FontWeight.Bold,
@@ -2270,6 +2512,314 @@ fun IranTvPage(channels: List<Channel>, onSelect: (Channel) -> Unit, onFavorite:
         }
     }
 }
+@Composable
+private fun RadioPlayerScreen(
+    channel: Channel,
+    player: ExoPlayer,
+    useExternalPlayer: Boolean,
+    onExternalPlayerChange: (Boolean) -> Unit,
+    rememberPlayerChoice: Boolean,
+    onRememberPlayerChoiceChange: (Boolean) -> Unit,
+    onBack: () -> Unit,
+    onFavorite: () -> Unit,
+    onPrevious: () -> Unit,
+    onNext: () -> Unit
+) {
+    val context = LocalContext.current
+    val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
+    val artworkSize = if (isLandscape) 68.dp else 116.dp
+    val spectrumHeight = if (isLandscape) 42.dp else 104.dp
+    val panelPadding = if (isLandscape) 8.dp else 14.dp
+    val sectionGap = if (isLandscape) 4.dp else 12.dp
+    var playing by remember(player) { mutableStateOf(player.isPlaying && !useExternalPlayer) }
+    var volume by remember(player) { mutableFloatStateOf(player.volume.coerceIn(0f, 1f)) }
+    var volumeBeforeMute by remember(player) { mutableFloatStateOf(if (player.volume > 0f) player.volume else 1f) }
+    var isMuted by remember(player) { mutableStateOf(player.volume <= 0f) }
+    var elapsedSeconds by remember(channel.url) { mutableLongStateOf(0L) }
+    var recording by remember(channel.url) { mutableStateOf(HlsRecorderService.isRecording(channel.url)) }
+    LaunchedEffect(channel.url) {
+        while (true) {
+            recording = HlsRecorderService.isRecording(channel.url)
+            delay(500)
+        }
+    }
+    var fullscreen by remember(channel.url) { mutableStateOf(false) }
+    var showMoreMenu by remember(channel.url) { mutableStateOf(false) }
+    var recordingDurationMinutes by remember(channel.url) { mutableIntStateOf(60) }
+    var sleepTimerMinutes by remember(channel.url) { mutableIntStateOf(0) }
+    LaunchedEffect(sleepTimerMinutes, channel.url) {
+        if (sleepTimerMinutes > 0) {
+            delay(sleepTimerMinutes * 60_000L)
+            player.pause()
+            playing = false
+            sleepTimerMinutes = 0
+            android.widget.Toast.makeText(context, "تایمر خواب رادیو فعال شد؛ پخش متوقف شد.", android.widget.Toast.LENGTH_LONG).show()
+        }
+    }
+    LaunchedEffect(player, useExternalPlayer) {
+        while (true) {
+            playing = !useExternalPlayer && player.isPlaying
+            delay(350)
+        }
+    }
+    LaunchedEffect(playing) {
+        while (playing) {
+            delay(1000)
+            elapsedSeconds += 1
+        }
+    }
+    val spectrum = rememberInfiniteTransition()
+    val elapsedText = "%02d:%02d:%02d".format(
+        elapsedSeconds / 3600, (elapsedSeconds / 60) % 60, elapsedSeconds % 60
+    )
+    Column(
+        Modifier.fillMaxWidth()
+            .then(if (isLandscape) Modifier else Modifier.verticalScroll(rememberScrollState()))
+            .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Panel, Background, Background)), RoundedCornerShape(24.dp))
+            .border(1.dp, Gold.copy(alpha = 0.38f), RoundedCornerShape(24.dp))
+            .padding(panelPadding),
+        verticalArrangement = Arrangement.spacedBy(sectionGap)
+    ) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, contentDescription = "بازگشت", tint = Gold) }
+            Column(Modifier.weight(1f)) {
+                Text("SALAR TV  •  رادیو", color = Gold, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                Text(channel.groupTitle.ifBlank { radioCategory(channel) }, color = SecondaryText, fontSize = 10.sp)
+            }
+            Surface(color = Color(0xFF123A2B), shape = RoundedCornerShape(50)) {
+                Row(Modifier.padding(horizontal = 10.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Default.FiberManualRecord, null, tint = Color(0xFF45E58A), modifier = Modifier.size(8.dp))
+                    Spacer(Modifier.width(5.dp))
+                    Text(if (useExternalPlayer) "پخش‌کننده خارجی" else if (playing) "در حال پخش" else "آماده پخش",
+                        color = if (playing || useExternalPlayer) Color(0xFF65E99A) else SecondaryText,
+                        fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                }
+            }
+        }
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            Box(Modifier.size(artworkSize).background(Color.White, RoundedCornerShape(20.dp))
+                .border(2.dp, Gold.copy(alpha = 0.75f), RoundedCornerShape(20.dp)), contentAlignment = Alignment.Center) {
+                if (channel.logoUrl.isBlank() && channel.name.trim() == "رادیو ایران") {
+                    Image(
+                        painter = painterResource(id = R.drawable.radio_iran_logo),
+                        contentDescription = "نشان رادیو ایران",
+                        modifier = Modifier.fillMaxSize().padding(3.dp),
+                        contentScale = ContentScale.Fit
+                    )
+                } else {
+                    ChannelLogo(channel.logoUrl, "رادیو", if (isLandscape) 62.dp else 104.dp)
+                }
+            }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(channel.name, color = TextMain, fontSize = if (isLandscape) 19.sp else 23.sp,
+                    fontWeight = FontWeight.ExtraBold, maxLines = 2)
+                Text(radioCategory(channel) + "  •  پخش زنده", color = SecondaryText, fontSize = 13.sp)
+                Surface(color = Panel, shape = RoundedCornerShape(50.dp),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, Gold.copy(alpha = .35f))) {
+                    Row(Modifier.padding(horizontal = 10.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Default.GraphicEq, null, tint = Gold, modifier = Modifier.size(17.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text(if (useExternalPlayer) "در برنامهٔ خارجی پخش می‌شود" else if (playing) "در حال پخش ..." else "برای شروع پخش آماده است",
+                            color = Gold, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+        }
+        Row(Modifier.fillMaxWidth().height(spectrumHeight).padding(horizontal = 2.dp),
+            horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.Bottom) {
+            repeat(36) { index ->
+                val animated = spectrum.animateFloat(
+                    initialValue = 0.18f + ((index * 17) % 37) / 100f,
+                    targetValue = 0.42f + ((index * 29) % 58) / 100f,
+                    animationSpec = infiniteRepeatable(
+                        animation = tween(durationMillis = 420 + (index % 5) * 90, delayMillis = (index * 19) % 320),
+                        repeatMode = RepeatMode.Reverse
+                    )
+                )
+                val barHeight = if (playing) (12f + animated.value * 82f) else 7f
+                Box(Modifier.weight(1f).height(barHeight.dp).background(
+                    androidx.compose.ui.graphics.Brush.verticalGradient(listOf(SecondaryText.copy(alpha = .9f), Gold, Gold.copy(alpha = .45f))),
+                    RoundedCornerShape(topStart = 3.dp, topEnd = 3.dp)))
+            }
+        }
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(elapsedText, color = TextMain, fontSize = 12.sp, modifier = Modifier.width(72.dp))
+            Box(Modifier.weight(1f).height(7.dp).background(SecondaryText.copy(alpha = .22f), RoundedCornerShape(50))) {
+                Box(Modifier.fillMaxWidth(if (playing) 0.12f else 0.03f).fillMaxHeight().background(Gold, RoundedCornerShape(50)))
+            }
+            Text("LIVE", color = Gold, fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.width(42.dp), textAlign = TextAlign.End)
+        }
+        Row(
+            Modifier.fillMaxWidth().background(Panel.copy(alpha = .82f), RoundedCornerShape(18.dp))
+                .padding(horizontal = 8.dp, vertical = if (isLandscape) 0.dp else 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceEvenly
+        ) {
+            IconButton(onClick = onPrevious) {
+                Icon(Icons.Default.SkipPrevious, "ایستگاه قبلی", tint = TextMain, modifier = Modifier.size(26.dp))
+            }
+            IconButton(
+                onClick = {
+                    if (useExternalPlayer) {
+                        onExternalPlayerChange(false)
+                    } else {
+                        if (player.isPlaying) player.pause() else player.play()
+                        playing = player.isPlaying
+                    }
+                },
+                modifier = Modifier.size(if (isLandscape) 46.dp else 54.dp).background(Gold.copy(alpha = .18f), RoundedCornerShape(50.dp))
+                    .border(2.dp, Gold, RoundedCornerShape(50.dp))
+            ) {
+                Icon(if (!useExternalPlayer && playing) Icons.Default.Pause else Icons.Default.PlayArrow,
+                    contentDescription = if (useExternalPlayer) "بازگشت به پخش داخلی" else if (playing) "توقف" else "پخش",
+                    tint = Gold, modifier = Modifier.size(if (isLandscape) 27.dp else 32.dp))
+            }
+            IconButton(onClick = onNext) {
+                Icon(Icons.Default.SkipNext, "ایستگاه بعدی", tint = TextMain, modifier = Modifier.size(26.dp))
+            }
+            IconButton(onClick = onFavorite) {
+                Icon(if (channel.favorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
+                    "علاقه‌مندی", tint = if (channel.favorite) Gold else TextMain)
+            }
+            Box {
+                IconButton(onClick = { showMoreMenu = true }) {
+                    Icon(Icons.Default.MoreVert, "تنظیمات بیشتر", tint = Gold, modifier = Modifier.size(27.dp))
+                }
+                DropdownMenu(expanded = showMoreMenu, onDismissRequest = { showMoreMenu = false }) {
+                    DropdownMenuItem(
+                        text = {
+                            Column(Modifier.width(220.dp)) {
+                                Text(if (useExternalPlayer) "بلندی صدا را در برنامهٔ خارجی تنظیم کن" else "بلندی صدا",
+                                    color = TextMain, fontSize = 12.sp)
+                                if (!useExternalPlayer) Slider(
+                                    value = volume.coerceIn(0f, 1f),
+                                    onValueChange = {
+                                        volume = it
+                                        player.volume = it
+                                        isMuted = it <= 0f
+                                        if (it > 0f) volumeBeforeMute = it
+                                    },
+                                    valueRange = 0f..1f
+                                )
+                            }
+                        },
+                        onClick = {}
+                    )
+                    DropdownMenuItem(
+                        text = { Text(if (isMuted || volume <= 0f) "وصل کردن صدا" else "قطع صدا") },
+                        leadingIcon = { Icon(if (isMuted || volume <= 0f) Icons.Default.VolumeOff else Icons.Default.VolumeUp, null) },
+                        onClick = {
+                            if (isMuted || player.volume <= 0f) {
+                                val restored = volumeBeforeMute.coerceIn(0.05f, 1f)
+                                volume = restored
+                                player.volume = restored
+                                isMuted = false
+                            } else {
+                                volumeBeforeMute = player.volume.coerceIn(0.05f, 1f)
+                                volume = 0f
+                                player.volume = 0f
+                                isMuted = true
+                            }
+                            showMoreMenu = false
+                        }
+                    )
+                    DropdownMenuItem(
+                        text = { Text("مدت ضبط: $recordingDurationMinutes دقیقه") },
+                        leadingIcon = { Icon(Icons.Default.Schedule, null) },
+                        onClick = {
+                            recordingDurationMinutes = when (recordingDurationMinutes) {
+                                15 -> 30
+                                30 -> 60
+                                60 -> 120
+                                120 -> 360
+                                else -> 15
+                            }
+                        }
+                    )
+                    DropdownMenuItem(
+                        text = { Text(if (recording) "توقف ضبط" else "ضبط رادیو") },
+                        leadingIcon = { Icon(if (recording) Icons.Default.Stop else Icons.Default.Radio, null) },
+                        onClick = {
+                            val intent = Intent(context, HlsRecorderService::class.java).apply {
+                                putExtra("name", channel.name)
+                                putExtra("url", channel.url)
+                                putExtra("duration", recordingDurationMinutes)
+                                if (recording) action = HlsRecorderService.ACTION_STOP_RECORDING
+                            }
+                            runCatching {
+                                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) context.startForegroundService(intent)
+                                else context.startService(intent)
+                                recording = !recording
+                            }.onFailure {
+                                android.widget.Toast.makeText(context, if (recording) "توقف ضبط ممکن نشد." else "شروع ضبط ممکن نشد.",
+                                    android.widget.Toast.LENGTH_SHORT).show()
+                            }
+                            showMoreMenu = false
+                        }
+                    )
+                    DropdownMenuItem(
+                        text = { Text("تایمر خواب: " + if (sleepTimerMinutes == 0) "خاموش" else "$sleepTimerMinutes دقیقه") },
+                        leadingIcon = { Icon(Icons.Default.Bedtime, null) },
+                        enabled = !useExternalPlayer,
+                        onClick = {
+                            sleepTimerMinutes = when (sleepTimerMinutes) {
+                                0 -> 15
+                                15 -> 30
+                                30 -> 60
+                                60 -> 90
+                                else -> 0
+                            }
+                        }
+                    )
+                    DropdownMenuItem(
+                        text = { Text(if (useExternalPlayer) "بازگشت به پخش‌کننده داخلی" else "پخش با برنامهٔ خارجی") },
+                        leadingIcon = { Icon(if (useExternalPlayer) Icons.Default.PlayCircle else Icons.Default.OpenInNew, null) },
+                        onClick = {
+                            onExternalPlayerChange(!useExternalPlayer)
+                            showMoreMenu = false
+                        }
+                    )
+                    DropdownMenuItem(
+                        text = { Text(if (rememberPlayerChoice) "عدم ذخیره انتخاب پخش‌کننده" else "ذخیره انتخاب پخش‌کننده") },
+                        leadingIcon = { Icon(Icons.Default.Bookmark, null) },
+                        onClick = {
+                            onRememberPlayerChoiceChange(!rememberPlayerChoice)
+                        }
+                    )
+                    DropdownMenuItem(
+                        text = { Text(if (fullscreen) "خروج از تمام‌صفحه" else "تمام‌صفحه") },
+                        leadingIcon = { Icon(if (fullscreen) Icons.Default.FullscreenExit else Icons.Default.Fullscreen, null) },
+                        onClick = {
+                            fullscreen = !fullscreen
+                            val activity = context as? Activity
+                            activity?.requestedOrientation = if (fullscreen) android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+                                else android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+                            activity?.window?.decorView?.systemUiVisibility = if (fullscreen)
+                                (android.view.View.SYSTEM_UI_FLAG_FULLSCREEN or android.view.View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or android.view.View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY)
+                                else 0
+                            showMoreMenu = false
+                        }
+                    )
+                }
+            }
+        }
+        Row(Modifier.fillMaxWidth().background(Panel.copy(alpha = .9f), RoundedCornerShape(16.dp))
+            .border(1.dp, Gold.copy(alpha = .22f), RoundedCornerShape(16.dp))
+            .padding(horizontal = 12.dp, vertical = if (isLandscape) 6.dp else 12.dp),
+            verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Default.Radio, null, tint = Gold, modifier = Modifier.size(28.dp))
+            Spacer(Modifier.width(10.dp))
+            Column(Modifier.weight(1f)) {
+                Text(channel.name + "  •  " + radioCategory(channel), color = TextMain, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                Text(if (useExternalPlayer) "پخش از برنامهٔ خارجی انتخاب‌شده"
+                    else if (playing) "پخش زنده از SALAR TV" else "برای آغاز پخش، دکمهٔ پخش را بزن",
+                    color = SecondaryText, fontSize = 10.sp)
+            }
+            Text("SALAR TV", color = Gold, fontWeight = FontWeight.ExtraBold, fontSize = 12.sp)
+        }
+    }
+}
+
 @Composable
 // Reads optional tvg-logo URLs from M3U and renders a safe TV/radio fallback.
 private fun ChannelLogo(logoUrl: String, kind: String, size: androidx.compose.ui.unit.Dp = 42.dp) {
@@ -2482,6 +3032,7 @@ fun AddSourcesPage(selectedM3uName: String, onAdd: (Channel) -> Unit, onImport: 
     var mode by remember { mutableStateOf("url") }
     var name by remember { mutableStateOf("") }
     var url by remember { mutableStateOf("") }
+    var backupUrl by remember { mutableStateOf("") }
     var server by remember { mutableStateOf("") }
     var username by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
@@ -2490,6 +3041,10 @@ fun AddSourcesPage(selectedM3uName: String, onAdd: (Channel) -> Unit, onImport: 
     var vpnRequired by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf("") }
+    var m3uInputMode by remember { mutableStateOf("file") }
+    var m3uUrl by remember { mutableStateOf("") }
+    var m3uUrlBusy by remember { mutableStateOf(false) }
+    var m3uUrlStatus by remember { mutableStateOf("") }
     val scope = rememberCoroutineScope()
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text("مدیریت منابع پخش", color = Gold, fontSize = 20.sp, fontWeight = FontWeight.Bold)
@@ -2501,7 +3056,8 @@ fun AddSourcesPage(selectedM3uName: String, onAdd: (Channel) -> Unit, onImport: 
         when (mode) {
             "url" -> {
                 OutlinedTextField(name, { name = it }, label = { Text("نام شبکه / ایستگاه") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-                OutlinedTextField(url, { url = it }, label = { Text("آدرس مستقیم پخش") }, placeholder = { Text("https://example.com/live.m3u8") }, modifier = Modifier.fillMaxWidth(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri), singleLine = true)
+                OutlinedTextField(url, { url = it }, label = { Text("سرور اول / لینک اصلی") }, placeholder = { Text("https://example.com/live.m3u8") }, modifier = Modifier.fillMaxWidth(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri), singleLine = true)
+                OutlinedTextField(backupUrl, { backupUrl = it }, label = { Text("سرور دوم / لینک جایگزین (اختیاری)") }, placeholder = { Text("https://backup.example/live.m3u8") }, modifier = Modifier.fillMaxWidth(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri), singleLine = true)
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text("این لینک به VPN نیاز دارد", color = TextMain, fontSize = 13.sp)
@@ -2526,8 +3082,13 @@ fun AddSourcesPage(selectedM3uName: String, onAdd: (Channel) -> Unit, onImport: 
                             }.onFailure { err -> status = "دریافت فهرست ناموفق: ${err.message ?: "خطای شبکه"}" }
                             busy = false
                         }
+                    } else if (backupUrl.isNotBlank() &&
+                        !(backupUrl.trim().startsWith("https://") || backupUrl.trim().startsWith("http://"))) {
+                        status = "آدرس سرور دوم باید با http یا https شروع شود."
                     } else if (name.isNotBlank()) {
-                        onAdd(Channel(name.trim(), clean, country, kind, vpnRequired = vpnRequired)); name = ""; url = ""; vpnRequired = false; status = "لینک شبکه ذخیره شد."
+                        onAdd(Channel(name.trim(), clean, country, kind, vpnRequired = vpnRequired, backupUrl = backupUrl.trim()))
+                        name = ""; url = ""; backupUrl = ""; vpnRequired = false
+                        status = "شبکه با سرور اول و دوم ذخیره شد. منبع فعال را از بخش ویرایش شبکه انتخاب کنید."
                     } else status = "برای لینک پخش مستقیم، نام شبکه را وارد کنید."
                 }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Gold)) { Text(if (busy) "در حال دریافت…" else "ذخیره لینک / دریافت فهرست", color = Color.Black) }
             }
@@ -2579,9 +3140,59 @@ fun AddSourcesPage(selectedM3uName: String, onAdd: (Channel) -> Unit, onImport: 
                 }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Gold)) { Text(if (busy) "در حال دریافت…" else "اتصال و دریافت شبکه‌های زنده", color = Color.Black) }
             }
             else -> {
-                Text("فایل M3U یا M3U8 را از حافظه گوشی انتخاب کنید.", color = SecondaryText)
-                OutlinedButton(onClick = onImport, modifier = Modifier.fillMaxWidth()) { Icon(Icons.Default.FileOpen, null); Spacer(Modifier.width(8.dp)); Text("انتخاب فایل M3U / M3U8") }
-                OutlinedTextField(value = selectedM3uName, onValueChange = {}, readOnly = true, label = { Text("فایل انتخاب‌شده و نتیجه واردکردن") }, placeholder = { Text("نام فایل و تعداد شبکه‌ها اینجا نمایش داده می‌شود") }, modifier = Modifier.fillMaxWidth(), singleLine = false)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(selected = m3uInputMode == "file", onClick = { m3uInputMode = "file" }, label = { Text("انتخاب فایل") })
+                    FilterChip(selected = m3uInputMode == "url", onClick = { m3uInputMode = "url" }, label = { Text("ورود لینک اینترنتی") })
+                }
+                if (m3uInputMode == "file") {
+                    Text("فایل M3U یا M3U8 را از حافظه گوشی انتخاب کنید.", color = SecondaryText)
+                    OutlinedButton(onClick = onImport, modifier = Modifier.fillMaxWidth()) { Icon(Icons.Default.FileOpen, null); Spacer(Modifier.width(8.dp)); Text("انتخاب فایل M3U / M3U8") }
+                    OutlinedTextField(value = selectedM3uName, onValueChange = {}, readOnly = true, label = { Text("فایل انتخاب‌شده و نتیجه واردکردن") }, placeholder = { Text("نام فایل و تعداد شبکه‌ها اینجا نمایش داده می‌شود") }, modifier = Modifier.fillMaxWidth(), singleLine = false)
+                } else {
+                    Text("آدرس اینترنتی فهرست M3U یا M3U8 را وارد کنید.", color = SecondaryText)
+                    OutlinedTextField(
+                        value = m3uUrl, onValueChange = { m3uUrl = it },
+                        label = { Text("لینک فهرست M3U / M3U8") },
+                        placeholder = { Text("https://example.com/playlist.m3u") },
+                        modifier = Modifier.fillMaxWidth(),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
+                        singleLine = true
+                    )
+                    Button(enabled = !m3uUrlBusy, onClick = {
+                        val clean = m3uUrl.trim()
+                        if (!(clean.startsWith("https://") || clean.startsWith("http://"))) {
+                            m3uUrlStatus = "لینک معتبر http یا https وارد کنید."
+                        } else {
+                            m3uUrlBusy = true
+                            m3uUrlStatus = "در حال دریافت فهرست…"
+                            scope.launch {
+                                val result = withContext(Dispatchers.IO) { runCatching {
+                                    val connection = (URL(clean).openConnection() as HttpURLConnection)
+                                    connection.connectTimeout = 12000
+                                    connection.readTimeout = 25000
+                                    try {
+                                        val code = connection.responseCode
+                                        if (code !in 200..299) error("پاسخ سرور: HTTP $code")
+                                        val body = connection.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+                                        require(body.trimStart().startsWith("#EXTM3U", ignoreCase = true)) { "محتوای آدرس، فهرست معتبر M3U نیست." }
+                                        parseM3u(body)
+                                    } finally { connection.disconnect() }
+                                } }
+                                result.onSuccess { imported ->
+                                    if (imported.isEmpty()) m3uUrlStatus = "فهرست دریافت شد اما شبکه‌ای برای افزودن پیدا نشد."
+                                    else {
+                                        imported.forEach(onAdd)
+                                        m3uUrlStatus = "${imported.size} شبکه از لینک اینترنتی اضافه شد."
+                                    }
+                                }.onFailure { err -> m3uUrlStatus = "دریافت ناموفق: ${err.message ?: "خطای شبکه"}" }
+                                m3uUrlBusy = false
+                            }
+                        }
+                    }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Gold)) {
+                        Text(if (m3uUrlBusy) "در حال دریافت…" else "دریافت و افزودن فهرست", color = Color.Black)
+                    }
+                    if (m3uUrlStatus.isNotBlank()) Text(m3uUrlStatus, color = Gold, fontSize = 12.sp)
+                }
             }
         }
         if (mode != "xtream") {
@@ -3800,6 +4411,32 @@ private fun parseM3u(text: String): List<Channel> {
 }
 
 
+private fun radioCategory(channel: Channel): String {
+    val group = channel.groupTitle.lowercase()
+        .replace('ي', 'ی').replace('ك', 'ک')
+    val name = channel.name.lowercase()
+        .replace('ي', 'ی').replace('ك', 'ک')
+    // Trust explicit playlist grouping first; this prevents national Radio Tehran
+    // from being misclassified as a provincial station merely by its name.
+    return when {
+        listOf("شبکه‌های استانی", "شبکه های استانی", "رادیوهای استانی", "استانی /")
+            .any { it in group } -> "استانی"
+        listOf("شبکه‌های سراسری", "شبکه های سراسری", "رادیوهای سراسری")
+            .any { it in group } -> "سراسری"
+        listOf("خارج از ایران", "بین‌المللی", "بین المللی", "international",
+            "iran international", "فارسی‌زبان خارج", "فارسی زبان خارج")
+            .any { it in group || it in name } -> "بین‌المللی"
+        // Name-based provincial detection is only a fallback for uncategorized entries.
+        listOf("تبریز", "آذربایجان شرقی", "ارومیه", "آذربایجان غربی", "اردبیل",
+            "اصفهان", "البرز", "ایلام", "بوشهر", "چهارمحال", "بختیاری",
+            "خراسان", "خوزستان", "زنجان", "سمنان", "سیستان", "بلوچستان", "فارس",
+            "قزوین", "قم", "کردستان", "کرمان", "کرمانشاه", "کهگیلویه", "گلستان",
+            "گیلان", "لرستان", "مازندران", "مرکزی", "هرمزگان", "همدان", "یزد", "باران")
+            .any { it in name } -> "استانی"
+        else -> "سراسری"
+    }
+}
+
 @Composable
 fun RadioChannelsPage(
     channels: List<Channel>,
@@ -3809,29 +4446,40 @@ fun RadioChannelsPage(
     onDelete: (Channel) -> Unit,
     onRefresh: () -> Unit,
     isRefreshing: Boolean,
-    lastRefresh: String
+    lastRefresh: String,
+    backgroundRadioEnabled: Boolean,
+    onBackgroundRadioEnabledChange: (Boolean) -> Unit,
+    onMove: (Channel, Channel) -> Unit
 ) {
     var query by remember { mutableStateOf("") }
-    val filtered = channels.filter { it.name.contains(query, ignoreCase = true) || it.groupTitle.contains(query, ignoreCase = true) }
-    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    var selectedCategory by remember { mutableStateOf("سراسری") }
+    val categories = listOf("سراسری", "استانی", "بین‌المللی")
+    val counts = categories.associateWith { category -> channels.count { radioCategory(it) == category } }
+    // A non-empty search spans all three categories; otherwise the selected tab is applied.
+    val filtered = channels.filter { channel ->
+        (query.isNotBlank() || radioCategory(channel) == selectedCategory) &&
+            (channel.name.contains(query, ignoreCase = true) ||
+                channel.groupTitle.contains(query, ignoreCase = true))
+    }
+    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(7.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text("رادیو زنده", color = TextMain, fontSize = 23.sp, fontWeight = FontWeight.ExtraBold)
-                Text("\${filtered.size} ایستگاه رادیویی • پخش زنده", color = SecondaryText, fontSize = 11.sp)
+                Text("${filtered.size} ایستگاه رادیویی • پخش زنده", color = SecondaryText, fontSize = 11.sp)
             }
             Surface(shape = RoundedCornerShape(16.dp), color = Panel) {
                 Icon(Icons.Default.GraphicEq, null, tint = Gold, modifier = Modifier.padding(12.dp).size(28.dp))
             }
         }
-        Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(20.dp)) {
-            Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Default.Radio, null, tint = Gold, modifier = Modifier.size(32.dp))
-                Spacer(Modifier.width(12.dp))
-                Column(Modifier.weight(1f)) {
-                    Text("صدای زنده، همیشه همراه", color = TextMain, fontWeight = FontWeight.Bold)
-                    Text("شبکه‌های سراسری، استانی و فارسی‌زبان", color = SecondaryText, fontSize = 11.sp)
+        Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(14.dp)) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text("پخش رادیو در پس‌زمینه", color = TextMain, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                    Text("با روشن‌کردن این گزینه، هنگام خروج از صفحه رادیو صدا ادامه می‌یابد.",
+                        color = SecondaryText, fontSize = 10.sp)
                 }
-                Icon(Icons.Default.Waves, null, tint = Gold, modifier = Modifier.size(26.dp))
+                Switch(checked = backgroundRadioEnabled, onCheckedChange = onBackgroundRadioEnabledChange)
             }
         }
         OutlinedTextField(
@@ -3839,8 +4487,30 @@ fun RadioChannelsPage(
             modifier = Modifier.fillMaxWidth(),
             singleLine = true,
             leadingIcon = { Icon(Icons.Default.Search, null) },
-            placeholder = { Text("جست‌وجوی شبکه رادیویی") }
+            placeholder = { Text("جست‌وجوی همه ایستگاه‌های رادیویی") }
         )
+        Row(Modifier.fillMaxWidth().background(Panel, RoundedCornerShape(14.dp)).padding(4.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            categories.forEach { category ->
+                val active = selectedCategory == category
+                Surface(
+                    modifier = Modifier.weight(1f).clickable { selectedCategory = category; query = "" },
+                    color = if (active && query.isBlank()) Gold else Color.Transparent,
+                    shape = RoundedCornerShape(10.dp)
+                ) {
+                    Column(Modifier.padding(vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(category, color = if (active && query.isBlank()) Background else SecondaryText,
+                            fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        Text((counts[category] ?: 0).toString() + " ایستگاه",
+                            color = if (active && query.isBlank()) Background.copy(alpha = .8f) else MutedText,
+                            fontSize = 9.sp)
+                    }
+                }
+            }
+        }
+        if (query.isNotBlank()) {
+            Text("نتایج جست‌وجو در همه دسته‌ها", color = Gold, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+        }
         Button(onClick = onRefresh, enabled = !isRefreshing, modifier = Modifier.fillMaxWidth(),
             colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = Color.Black)) {
             if (isRefreshing) CircularProgressIndicator(Modifier.size(18.dp), color = Color.Black, strokeWidth = 2.dp)
@@ -3851,21 +4521,47 @@ fun RadioChannelsPage(
         if (lastRefresh.isNotBlank()) Text("آخرین بروزرسانی موفق: $lastRefresh", color = MutedText, fontSize = 10.sp)
         LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(9.dp)) {
             items(filtered, key = { it.url }) { channel ->
-                Card(colors = CardDefaults.cardColors(containerColor = Panel),
+                var dragDistance by remember(channel.url) { mutableFloatStateOf(0f) }
+                val density = LocalDensity.current
+                Card(
+                    modifier = Modifier.pointerInput(channel.url, filtered.map { it.url }) {
+                        detectDragGesturesAfterLongPress(
+                            onDragStart = { dragDistance = 0f },
+                            onDragCancel = { dragDistance = 0f },
+                            onDragEnd = { dragDistance = 0f },
+                            onDrag = { change, dragAmount ->
+                                change.consume()
+                                dragDistance += dragAmount.y
+                                val threshold = with(density) { 64.dp.toPx() }
+                                if (kotlin.math.abs(dragDistance) >= threshold) {
+                                    val currentIndex = filtered.indexOfFirst { it.url == channel.url }
+                                    val direction = if (dragDistance > 0f) 1 else -1
+                                    val targetIndex = currentIndex + direction
+                                    if (currentIndex >= 0 && targetIndex in filtered.indices) {
+                                        onMove(filtered[currentIndex], filtered[targetIndex])
+                                    }
+                                    dragDistance = 0f
+                                }
+                            }
+                        )
+                    },
+                    colors = CardDefaults.cardColors(containerColor = Panel),
                     shape = RoundedCornerShape(17.dp),
-                    border = androidx.compose.foundation.BorderStroke(1.dp, Gold.copy(alpha = 0.22f))) {
-                    Row(Modifier.fillMaxWidth().clickable { onSelect(channel) }.padding(12.dp),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, Gold.copy(alpha = 0.22f))
+                ) {
+                    Row(Modifier.fillMaxWidth().clickable { onSelect(channel) }.padding(8.dp),
                         verticalAlignment = Alignment.CenterVertically) {
                         Box(Modifier.size(54.dp).background(
                             androidx.compose.ui.graphics.Brush.linearGradient(listOf(Gold.copy(alpha = 0.35f), Color(0xFF202B3A))),
                             RoundedCornerShape(15.dp)), contentAlignment = Alignment.Center) {
-                            ChannelLogo(channel.logoUrl, "رادیو", 42.dp)
+                            ChannelLogo(channel.logoUrl, "رادیو", 36.dp)
                         }
                         Spacer(Modifier.width(12.dp))
                         Column(Modifier.weight(1f)) {
                             Text(channel.name, color = TextMain, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                            Text(channel.groupTitle.ifBlank { "رادیو زنده" }, color = SecondaryText, fontSize = 10.sp)
+                            Text(channel.groupTitle.ifBlank { radioCategory(channel) }, color = SecondaryText, fontSize = 10.sp)
                         }
+                        Icon(Icons.Default.DragHandle, null, tint = MutedText, modifier = Modifier.padding(horizontal = 5.dp))
                         IconButton(onClick = { onFavorite(channel) }) {
                             Icon(if (channel.favorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
                                 null, tint = if (channel.favorite) Gold else MutedText)
@@ -3876,7 +4572,9 @@ fun RadioChannelsPage(
                     }
                 }
             }
-            if (filtered.isEmpty()) item { Text("ایستگاهی پیدا نشد؛ فهرست را بروزرسانی یا منبعی اضافه کنید.", color = SecondaryText) }
+            if (filtered.isEmpty()) item {
+                Text("ایستگاهی در این دسته پیدا نشد؛ فهرست را بروزرسانی یا منبعی اضافه کنید.", color = SecondaryText)
+            }
         }
     }
 }

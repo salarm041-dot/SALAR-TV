@@ -1,18 +1,1 @@
-<vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="108dp" android:height="108dp"
-    android:viewportWidth="108" android:viewportHeight="108">
-    <path android:fillColor="#08090D" android:pathData="M0,0h108v108h-108z"/>
-    <path android:strokeColor="#E9B94F" android:strokeWidth="2.8" android:strokeLineCap="round"
-        android:pathData="M28,25L43,15M80,25L94,14"/>
-    <path android:fillColor="#15110A" android:strokeColor="#F3C65E" android:strokeWidth="3.1"
-        android:pathData="M18,30Q18,25 24,25H84Q90,25 90,31V67Q90,73 84,73H24Q18,73 18,67Z"/>
-    <path android:strokeColor="#E9B94F" android:strokeWidth="2.8" android:strokeLineCap="round"
-        android:pathData="M30,78H78"/>
-    <path android:strokeColor="#F5C65D" android:strokeWidth="3.2" android:strokeLineCap="round" android:strokeLineJoin="round"
-        android:pathData="M36,40V59M29,40H43M49,40L56,59L63,40"/>
-    <path android:strokeColor="#F5C65D" android:strokeWidth="2.2" android:strokeLineCap="round" android:strokeLineJoin="round"
-        android:pathData="M22,86C27,82 32,82 37,86C42,90 47,90 52,86C57,82 62,82 67,86C72,90 77,90 82,86"/>
-    <path android:strokeColor="#E9B94F" android:strokeWidth="3" android:strokeLineCap="round"
-        android:pathData="M72,17C78,10 89,10 95,16M77,22C82,17 88,17 92,21"/>
-    <path android:fillColor="#E9B94F" android:pathData="M92,10L100,16 91,22Z"/>
-</vector>
+<bitmap xmlns:android="http://schemas.android.com/apk/res/android" android:src="@drawable/salar_tv_icon" android:gravity="fill" />

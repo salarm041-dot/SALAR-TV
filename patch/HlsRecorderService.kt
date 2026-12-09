@@ -19,15 +19,39 @@ class HlsRecorderService : Service() {
     private val lock = Any()
     private val recordingFlags = ConcurrentHashMap<Int, AtomicBoolean>()
     private val workers = ConcurrentHashMap<Int, Thread>()
+    private val recordingUrls = ConcurrentHashMap<Int, String>()
+    @Volatile private var latestStartId = 0
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        latestStartId = startId
+        createChannel()
+        if (intent?.action == ACTION_STOP_RECORDING) {
+            startForeground(4102, notification("در حال توقف ضبط انتخاب‌شده..."))
+            val targetUrl = intent.getStringExtra("url").orEmpty()
+            val targets = synchronized(lock) {
+                recordingUrls.filterValues { it == targetUrl }.keys.toList()
+            }
+            targets.forEach { id ->
+                recordingFlags[id]?.set(false)
+                workers[id]?.interrupt()
+            }
+            if (targets.isEmpty() && synchronized(lock) { recordingFlags.isEmpty() }) {
+                stopForeground(STOP_FOREGROUND_REMOVE)
+                stopSelfResult(startId)
+            }
+            return START_NOT_STICKY
+        }
+
         val name = intent?.getStringExtra("name") ?: "SALAR TV"
         val streamUrl = intent?.getStringExtra("url") ?: return START_NOT_STICKY
         val durationMinutes = intent.getIntExtra("duration", 60).coerceIn(1, 360)
-        createChannel()
         startForeground(4102, notification("در حال آماده‌سازی ضبط: $name"))
         val recording = AtomicBoolean(true)
-        synchronized(lock) { recordingFlags[startId] = recording }
+        synchronized(lock) {
+            recordingFlags[startId] = recording
+            recordingUrls[startId] = streamUrl
+            activeRecordingUrls.add(streamUrl)
+        }
         val worker = Thread {
             val folder = getExternalFilesDir(android.os.Environment.DIRECTORY_MOVIES) ?: filesDir
             val safeName = name.replace(Regex("[^\\p{L}\\p{N}_-]"), "_").take(40)
@@ -102,16 +126,20 @@ class HlsRecorderService : Service() {
                 }
                 updateNotification(if (saved > 0) "ضبط ذخیره شد: " + (output?.name ?: name) else "ضبط انجام نشد؛ منبع داده‌ای برای ذخیره نفرستاد")
             } catch (e: Exception) {
-                updateNotification("خطا در ضبط $name: " + (e.message ?: "اتصال ناموفق"))
+                if (recording.get()) {
+                    updateNotification("خطا در ضبط $name: " + (e.message ?: "اتصال ناموفق"))
+                }
             } finally {
                 recording.set(false)
                 workers.remove(startId)
                 val noMoreRecordings = synchronized(lock) {
                     recordingFlags.remove(startId)
+                    recordingUrls.remove(startId)
+                    if (recordingUrls.values.none { it == streamUrl }) activeRecordingUrls.remove(streamUrl)
                     recordingFlags.isEmpty()
                 }
                 if (noMoreRecordings) {
-                    if (stopSelfResult(startId)) stopForeground(STOP_FOREGROUND_DETACH)
+                    if (stopSelfResult(latestStartId)) stopForeground(STOP_FOREGROUND_REMOVE)
                 } else {
                     updateNotification("ضبط‌های دیگر همچنان در حال اجرا هستند: " + recordingFlags.size)
                 }
@@ -130,11 +158,19 @@ class HlsRecorderService : Service() {
             workers.values.forEach { it.interrupt() }
             workers.clear()
             recordingFlags.clear()
+            recordingUrls.clear()
+            activeRecordingUrls.clear()
         }
         super.onDestroy()
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
+
+    companion object {
+        const val ACTION_STOP_RECORDING = "com.salar.tv.action.STOP_RADIO_RECORDING"
+        private val activeRecordingUrls = ConcurrentHashMap.newKeySet<String>()
+        fun isRecording(url: String): Boolean = activeRecordingUrls.contains(url)
+    }
 
     private fun openConnection(address: String): HttpURLConnection {
         val connection = URL(address).openConnection() as HttpURLConnection

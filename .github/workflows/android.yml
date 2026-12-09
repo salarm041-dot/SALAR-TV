@@ -7,6 +7,7 @@ on:
     branches:
       - main
       - feature/multiview-card-controls
+      - feature/dual-server-stage09
 
 permissions:
   contents: write
@@ -132,6 +133,103 @@ jobs:
           path: world-stream-report.json
           if-no-files-found: ignore
 
+      - name: Discover and validate complete IranSeda radio streams
+        timeout-minutes: 14
+        run: |
+          timeout --verbose --signal=TERM --kill-after=20s 13m python3 -u patch/fetch_iranseda_radio.py
+      - name: Upload IranSeda radio validation report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: SALAR-TV-IranSeda-Radio-Report
+          path: iranseda-radio-build-report.txt
+          if-no-files-found: ignore
+
+      - name: Discover and merge verified Persian-language radio directory
+        run: |
+          python3 patch/merge_persian_radio.py
+
+      - name: Validate complete radio playlist before APK packaging
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          p=Path("patch/radio-candidates.m3u")
+          rows=[x.strip() for x in p.read_text(encoding="utf-8-sig").splitlines() if x.strip()]
+          entries=[]; meta=None
+          for line in rows:
+              if line.startswith("#EXTINF"): meta=line
+              elif line.startswith(("http://","https://")) and meta:
+                  entries.append((meta,line)); meta=None
+          if meta: raise SystemExit("Radio M3U has an EXTINF without a URL")
+          if not entries: raise SystemExit("Radio M3U is empty")
+          urls=[u.lower() for _,u in entries]
+          if len(urls)!=len(set(urls)): raise SystemExit("Radio M3U contains duplicate stream URLs")
+          def group(meta):
+              m=re.search(r'group-title="([^"]*)"',meta,re.I)
+              return m.group(1) if m else ""
+          provincial=sum("شبکه‌های استانی رادیو" in group(m) for m,_ in entries)
+          national=sum("شبکه‌های سراسری رادیو" in group(m) for m,_ in entries)
+          international=sum(("خارج از ایران" in group(m) or "بین‌المللی" in group(m) or "بین المللی" in group(m)) for m,_ in entries)
+          print(f"FINAL RADIO DIRECTORY: {len(entries)} entries; provincial={provincial}; national={national}; international={international}")
+          if provincial < 30: raise SystemExit(f"Incomplete provincial radio section: {provincial}/30 core provincial stations")
+          required = [
+              "رادیو البرز", "رادیو خوزستان", "رادیو کردستان", "رادیو یزد",
+              "رادیو مازندران", "رادیو چهارمحال", "رادیو گلستان",
+              "رادیو آذربایجان غربی", "رادیو آذربایجان شرقی", "رادیو اردبیل",
+              "رادیو کرمانشاه", "رادیو ایلام", "رادیو خلیج فارس", "رادیو گیلان",
+              "رادیو قم", "رادیو مرکزی", "رادیو همدان", "رادیو زنجان", "رادیو سمنان",
+              "رادیو که", "رادیو بوشهر", "رادیو فارس", "رادیو اصفهان", "رادیو لرستان",
+              "رادیو خراسان رضوی", "رادیو خراسان جنوبی", "رادیو خراسان شمالی",
+              "رادیو سیستان و بلوچستان", "رادیو قزوین"
+          ]
+          province_names = [m.split(",",1)[-1].strip() for m,u in entries if "شبکه‌های استانی رادیو" in group(m)]
+          missing = [name for name in required if not any(name in actual for actual in province_names)]
+          kerman = next(((m,u) for m,u in entries if "شبکه‌های استانی رادیو" in group(m)
+                         and m.split(",",1)[-1].strip() == "رادیو کرمان"), None)
+          kermanshah = next(((m,u) for m,u in entries if "شبکه‌های استانی رادیو" in group(m)
+                             and "رادیو کرمانشاه" in m), None)
+          if not kerman: missing.append("رادیو کرمان")
+          if not kermanshah: missing.append("رادیو کرمانشاه")
+          if kerman and kermanshah and (kerman[1] == kermanshah[1] or "/radio-kerman/playlist.m3u8" in kermanshah[1]):
+              raise SystemExit("Kermanshah was mapped to the Kerman stream; refusing to package mismatched station audio.")
+          if missing: raise SystemExit("Missing required provincial stations: " + ", ".join(missing))
+          if national < 8: raise SystemExit(f"Incomplete national radio section: {national}/8 minimum")
+          def radio_norm(value):
+              value = (value or "").replace("ي", "ی").replace("ك", "ک")
+              value = value.replace("\u200c", "").replace("\u200d", "").replace("\u0640", "")
+              return re.sub(r"\s+", "", value)
+          national_group_key = radio_norm("شبکه‌های سراسری رادیو")
+          national_names = [m.split(",",1)[-1].strip() for m,u in entries if national_group_key in radio_norm(group(m))]
+          required_national = [
+              "رادیو ایران", "رادیو پیام", "رادیو جوان", "رادیو فرهنگ", "رادیو ورزش",
+              "رادیو تهران", "رادیو اقتصاد", "رادیو سلامت", "رادیو صبا", "رادیو گفت‌وگو",
+              "رادیو نمایش", "رادیو قرآن", "رادیو معارف", "رادیو زیارت",
+              "رادیو ترتیل"
+          ]
+          print("NATIONAL RADIO NAMES:", " | ".join(national_names))
+          missing_national = [name for name in required_national if not any(radio_norm(name) in radio_norm(actual) for actual in national_names)]
+          if missing_national: raise SystemExit("Missing required national stations: " + ", ".join(missing_national))
+          if international < 6: raise SystemExit(f"Incomplete international Persian radio section: {international}/6 minimum")
+          PY
+
+      - name: Publish verified radio playlist for in-app refresh
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add patch/radio-candidates.m3u
+          if ! git diff --cached --quiet; then
+            git commit -m "Publish validated Persian radio playlist [skip ci]"
+            git push origin "HEAD:${GITHUB_REF_NAME}"
+          else
+            echo "Verified radio playlist is unchanged."
+          fi
+
+      - name: Stop after radio validation pending user approval
+        run: |
+          echo "Radio validation stage reached. App source changes and APK build are intentionally deferred until user approval."
+          exit 0
+
       - name: Apply corrected app source and recording module
         run: |
           install -D patch/MainActivity.kt "$PROJECT_DIR/app/src/main/java/com/salar/tv/MainActivity.kt"
@@ -143,8 +241,11 @@ jobs:
           install -D patch/channels.m3u "$PROJECT_DIR/app/src/main/assets/channels.m3u"
           install -D patch/arabic-channels.m3u "$PROJECT_DIR/app/src/main/assets/arabic-channels.m3u"
           install -D patch/world-channels.m3u "$PROJECT_DIR/app/src/main/assets/world-channels.m3u"
+          install -D patch/radio-candidates.m3u "$PROJECT_DIR/app/src/main/assets/radio-candidates.m3u"
           install -D patch/ic_salar_tv.xml "$PROJECT_DIR/app/src/main/res/drawable/ic_salar_tv.xml"
           install -D patch/ic_salar_tv_foreground.xml "$PROJECT_DIR/app/src/main/res/drawable/ic_salar_tv_foreground.xml"
+          install -D patch/salar-tv-icon.jpg "$PROJECT_DIR/app/src/main/res/drawable-nodpi/salar_tv_icon.jpg"
+          install -D patch/radio_iran_logo.jpg "$PROJECT_DIR/app/src/main/res/drawable-nodpi/radio_iran_logo.jpg"
           install -D patch/ic_launcher_fallback.xml "$PROJECT_DIR/app/src/main/res/mipmap/ic_launcher.xml"
           install -D patch/ic_launcher_adaptive.xml "$PROJECT_DIR/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml"
           python3 - "$PROJECT_DIR/app/src/main/AndroidManifest.xml" <<'PY'
@@ -168,7 +269,17 @@ jobs:
           if "android.permission.RECORD_AUDIO" not in s:
               raise SystemExit("RECORD_AUDIO permission missing after manifest update")
           s = s.replace('android:icon="@drawable/ic_salar_tv"', 'android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher"')
-          s = s.replace('<application', '<application android:allowAudioPlaybackCapture="true"', 1)
+          app_match = re.search(r'<application\b[^>]*>', s)
+          if not app_match:
+              raise SystemExit("Application manifest tag not found")
+          app_tag = app_match.group(0)
+          if "android:usesCleartextTraffic=" in app_tag:
+              app_tag = re.sub(r'android:usesCleartextTraffic="[^"]*"', 'android:usesCleartextTraffic="true"', app_tag)
+          else:
+              app_tag = app_tag[:-1] + ' android:usesCleartextTraffic="true">'
+          if "android:allowAudioPlaybackCapture=" not in app_tag:
+              app_tag = app_tag[:-1] + ' android:allowAudioPlaybackCapture="true">'
+          s = s[:app_match.start()] + app_tag + s[app_match.end():]
           s = s.replace('    </application>', '        <receiver android:name=".RecordingAlarmReceiver" android:exported="false" />\n        <receiver android:name=".RecordingBootReceiver" android:enabled="true" android:exported="false">\n            <intent-filter><action android:name="android.intent.action.BOOT_COMPLETED" /></intent-filter>\n        </receiver>\n        <service android:name=".HlsRecorderService" android:exported="false" android:foregroundServiceType="dataSync" />\n    </application>')
           activity_pattern = r'<activity\b(?=[^>]*android:name="(?:\.MainActivity|com\.salar\.tv\.MainActivity)")[^>]*>'
           match = re.search(activity_pattern, s)
@@ -186,11 +297,12 @@ jobs:
       - name: Set app version to 1.0
         run: |
           python3 - "$PROJECT_DIR/app/build.gradle.kts" <<'PY'
-          import re, sys
+          import os, re, sys
           from pathlib import Path
           p = Path(sys.argv[1])
           s = p.read_text()
-          s, code_count = re.subn(r'versionCode *= *[0-9]+', 'versionCode = 15', s, count=1)
+          version_code = int(os.environ.get("GITHUB_RUN_NUMBER", "778"))
+          s, code_count = re.subn(r'versionCode *= *[0-9]+', f'versionCode = {version_code}', s, count=1)
           s, name_count = re.subn(r'versionName\s*=\s*"[^"]+"', 'versionName = "1.0"', s, count=1)
           if code_count != 1 or name_count != 1:
               raise SystemExit("Could not safely update app version in app/build.gradle.kts")
@@ -459,48 +571,6 @@ jobs:
           path: radio-candidate-report.json
           if-no-files-found: ignore
 
-
-      - name: Discover Persian stations from Radio Browser and validate streams
-        continue-on-error: true
-        run: |
-          python3 - <<'PY'
-          import concurrent.futures, urllib.request, urllib.parse, json, pathlib, time
-          base="https://de1.api.radio-browser.info/json/stations"
-          headers={"User-Agent":"SALAR-TV/1.3 (Persian radio directory validation; contact Salar.m041@gmail.com)","Accept":"application/json"}
-          def api(path):
-              req=urllib.request.Request(base+path,headers=headers)
-              with urllib.request.urlopen(req,timeout=25) as r: return json.loads(r.read().decode("utf-8"))
-          stations={}
-          for path in ("/bylanguage/persian?hidebroken=true&limit=500&order=clickcount&reverse=true",
-                       "/bycountrycodeexact/ir?hidebroken=true&limit=500&order=clickcount&reverse=true"):
-              try:
-                  for s in api(path):
-                      u=s.get("url_resolved") or s.get("url")
-                      if u and u.startswith(("http://","https://")):
-                          stations[u]=s
-              except Exception as e: print("DIRECTORY QUERY WARNING",path,type(e).__name__,str(e)[:160])
-          def check(pair):
-              url,s=pair
-              req=urllib.request.Request(url,headers={"User-Agent":"Mozilla/5.0 SALAR-TV-radio-check/1.0","Icy-MetaData":"1","Accept":"*/*"})
-              try:
-                  with urllib.request.urlopen(req,timeout=15) as r:
-                      data=r.read(8192); ct=r.headers.get("Content-Type","").lower()
-                      head=data.lstrip(b"\\xef\\xbb\\xbf\\r\n \\t")[:2048].decode("utf-8","ignore")
-                      hls="#EXTM3U" in head
-                      audio=("audio" in ct or "mpeg" in ct or "ogg" in ct or "aac" in ct or "octet-stream" in ct or data.startswith((b"ID3",b"\\xff\\xfb",b"\\xff\\xf3",b"\\xff\\xf2",b"OggS",b"fLaC")))
-                      ok=r.status in (200,206) and (hls or audio) and len(data)>32
-                      return {"name":s.get("name",""),"url":url,"homepage":s.get("homepage",""),"country":s.get("country",""),"language":s.get("language",""),"codec":s.get("codec",""),"bitrate":s.get("bitrate",0),"status":r.status,"content_type":ct,"bytes_sampled":len(data),"valid_stream_response":ok,"protocol":"HLS" if hls else ("audio/direct" if audio else "unknown"),"directory_lastcheckok":s.get("lastcheckok")}
-              except Exception as e: return {"name":s.get("name",""),"url":url,"country":s.get("country",""),"language":s.get("language",""),"valid_stream_response":False,"status":None,"detail":type(e).__name__+": "+str(e)[:160],"directory_lastcheckok":s.get("lastcheckok")}
-          pairs=list(stations.items())
-          with concurrent.futures.ThreadPoolExecutor(max_workers=24) as pool: results=list(pool.map(check,pairs))
-          good=[x for x in results if x["valid_stream_response"]]
-          out={"checked_at_utc":time.strftime("%Y-%m-%dT%H:%M:%SZ",time.gmtime()),"directory_candidates":len(pairs),"passed":len(good),"failed_or_unverified":len(results)-len(good),"results":results}
-          pathlib.Path("radio-directory-report.json").write_text(json.dumps(out,ensure_ascii=False,indent=2),encoding="utf-8")
-          print(f"RADIO BROWSER: {len(good)}/{len(results)} Persian/Iran directory streams passed response validation")
-          for x in good: print("PASS",x["name"],x["country"],x["codec"],x["url"])
-          for x in results:
-              if not x["valid_stream_response"]: print("FAIL/UNVERIFIED",x["name"],x["status"],x["url"],x.get("detail",""))
-          PY
 
       - name: Upload Persian radio directory report
         if: always()

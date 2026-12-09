@@ -115,7 +115,7 @@ https://noshls.persiana.live/hls/stream.m3u8
 https://onehls.persiana.live/hls/stream.m3u8
 
 #EXTINF:-1 tvg-id="PersianaSports1.fr" tvg-name="Persiana Sports 1" tvg-logo="https://www.lyngsat.com/logo/tv/pp/persiana-sports-fr.png" group-title="فارسی‌زبان خارج از ایران / ورزشی / تلویزیون" tvg-language="fas" tvg-quality="HD",Persiana Sports 1 | پرشیانا اسپورت ۱
-https://spstr.abntv.live/hls/psstream.m3u8
+https://stream.live12.ir/hls2/persiana.m3u8
 #EXTINF:-1 tvg-id="PersianaSports2.fr" tvg-name="Persiana Sports 2" tvg-logo="https://www.lyngsat.com/logo/tv/pp/persiana-sports-fr.png" group-title="فارسی‌زبان خارج از ایران / ورزشی / تلویزیون" tvg-language="fas" tvg-quality="HD",Persiana Sports 2 | پرشیانا اسپورت ۲
 https://pepsi.abntv.live/hls/4spstream.m3u8
 #EXTINF:-1 tvg-id="PersianaSports3.fr" tvg-name="Persiana Sports 3" tvg-logo="https://www.lyngsat.com/logo/tv/pp/persiana-sports-fr.png" group-title="فارسی‌زبان خارج از ایران / ورزشی / تلویزیون" tvg-language="fas" tvg-quality="HD",Persiana Sports 3 | پرشیانا اسپورت ۳
@@ -571,7 +571,7 @@ https://lives.atv.az:5443/KANAL-S/streams/kanals.m3u8
 #EXTINF:-1 tvg-id="VilayetTV.az" tvg-logo="https://vilayet.tv/wp-content/uploads/elementor/thumbs/logo-q3w2md1u47q39x7d0004wqzz74xdv1glw356ex6ph0.png" group-title="آذربایجان / عمومی",Vilayət TV
 https://nl.livekadeh.com/hls2/vilayet.m3u8
 
-#EXTINF:-1 group-title="آذربایجان / خبری",Xəzər TV
+#EXTINF:-1 group-title="آذربایجان / عمومی",Xəzər TV
 https://xezer.tvstream.az/hls/stream/main_stream.m3u8
 
 #EXTINF:-1 tvg-id="KNMusicTV.az" tvg-logo="https://www.knmusictv.com/wp-content/uploads/2026/01/LOGO2112.png" group-title="آذربایجان / موسیقی",KN Music TV
