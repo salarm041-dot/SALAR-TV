@@ -194,6 +194,15 @@ jobs:
               raise SystemExit("Kermanshah was mapped to the Kerman stream; refusing to package mismatched station audio.")
           if missing: raise SystemExit("Missing required provincial stations: " + ", ".join(missing))
           if national < 8: raise SystemExit(f"Incomplete national radio section: {national}/8 minimum")
+          national_names = [m.split(",",1)[-1].strip() for m,u in entries if "شبکه‌های سراسری رادیو" in group(m)]
+          required_national = [
+              "رادیو ایران", "رادیو پیام", "رادیو جوان", "رادیو فرهنگ", "رادیو ورزش",
+              "رادیو تهران", "رادیو اقتصاد", "رادیو سلامت", "رادیو صبا", "رادیو گفت",
+              "رادیو نمایش", "رادیو قرآن", "رادیو معارف", "رادیو زیارت",
+              "رادیو تلاوت", "رادیو ترتیل"
+          ]
+          missing_national = [name for name in required_national if not any(name in actual for actual in national_names)]
+          if missing_national: raise SystemExit("Missing required national stations: " + ", ".join(missing_national))
           if international < 6: raise SystemExit(f"Incomplete international Persian radio section: {international}/6 minimum")
           PY
 

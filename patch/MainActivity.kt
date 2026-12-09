@@ -352,6 +352,48 @@ fun SalarTvApp(isInPip: Boolean = false) {
         val bundledRadio = runCatching {
             context.assets.open("radio-candidates.m3u").bufferedReader().use { parseM3u(it.readText()) }
         }.getOrDefault(emptyList()).filter { it.kind == "رادیو" }
+
+        // Migrate built-in radio entries to the freshly validated bundle on
+        // existing installs. Preserve user-added stations, favorites and the
+        // user's drag-and-drop order, but remove dead/out-of-scope built-ins.
+        val bundledRadioGroups = listOf(
+            "ایران / شبکه‌های سراسری رادیو",
+            "ایران / شبکه‌های استانی رادیو",
+            "رادیو فارسی خارج از ایران",
+            "رادیو فارسی ایران",
+            "فارسی‌زبان خارج از ایران"
+        )
+        fun isBundledRadio(channel: Channel): Boolean =
+            channel.kind == "رادیو" && bundledRadioGroups.any { channel.groupTitle.contains(it) }
+        fun radioIdentity(name: String): String =
+            name.replace(Regex("""\s*[\(（](?:تبریز|گیلان|مشهد|ارومیه|اردبیل|کرمانشاه)[\)）]"""), "")
+                .lowercase(Locale.ROOT).replace("ي", "ی").replace("ك", "ک")
+                .replace(Regex("""[^\p{L}\p{N}]"""), "")
+        val bundledRadioByIdentity = bundledRadio.associateBy { radioIdentity(it.name) }
+        if (!prefs.getBoolean("radio_stream_migration_v1", false)) {
+            // Correct URLs/names for existing built-in stations without disturbing
+            // their list positions or favorites.
+            channels.indices.forEach { index ->
+                val old = channels[index]
+                if (isBundledRadio(old)) {
+                    val fresh = bundledRadioByIdentity[radioIdentity(old.name)]
+                    if (fresh != null && old.url != fresh.url) {
+                        channels[index] = fresh.copy(favorite = old.favorite)
+                    }
+                }
+            }
+            // Remove only explicitly obsolete/out-of-scope entries from earlier
+            // bundled releases; user-created stations and custom groups stay intact.
+            val obsoleteRadioNames = listOf(
+                "رادیو مهر", "رادیو البلاد", "امبدد", "رادیو فرانسه فارسی",
+                "رادیو باران (گیلان)", "رادیو جوان (جریان جایگزین HTTPS)"
+            )
+            channels.removeAll { channel ->
+                channel.kind == "رادیو" && obsoleteRadioNames.any { channel.name.contains(it) }
+            }
+            prefs.edit().putBoolean("radio_stream_migration_v1", true).apply()
+        }
+
         val existing = channels.map { it.url.trim().lowercase(Locale.ROOT) }.toMutableSet()
         val freshBuiltIns = (bundled + pilgrimage + arabic + world + bundledRadio)
             .distinctBy { it.url.trim().lowercase(Locale.ROOT) }
@@ -2541,7 +2583,7 @@ private fun RadioPlayerScreen(
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             Box(Modifier.size(artworkSize).background(Color.White, RoundedCornerShape(20.dp))
                 .border(2.dp, Gold.copy(alpha = 0.75f), RoundedCornerShape(20.dp)), contentAlignment = Alignment.Center) {
-                if (channel.logoUrl.isBlank() && channel.name.contains("رادیو ایران", ignoreCase = true)) {
+                if (channel.logoUrl.isBlank() && channel.name.trim() == "رادیو ایران") {
                     Image(
                         painter = painterResource(id = R.drawable.radio_iran_logo),
                         contentDescription = "نشان رادیو ایران",

@@ -40,19 +40,19 @@ HEADERS = {
     "Accept": "application/vnd.apple.mpegurl,application/x-mpegURL,*/*",
 }
 
-def get(url, timeout=14, limit=512*1024):
+def get(url, timeout=14, limit=512*1024, attempts=3):
     last_error = None
-    for attempt in range(3):
+    for attempt in range(attempts):
         try:
             req = Request(url, headers={**HEADERS, "Cache-Control": "no-cache"})
             with urlopen(req, timeout=timeout) as r:
                 body = r.read(limit).decode("utf-8", "replace")
-                if body.strip() or attempt == 2:
+                if body.strip() or attempt == attempts - 1:
                     return r.status, body
                 last_error = RuntimeError("empty response body")
         except Exception as exc:
             last_error = exc
-        if attempt < 2:
+        if attempt + 1 < attempts:
             time.sleep(1.0 + attempt)
     raise last_error or RuntimeError("request failed")
 
@@ -118,12 +118,19 @@ def parse_channels(kind):
 def stream_candidates(channel):
     ch, _ = channel
     found = []
-    for url in (
-        f"{BASE}/live/?VALID=TRUE&ch={ch}",
-        f"{PLAYER}/live-player/?VALID=TRUE&CH={ch}",
-    ):
+    if str(ch) == "511":
+        # Do not use the shared player-page fallback for Kermanshah: it can
+        # return Kerman's stream. Resolve only the official provincial page.
+        page_urls = ["https://kermanshah.irib.ir/liveradio", "http://kermanshah.irib.ir/liveradio"]
+    else:
+        page_urls = [
+            f"{BASE}/live/?VALID=TRUE&ch={ch}",
+            f"{PLAYER}/live-player/?VALID=TRUE&CH={ch}",
+        ]
+    for url in page_urls:
         try:
-            _, page = get(url, timeout=20)
+            _, page = get(url, timeout=8 if str(ch) == "511" else 20,
+                          limit=256*1024, attempts=1 if str(ch) == "511" else 3)
             # Attribute order differs between station pages.
             for tag in re.findall(r"<meta\b[^>]*>", page, re.I):
                 if not re.search(r'(?:property|name)\s*=\s*["\']og:video:url["\']', tag, re.I):
@@ -135,9 +142,15 @@ def stream_candidates(channel):
                     if candidate.startswith(("http://", "https://")) and candidate not in found:
                         found.append(candidate)
             # Some pages expose HLS in an embedded player object instead.
-            for raw in re.findall(r'https?:(?:\/\/)[^"\'\s<>]+?\.m3u8(?:\?[^"\'\s<>]*)?', page, re.I):
+            for raw in re.findall(r'https?:(?:\/\/)[^"\'\s<>]+?\.(?:m3u8|mp3|aac)(?:\?[^"\'\s<>]*)?', page, re.I):
                 candidate = unescape(raw).replace(r"\/", "/")
                 if candidate not in found:
+                    found.append(candidate)
+            # Kermanshah's official legacy player may expose a relative media
+            # URL inside a source/src/data attribute.
+            for raw in re.findall(r'["\']([^"\']+\.(?:m3u8|mp3|aac)(?:\?[^"\']*)?)["\']', page, re.I):
+                candidate = urljoin(url, unescape(raw).replace(r"\/", "/"))
+                if candidate.startswith(("http://", "https://")) and candidate not in found:
                     found.append(candidate)
         except Exception:
             pass
@@ -151,11 +164,65 @@ def stream_candidates(channel):
     return found
 
 
-def playlist_has_media(url):
+def direct_audio_has_media(url):
     try:
-        status, body = get(url, timeout=14, limit=256*1024)
+        req = Request(url, headers=HEADERS)
+        with urlopen(req, timeout=14) as response:
+            data = response.read(8192)
+            content_type = response.headers.get("Content-Type", "").lower()
+            signature = data.startswith((b"ID3", b"\\xff\\xfb", b"\\xff\\xf3", b"\\xff\\xf2", b"OggS", b"fLaC", b"RIFF"))
+            return response.status in (200, 206) and bool(data) and (
+                content_type.startswith("audio/") or any(x in content_type for x in ("mpeg", "aac", "ogg")) or signature
+            )
+    except Exception:
+        return False
+
+def quick_get(url, limit=8192):
+    req = Request(url, headers={**HEADERS, "Cache-Control": "no-cache"})
+    with urlopen(req, timeout=5) as response:
+        return response.status, response.read(limit).decode("utf-8", "replace")
+
+def quick_playlist_has_media(url):
+    try:
+        status, body = quick_get(url)
         if status not in (200, 206) or "#EXTM3U" not in body[:4096]:
             return False
+        rows = [x.strip() for x in body.splitlines() if x.strip()]
+        targets = []
+        for i, row in enumerate(rows):
+            if row.startswith("#EXT-X-STREAM-INF:"):
+                nxt = next((x for x in rows[i+1:] if not x.startswith("#")), None)
+                if nxt:
+                    targets.append(urljoin(url, nxt))
+        if not targets:
+            targets = [url]
+        for target in targets[:1]:
+            _, child = quick_get(target)
+            if "#EXTM3U" not in child[:4096]:
+                continue
+            lines = [x.strip() for x in child.splitlines() if x.strip()]
+            seg = None
+            for i, row in enumerate(lines):
+                if row.startswith("#EXTINF:"):
+                    seg = next((x for x in lines[i+1:] if not x.startswith("#")), None)
+                    if seg:
+                        break
+            if not seg:
+                continue
+            req = Request(urljoin(target, seg), headers={**HEADERS, "Range": "bytes=0-1023"})
+            with urlopen(req, timeout=5) as response:
+                return response.status in (200, 206) and bool(response.read(1024))
+        return False
+    except Exception:
+        return False
+
+def playlist_has_media(url):
+    try:
+        status, body = get(url, timeout=14, limit=8192)
+        if status not in (200, 206):
+            return False
+        if "#EXTM3U" not in body[:4096]:
+            return direct_audio_has_media(url)
         rows = [x.strip() for x in body.splitlines() if x.strip()]
         targets = []
         for i, row in enumerate(rows):
@@ -228,6 +295,10 @@ def main():
                 continue
             if "کرمانشاه" in name and "/radio-kerman/playlist.m3u8" in lower_url:
                 print(f"REJECT KERMANSHAH/KERMAN MISMATCH {name} :: {url}")
+                continue
+            if "/liveedgeprovincial/radio-kermanshah/" in lower_url or "/liveedgeprovincial/radio-kermanshahi/" in lower_url:
+                if quick_playlist_has_media(url):
+                    return kind, ch, name, url
                 continue
             if playlist_has_media(url):
                 return kind, ch, name, url
