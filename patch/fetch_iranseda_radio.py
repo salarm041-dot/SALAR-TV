@@ -57,7 +57,10 @@ PROVINCIAL_URL_FALLBACKS = {
 NATIONAL_URL_FALLBACKS = {
     "11": ("https://ncdn.telewebion.ir/radioiran/live/playlist.m3u8",),
     "12": ("https://ncdn.telewebion.ir/radiopayam/live/playlist.m3u8",),
-    "13": ("https://ncdn.telewebion.ir/radiojavan/live/playlist.m3u8",),
+    "13": (
+        "https://ncdn.telewebion.ir/radiojavan/live/playlist.m3u8",
+        "http://s1.cdn1.iranseda.ir:1935/liveedge/radio-javan/playlist.m3u8",
+    ),
     "14": ("https://ncdn.telewebion.ir/radiomaaref/live/playlist.m3u8",),
     "15": ("https://ncdn.telewebion.ir/radioquran/live/playlist.m3u8",),
     "16": (
@@ -97,6 +100,7 @@ NATIONAL_SLUG_FALLBACKS = {
     "29": ("radio-goftogoo", "radio-goft-o-goo"),
     "203": ("radio-ziarat",),
     "12": ("radio-payam",),
+    "13": ("radio-javan",),
     "14": ("radio-maaref",),
     "15": ("radio-quran",),
     "17": ("radio-salamat",),
@@ -282,6 +286,13 @@ def stream_candidates(channel):
             candidate = f"https://{host}.iranseda.ir/liveedge/{slug}/playlist.m3u8"
             if candidate not in found:
                 found.append(candidate)
+    # Ardabil has an alternate official liveedge route in addition to the
+    # provincial CDN namespace; keep it as a candidate until segment-tested.
+    if str(ch) == "510":
+        for host in CDN_HOSTS:
+            candidate = f"https://{host}.iranseda.ir/liveedge/radio-ardabil/playlist.m3u8"
+            if candidate not in found:
+                found.append(candidate)
     # Radio Eghtesad has a published IranSeda channel ID (19), but its
     # player page intermittently omits the media tag. Probe its official
     # national CDN slug, then require a real playlist segment before use.
@@ -452,12 +463,12 @@ def main():
         # Sequential bounded probing avoids nested pools and orphaned sockets.
         # Keep normal stations fast, but allow unresolved core provincial
         # and national stations to try several official CDN host/slug variants.
-        probe_budget = 24 if str(ch) in {"503", "507", "509", "514", "523", "524", "529", "536", "537"} else (20 if str(ch) in {"11", "12", "13", "14", "15", "16", "17", "20", "21", "22", "26", "28", "29", "203", "530", "535"} else 8)
+        probe_budget = 30 if str(ch) in {"536", "537"} else (24 if str(ch) in {"503", "507", "509", "514", "523", "524", "529"} else (20 if str(ch) in {"11", "12", "13", "14", "15", "16", "17", "20", "21", "22", "26", "28", "29", "203", "530", "535"} else 8))
         candidates = candidates[:probe_budget]
         # A station must never monopolize a worker by walking every CDN
         # variant sequentially. Each quick HLS probe has bounded socket
         # timeouts; this wall-clock budget caps the total work per station.
-        station_deadline = time.monotonic() + 45
+        station_deadline = time.monotonic() + (100 if str(ch) in {"536", "537"} else 45)
         for index, url in enumerate(candidates, 1):
             if time.monotonic() >= station_deadline:
                 print(f"RADIO PROBE BUDGET EXHAUSTED {kind} {name} (channel {ch}); tried {index-1}/{len(candidates)}", flush=True)
