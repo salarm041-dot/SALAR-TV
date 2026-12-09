@@ -82,7 +82,7 @@ HEADERS = {
     "Accept": "application/vnd.apple.mpegurl,application/x-mpegURL,*/*",
 }
 
-def get(url, timeout=10, limit=512*1024, attempts=1):
+def get(url, timeout=6, limit=512*1024, attempts=1):
     last_error = None
     for attempt in range(attempts):
         try:
@@ -187,7 +187,7 @@ def stream_candidates(channel):
         ]
     for url in page_urls:
         try:
-            _, page = get(url, timeout=8 if str(ch) == "511" else 10,
+            _, page = get(url, timeout=6,
                           limit=256*1024, attempts=1)
             # Attribute order differs between station pages.
             for tag in re.findall(r"<meta\b[^>]*>", page, re.I):
@@ -236,7 +236,7 @@ def stream_candidates(channel):
     return found
 
 
-def direct_audio_has_media(url, timeout=5):
+def direct_audio_has_media(url, timeout=3):
     try:
         req = Request(url, headers=HEADERS)
         with urlopen(req, timeout=timeout) as response:
@@ -251,7 +251,7 @@ def direct_audio_has_media(url, timeout=5):
 
 def quick_get(url, limit=8192):
     req = Request(url, headers={**HEADERS, "Cache-Control": "no-cache"})
-    with urlopen(req, timeout=5) as response:
+    with urlopen(req, timeout=3) as response:
         return response.status, response.read(limit).decode("utf-8", "replace")
 
 def quick_playlist_has_media(url):
@@ -387,7 +387,7 @@ def main():
             candidates.append(url)
 
         # Sequential bounded probing avoids nested pools and orphaned sockets.
-        candidates = candidates[:4]
+        candidates = candidates[:3]
         for url in candidates:
             try:
                 if quick_validate(url):
