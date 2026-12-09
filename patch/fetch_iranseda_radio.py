@@ -448,7 +448,7 @@ def main():
         # Sequential bounded probing avoids nested pools and orphaned sockets.
         # Keep normal stations fast, but allow unresolved core provincial
         # and national stations to try several official CDN host/slug variants.
-        probe_budget = 24 if str(ch) in {"507", "509", "529", "536", "537"} else (20 if str(ch) in {"11", "12", "14", "15", "16", "17", "20", "21", "22", "26", "28", "29", "203", "530", "535"} else 8)
+        probe_budget = 24 if str(ch) in {"507", "509", "523", "529", "536", "537"} else (20 if str(ch) in {"11", "12", "13", "14", "15", "16", "17", "20", "21", "22", "26", "28", "29", "203", "530", "535"} else 8)
         candidates = candidates[:probe_budget]
         for url in candidates:
             try:
