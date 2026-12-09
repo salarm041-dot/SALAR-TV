@@ -26,8 +26,13 @@ PROVINCIAL_SLUG_FALLBACKS = {
     "523": ("radio-bushehr", "radio-boushehr", "radio-boshehr"),
     "533": ("radio-qazvin",),
     "536": ("radio-marivan",),
-    "537": ("radio-maragheh", "radio-maragha"),
+    "537": ("radio-maragheh", "radio-maragha", "radio-maraghe"),
     "515": ("radio-gilan", "radio-guilan"),
+    # Extra official directory variants for four provincial stations that
+    # were still unresolved after the previous bounded discovery run.
+    "530": ("radio-khorasanshomali", "radio-khorasan-shomali", "radio-atrak", "radio-bojnourd"),
+    "535": ("radio-kashan", "radio-kashan-ostan"),
+    "536": ("radio-marivan", "radio-mariwan", "radio-kurdistan-marivan"),
     "521": ("radio-kish", "radio-kishisland"),
     "529": ("radio-khorasanejonubi", "radio-khorasan-jonubi", "radio-birjand"),
     "531": ("radio-mahabad",),
@@ -60,6 +65,17 @@ NATIONAL_URL_FALLBACKS = {
     "29": ("https://ncdn.telewebion.ir/radiogoftogoo/live/playlist.m3u8",),
     "101": ("https://ncdn.telewebion.ir/radiotartil/live/playlist.m3u8",),
     "203": ("https://ncdn.telewebion.ir/radioziarat/live/playlist.m3u8",),
+}
+# Official IranSeda national HLS slugs. These are probed before the
+# Telewebion alternatives; a station is accepted only after a real segment
+# is fetched successfully.
+NATIONAL_SLUG_FALLBACKS = {
+    "11": ("radio-iran",),
+    "12": ("radio-payam",),
+    "14": ("radio-maaref",),
+    "15": ("radio-quran",),
+    "17": ("radio-salamat",),
+    "20": ("radio-tehran",),
 }
 CDN_HOSTS = ("s0cdn1", "s1cdn3", "s2cdn3", "s3cdn1", "s4cdn3", "s6cdn3")
 FALLBACK_SLUGS = {slug for variants in PROVINCIAL_SLUG_FALLBACKS.values() for slug in variants}
@@ -224,6 +240,13 @@ def stream_candidates(channel):
     for slug in PROVINCIAL_SLUG_FALLBACKS.get(str(ch), ()):
         for host in CDN_HOSTS:
             candidate = f"https://{host}.iranseda.ir/liveedgeprovincial/{slug}/playlist.m3u8"
+            if candidate not in found:
+                found.append(candidate)
+    # Probe the official national CDN slugs for stations whose player page
+    # omits og:video:url. These remain candidates until media-segment validation.
+    for slug in NATIONAL_SLUG_FALLBACKS.get(str(ch), ()):
+        for host in CDN_HOSTS:
+            candidate = f"https://{host}.iranseda.ir/liveedge/{slug}/playlist.m3u8"
             if candidate not in found:
                 found.append(candidate)
     # Radio Eghtesad has a published IranSeda channel ID (19), but its
@@ -394,7 +417,10 @@ def main():
             candidates.append(url)
 
         # Sequential bounded probing avoids nested pools and orphaned sockets.
-        candidates = candidates[:8]
+        # Keep normal stations fast, but allow unresolved core provincial
+        # and national stations to try several official CDN host/slug variants.
+        probe_budget = 20 if str(ch) in {"11", "12", "14", "15", "17", "20", "530", "535", "536", "537"} else 8
+        candidates = candidates[:probe_budget]
         for url in candidates:
             try:
                 if quick_validate(url):
