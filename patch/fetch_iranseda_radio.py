@@ -138,6 +138,15 @@ def stream_candidates(channel):
         # Do not use the shared player-page fallback for Kermanshah: it can
         # return Kerman's stream. Resolve only the official provincial page.
         page_urls = ["https://kermanshah.irib.ir/liveradio", "http://kermanshah.irib.ir/liveradio"]
+    elif str(ch) == "533":
+        # IranSeda's channel page is intermittently blank for Qazvin.
+        # These are the official Qazvin IRIB radio live pages referenced by
+        # the provincial broadcaster; extract the actual media URL from them.
+        page_urls = [
+            "https://qazvin.irib.ir/radio/live",
+            "https://sepehr.irib.ir/live/rn-qazvin",
+            "http://qazvin.irib.ir/radio/live",
+        ]
     else:
         page_urls = [
             f"{BASE}/live/?VALID=TRUE&ch={ch}",
