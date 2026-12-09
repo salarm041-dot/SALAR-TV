@@ -56,7 +56,20 @@ NATIONAL_URL_FALLBACKS = {
     "13": ("https://ncdn.telewebion.ir/radiojavan/live/playlist.m3u8",),
     "14": ("https://ncdn.telewebion.ir/radiomaaref/live/playlist.m3u8",),
     "15": ("https://ncdn.telewebion.ir/radioquran/live/playlist.m3u8",),
-    "16": ("https://ncdn.telewebion.ir/radiofarhang/live/playlist.m3u8",),
+    "16": (
+        "https://ncdn.telewebion.ir/radiofarhang/live/playlist.m3u8",
+        "https://cdnw.telewebion.com/radiofarhang/live/playlist.m3u8",
+        "http://s0.cdn1.iranseda.ir:1935/liveedge/radio-farhang/playlist.m3u8",
+    ),
+    "22": (
+        "https://ncdn.telewebion.ir/radionamayesh/live/playlist.m3u8",
+        "https://cdnw.telewebion.com/radionamayesh/live/playlist.m3u8",
+        "http://s1.cdn3.iranseda.ir:1935/liveedge/radio-namayesh/playlist.m3u8",
+    ),
+    "28": (
+        "https://ncdn.telewebion.ir/radiotelavat/live/playlist.m3u8",
+        "https://cdnw.telewebion.com/radiotelavat/live/playlist.m3u8",
+    ),
     "17": ("https://ncdn.telewebion.ir/radiosalamat/live/playlist.m3u8",),
     "18": ("https://ncdn.telewebion.ir/radiovarzesh/live/playlist.m3u8",),
     "19": ("https://ncdn.telewebion.ir/radioeghtesad/live/playlist.m3u8",),
@@ -72,7 +85,10 @@ NATIONAL_URL_FALLBACKS = {
 # is fetched successfully.
 NATIONAL_SLUG_FALLBACKS = {
     "11": ("radio-iran",),
+    "16": ("radio-farhang",),
     "21": ("radio-ava",),
+    "22": ("radio-namayesh",),
+    "28": ("radio-telavat",),
     "26": ("radio-khabar",),
     "29": ("radio-goftogoo", "radio-goft-o-goo"),
     "203": ("radio-ziarat",),
@@ -185,6 +201,12 @@ def parse_channels(kind):
             if ch not in known:
                 out.append((ch, "رادیو " + name))
     else:
+        # Keep the three national stations required by the app even if an
+        # IranSeda page card is omitted by a transient/partial HTML response.
+        known = {ch for ch, _ in out}
+        for ch, name in (("16", "رادیو فرهنگ"), ("22", "رادیو نمایش"), ("28", "رادیو تلاوت")):
+            if ch not in known:
+                out.append((ch, name))
         # Radio Nama are video feeds, not audio-only stations.
         out = [(ch, name) for ch, name in out
                if "رادیو نما" not in name and not any(x in name for x in ("رادیو عربی", "رادیو انگلیسی", "رادیو دری"))]
@@ -424,7 +446,7 @@ def main():
         # Sequential bounded probing avoids nested pools and orphaned sockets.
         # Keep normal stations fast, but allow unresolved core provincial
         # and national stations to try several official CDN host/slug variants.
-        probe_budget = 24 if str(ch) in {"507", "509", "536", "537"} else (20 if str(ch) in {"11", "12", "14", "15", "17", "20", "21", "26", "29", "203", "530", "535"} else 8)
+        probe_budget = 24 if str(ch) in {"507", "509", "536", "537"} else (20 if str(ch) in {"11", "12", "14", "15", "16", "17", "20", "21", "22", "26", "28", "29", "203", "530", "535"} else 8)
         candidates = candidates[:probe_budget]
         for url in candidates:
             try:
