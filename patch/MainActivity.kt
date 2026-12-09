@@ -1609,7 +1609,22 @@ fun SalarTvApp(isInPip: Boolean = false) {
                                 useExternalPlayer = false
                             }
                         } else {
-                            player.setMediaItem(MediaItem.fromUri(streamAddress))
+                            // IranSeda national and provincial radio endpoints are HLS.
+                            // Declare HLS explicitly so Media3 treats every station identically,
+                            // even when the broadcaster returns a URL without a .m3u8 suffix.
+                            val isIranSedaRadioHls = selected!!.kind == "رادیو" &&
+                                (selected!!.groupTitle.contains("شبکه‌های سراسری") ||
+                                 selected!!.groupTitle.contains("شبکه‌های استانی") ||
+                                 selected!!.groupTitle.contains("شبکه های سراسری") ||
+                                 selected!!.groupTitle.contains("شبکه های استانی") ||
+                                 streamAddress.substringBefore("?").endsWith(".m3u8", ignoreCase = true))
+                            val mediaItem = if (isIranSedaRadioHls) {
+                                MediaItem.Builder()
+                                    .setUri(streamAddress)
+                                    .setMimeType(androidx.media3.common.MimeTypes.APPLICATION_M3U8)
+                                    .build()
+                            } else MediaItem.fromUri(streamAddress)
+                            player.setMediaItem(mediaItem)
                             player.prepare()
                             player.playWhenReady = true
                         }
