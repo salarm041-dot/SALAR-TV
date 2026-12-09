@@ -195,14 +195,20 @@ jobs:
               raise SystemExit("Kermanshah was mapped to the Kerman stream; refusing to package mismatched station audio.")
           if missing: raise SystemExit("Missing required provincial stations: " + ", ".join(missing))
           if national < 8: raise SystemExit(f"Incomplete national radio section: {national}/8 minimum")
-          national_names = [m.split(",",1)[-1].strip() for m,u in entries if "شبکه‌های سراسری رادیو" in group(m)]
+          def radio_norm(value):
+              value = (value or "").replace("ي", "ی").replace("ك", "ک")
+              value = value.replace("\u200c", "").replace("\u200d", "").replace("\u0640", "")
+              return re.sub(r"\\s+", "", value)
+          national_group_key = radio_norm("شبکه‌های سراسری رادیو")
+          national_names = [m.split(",",1)[-1].strip() for m,u in entries if national_group_key in radio_norm(group(m))]
           required_national = [
               "رادیو ایران", "رادیو پیام", "رادیو جوان", "رادیو فرهنگ", "رادیو ورزش",
-              "رادیو تهران", "رادیو اقتصاد", "رادیو سلامت", "رادیو صبا", "رادیو گفت",
+              "رادیو تهران", "رادیو اقتصاد", "رادیو سلامت", "رادیو صبا", "رادیو گفت‌وگو",
               "رادیو نمایش", "رادیو قرآن", "رادیو معارف", "رادیو زیارت",
               "رادیو ترتیل"
           ]
-          missing_national = [name for name in required_national if not any(name in actual for actual in national_names)]
+          print("NATIONAL RADIO NAMES:", " | ".join(national_names))
+          missing_national = [name for name in required_national if not any(radio_norm(name) in radio_norm(actual) for actual in national_names)]
           if missing_national: raise SystemExit("Missing required national stations: " + ", ".join(missing_national))
           if international < 6: raise SystemExit(f"Incomplete international Persian radio section: {international}/6 minimum")
           PY
