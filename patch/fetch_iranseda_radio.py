@@ -15,7 +15,8 @@ PROVINCIAL_SLUG_FALLBACKS = {
     # to the playlist unless the HLS manifest and a real media segment pass.
     "501": ("radio-alborz", "radio-karaj"),
     "504": ("radio-yazd",),
-    "509": ("radio-azarbayjanesharghi", "radio-azarbaijanesharghi", "radio-tabriz"),
+    "507": ("radio-golestan", "radio-gorgan", "radio-golestan-ostan"),
+    "509": ("radio-azarbayjanesharghi", "radio-azarbaijanesharghi", "radio-azarsharghi", "radio-azarbaijan-sharghi", "radio-tabriz"),
     "510": ("radio-ardabil",),
     "513": ("radio-kerman",),
     "516": ("radio-qom", "radio-ghom"),
@@ -71,6 +72,10 @@ NATIONAL_URL_FALLBACKS = {
 # is fetched successfully.
 NATIONAL_SLUG_FALLBACKS = {
     "11": ("radio-iran",),
+    "21": ("radio-ava",),
+    "26": ("radio-khabar",),
+    "29": ("radio-goftogoo", "radio-goft-o-goo"),
+    "203": ("radio-ziarat",),
     "12": ("radio-payam",),
     "14": ("radio-maaref",),
     "15": ("radio-quran",),
@@ -419,7 +424,7 @@ def main():
         # Sequential bounded probing avoids nested pools and orphaned sockets.
         # Keep normal stations fast, but allow unresolved core provincial
         # and national stations to try several official CDN host/slug variants.
-        probe_budget = 20 if str(ch) in {"11", "12", "14", "15", "17", "20", "530", "535", "536", "537"} else 8
+        probe_budget = 24 if str(ch) in {"507", "509", "536", "537"} else (20 if str(ch) in {"11", "12", "14", "15", "17", "20", "21", "26", "29", "203", "530", "535"} else 8)
         candidates = candidates[:probe_budget]
         for url in candidates:
             try:
