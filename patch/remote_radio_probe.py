@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Independent, distributed HTTP reachability diagnostics for IranSeda radio URLs.
+# External-node diagnostic revision 2.
 
 This deliberately does NOT mark a station as stream-verified: the public probe
 service reports HTTP status and latency, not the HLS body or media-segment bytes.
