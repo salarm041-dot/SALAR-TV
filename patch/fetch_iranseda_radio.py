@@ -72,36 +72,39 @@ def parse_channels(kind):
     url = f"{BASE}/radiolist/?VALID=TRUE&t={kind}"
     _, page = get(url)
 
-    # Channel IDs and card titles are not in the same page-wide order.
-    # Pair each ID with the text of its own navigation anchor instead.
+    # IranSeda stores the channel ID and its title inside the same article.
+    # Pair them within that article; never zip page-wide IDs and headings.
     provincial_names = {
-        "البرز", "خوزستان", "کردستان", "یزد", "مازندران",
-        "چهارمحالوبختیاری", "گلستان", "آذربایجانغربی",
-        "آذربایجانشرقی", "اردبیل", "کرمانشاه", "ایلام", "کرمان",
-        "خلیجفارس", "گیلان", "قم", "مرکزی", "همدان", "زنجان",
-        "سمنان", "کیش", "کهکیلویهوبویراحمد", "بوشهر", "فارس",
-        "اصفهان", "لرستان", "آبادان", "خراسانرضوی",
-        "خراسانجنوبی", "خراسانشمالی", "مهاباد", "سیستانوبلوچستان",
-        "قزوین", "کاشان", "مریوان", "مراغه", "زابل"
+        norm_name for norm_name in (
+            "البرز", "خوزستان", "کردستان", "یزد", "مازندران",
+            "چهارمحال و بختیاری", "گلستان", "آذربایجان غربی",
+            "آذربایجان شرقی", "اردبیل", "کرمانشاه", "ایلام", "کرمان",
+            "خلیج فارس", "گیلان", "قم", "مرکزی", "همدان", "زنجان",
+            "سمنان", "کیش", "کهگیلویه و بویراحمد", "بوشهر", "فارس",
+            "اصفهان", "لرستان", "آبادان", "خراسان رضوی",
+            "خراسان جنوبی", "خراسان شمالی", "مهاباد", "سیستان و بلوچستان",
+            "قزوین", "کاشان", "مریوان", "مراغه", "زابل"
+        )
     }
 
     out, seen = [], set()
-    anchors = re.findall(
-        r'<a\b[^>]*href=["\']([^"\']*(?:ch|CH)=\d+[^"\']*)["\'][^>]*>(.*?)</a>',
-        page, re.I | re.S
-    )
-    for href, body in anchors:
-        match = re.search(r'(?:[?&]|&amp;)(?:ch|CH)=(\d+)', href, re.I)
-        if not match:
+    articles = re.split(r'<article\\s+class=["\\']col-plus-lg-4', page, flags=re.I)
+    for article in articles[1:]:
+        id_match = re.search(
+            r'live/\\?VALID=TRUE&amp;ch=(\\d+)|live/\\?VALID=TRUE&ch=(\\d+)',
+            article, re.I
+        )
+        if not id_match:
             continue
-        ch = match.group(1)
-        name = clean(body)
+        ch = next((value for value in id_match.groups() if value), None)
+        title_match = re.search(r'<h4\\b[^>]*>(.*?)</h4>', article, re.I | re.S)
+        name = clean(title_match.group(1)) if title_match else ""
         if not name:
-            alt = re.search(r'alt=["\']([^"\']+)["\']', body, re.I)
-            name = clean(alt.group(1)) if alt else ""
-        name = re.sub(r"^رادیو\s*", "", name).strip()
+            image = re.search(r'<img\\b[^>]*alt=["\\']([^"\\']+)["\\']', article, re.I)
+            name = clean(image.group(1)) if image else ""
+        name = re.sub(r"^رادیو\\s*", "", name).strip()
         key = norm(name)
-        if not name or ch in seen:
+        if not ch or not name or ch in seen:
             continue
         if kind == "radio" and any(token in key for token in (
             "عربی", "انگلیسی", "دری", "اردو", "ترکی", "آذری", "ترکمنی", "روسی", "فرانسوی"
@@ -115,8 +118,8 @@ def parse_channels(kind):
 
     if kind == "ostani":
         known = {ch for ch, _ in out}
-        # Official station IDs are a fallback when the provincial directory
-        # responds with an empty body in the build environment.
+        # Static official IDs keep the provincial directory complete when
+        # IranSeda returns an empty/partial listing to the build runner.
         for ch, name in PROVINCIAL_CHANNELS:
             if ch not in known:
                 out.append((ch, "رادیو " + name))
@@ -125,7 +128,7 @@ def parse_channels(kind):
         out = [(ch, name) for ch, name in out
                if "رادیو نما" not in name and not any(x in name for x in ("رادیو عربی", "رادیو انگلیسی", "رادیو دری"))]
     if not out:
-        print(f"IRANSEDA PARSE DEBUG {kind}: id_name_anchors={len(anchors)}, page_bytes={len(page.encode('utf-8'))}")
+        print(f"IRANSEDA PARSE DEBUG {kind}: article_cards={max(0, len(articles)-1)}, page_bytes={len(page.encode('utf-8'))}")
     return out
 
 def stream_candidates(channel):
