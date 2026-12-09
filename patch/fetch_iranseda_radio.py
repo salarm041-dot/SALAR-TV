@@ -50,7 +50,7 @@ HEADERS = {
     "Accept": "application/vnd.apple.mpegurl,application/x-mpegURL,*/*",
 }
 
-def get(url, timeout=14, limit=512*1024, attempts=3):
+def get(url, timeout=10, limit=512*1024, attempts=1):
     last_error = None
     for attempt in range(attempts):
         try:
@@ -155,8 +155,8 @@ def stream_candidates(channel):
         ]
     for url in page_urls:
         try:
-            _, page = get(url, timeout=8 if str(ch) == "511" else 20,
-                          limit=256*1024, attempts=1 if str(ch) == "511" else 3)
+            _, page = get(url, timeout=8 if str(ch) == "511" else 10,
+                          limit=256*1024, attempts=1)
             # Attribute order differs between station pages.
             for tag in re.findall(r"<meta\b[^>]*>", page, re.I):
                 if not re.search(r'(?:property|name)\s*=\s*["\']og:video:url["\']', tag, re.I):
@@ -333,26 +333,36 @@ def main():
         unique[(kind, ch)] = (kind, ch, name)
     def inspect(item):
         kind, ch, name = item
+        candidates = []
         for url in stream_candidates((ch, name)):
             lower_url = url.lower()
-            # Never let a generic/fallback Sports feed be attached to another
-            # station name. This guards the exact "all stations play Varzesh"
-            # failure mode from the previous page-order parser.
+            # Reject known cross-station mappings before probing any endpoint.
             if "radio-varzesh" in lower_url and "ورزش" not in name:
                 print(f"REJECT IDENTITY MISMATCH {name} :: {url}")
                 continue
             if "کرمانشاه" in name and "/radio-kerman/playlist.m3u8" in lower_url:
                 print(f"REJECT KERMANSHAH/KERMAN MISMATCH {name} :: {url}")
                 continue
+            candidates.append(url)
+
+        def validate(url):
+            lower_url = url.lower()
             if kind == "ostani" and (
                 any(f"/{slug}/" in lower_url for slug in FALLBACK_SLUGS)
                 or url in PROVINCIAL_URL_FALLBACKS.get(str(ch), ())
             ):
-                if quick_playlist_has_media(url):
+                return quick_playlist_has_media(url)
+            return playlist_has_media(url)
+
+        # Probe a station's candidate CDN endpoints concurrently. The previous
+        # serial loop could spend several minutes per station on dead CDN nodes,
+        # causing the complete build job to exceed its 35-minute limit.
+        if candidates:
+            with ThreadPoolExecutor(max_workers=min(6, len(candidates))) as probes:
+                checks = list(probes.map(validate, candidates))
+            for url, ok in zip(candidates, checks):
+                if ok:
                     return kind, ch, name, url
-                continue
-            if playlist_has_media(url):
-                return kind, ch, name, url
         return kind, ch, name, None
 
     with ThreadPoolExecutor(max_workers=8) as pool:
