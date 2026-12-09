@@ -42,19 +42,19 @@ def parse_channels(kind):
 
     out, seen = [], set()
     anchors = re.findall(
-        r'<a\\b[^>]*href=["\\']([^"\\']*(?:ch|CH)=\\d+[^"\\']*)["\\'][^>]*>(.*?)</a>',
+        r'<a\b[^>]*href=["\']([^"\']*(?:ch|CH)=\d+[^"\']*)["\'][^>]*>(.*?)</a>',
         page, re.I | re.S
     )
     for href, body in anchors:
-        match = re.search(r'(?:[?&]|&amp;)(?:ch|CH)=(\\d+)', href, re.I)
+        match = re.search(r'(?:[?&]|&amp;)(?:ch|CH)=(\d+)', href, re.I)
         if not match:
             continue
         ch = match.group(1)
         name = clean(body)
         if not name:
-            alt = re.search(r'alt=["\\']([^"\\']+)["\\']', body, re.I)
+            alt = re.search(r'alt=["\']([^"\']+)["\']', body, re.I)
             name = clean(alt.group(1)) if alt else ""
-        name = re.sub(r"^رادیو\\s*", "", name).strip()
+        name = re.sub(r"^رادیو\s*", "", name).strip()
         key = norm(name)
         if not name or ch in seen:
             continue
