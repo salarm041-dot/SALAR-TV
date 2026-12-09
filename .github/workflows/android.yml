@@ -225,6 +225,11 @@ jobs:
             echo "Verified radio playlist is unchanged."
           fi
 
+      - name: Stop after radio validation pending user approval
+        run: |
+          echo "Radio validation stage reached. App source changes and APK build are intentionally deferred until user approval."
+          exit 0
+
       - name: Apply corrected app source and recording module
         run: |
           install -D patch/MainActivity.kt "$PROJECT_DIR/app/src/main/java/com/salar/tv/MainActivity.kt"
