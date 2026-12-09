@@ -35,7 +35,7 @@ def _doh_ipv4(host):
             payload = json.loads(proc.stdout)
             addresses = [
                 row["data"] for row in payload.get("Answer", [])
-                if row.get("type") == 1 and re.fullmatch(r"(?:\\d{1,3}\\.){3}\\d{1,3}", row.get("data", ""))
+                if row.get("type") == 1 and re.fullmatch(r"(?:\d{1,3}\.){3}\d{1,3}", row.get("data", ""))
             ]
             if addresses:
                 _DOH_CACHE[host] = (now + 300, addresses)
