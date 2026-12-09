@@ -5,8 +5,62 @@ from html import unescape
 from pathlib import Path
 from urllib.parse import urljoin
 from urllib.request import Request, urlopen
-import re, sys, time
+import json, re, socket, subprocess, sys, time
 from urllib.error import HTTPError
+
+
+# If the runner's recursive DNS is unavailable, bootstrap A records through
+# DNS-over-HTTPS using a pinned resolver IP. The original hostname is retained
+# for HTTPS SNI and certificate validation; only the TCP destination is pinned.
+_ORIGINAL_GETADDRINFO = socket.getaddrinfo
+_DOH_CACHE = {}
+
+def _doh_ipv4(host):
+    now = time.time()
+    cached = _DOH_CACHE.get(host)
+    if cached and cached[0] > now:
+        return cached[1]
+    endpoints = (
+        ("dns.google", "8.8.8.8"),
+        ("cloudflare-dns.com", "1.1.1.1"),
+    )
+    for doh_host, doh_ip in endpoints:
+        url = f"https://{doh_host}/resolve?name={host}&type=A"
+        try:
+            proc = subprocess.run(
+                ["curl", "-fsS", "--connect-timeout", "4", "--max-time", "8",
+                 "--resolve", f"{doh_host}:443:{doh_ip}", url],
+                check=True, capture_output=True, text=True, timeout=10,
+            )
+            payload = json.loads(proc.stdout)
+            addresses = [
+                row["data"] for row in payload.get("Answer", [])
+                if row.get("type") == 1 and re.fullmatch(r"(?:\\d{1,3}\\.){3}\\d{1,3}", row.get("data", ""))
+            ]
+            if addresses:
+                _DOH_CACHE[host] = (now + 300, addresses)
+                print(f"DNS-OVER-HTTPS RESOLVED {host}: {', '.join(addresses)} via {doh_host}", flush=True)
+                return addresses
+        except Exception as exc:
+            print(f"DNS-OVER-HTTPS ERROR {doh_host} for {host}: {type(exc).__name__}: {str(exc)[:120]}", flush=True)
+    return []
+
+def _getaddrinfo_with_doh(host, port, *args, **kwargs):
+    try:
+        return _ORIGINAL_GETADDRINFO(host, port, *args, **kwargs)
+    except socket.gaierror:
+        normalized = str(host).rstrip(".").lower()
+        if not (normalized == "iranseda.ir" or normalized.endswith(".iranseda.ir")):
+            raise
+        addresses = _doh_ipv4(normalized)
+        if not addresses:
+            raise
+        results = []
+        for address in addresses:
+            results.extend(_ORIGINAL_GETADDRINFO(address, port, *args, **kwargs))
+        return results
+
+socket.getaddrinfo = _getaddrinfo_with_doh
 
 BASE = "https://radio.iranseda.ir"
 PLAYER = "https://player.iranseda.ir"
