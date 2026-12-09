@@ -26,14 +26,9 @@ def clean(s):
 def parse_channels(kind):
     url = f"{BASE}/radiolist/?VALID=TRUE&t={kind}"
     _, page = get(url)
-    # IranSeda's current radio list uses a different card markup than the
-    # older col-plus-lg-4/article structure. Extract channel IDs and titles
-    # independently, then pair them in document order.
-    ids = re.findall(r"(?:/live/|live-player/)[^\\"'<> ]*?[?&](?:amp;)?(?:ch|CH)=(\d+)", page, re.I)
-    names = [
-        clean(x) for x in re.findall(r"<h4\\b[^>]*>(.*?)</h4>", page, re.I | re.S)
-    ]
-    # De-duplicate IDs while preserving order (navigation can repeat links).
+    # Extract the current list markup without relying on an obsolete article class.
+    ids = re.findall(r"""(?:/live/|live-player/)[^"'<> ]*?[?&](?:amp;)?(?:ch|CH)=(\d+)""", page, re.I)
+    names = [clean(x) for x in re.findall(r"<h4\b[^>]*>(.*?)</h4>", page, re.I | re.S)]
     ids = list(dict.fromkeys(ids))
     out = []
     for ch, name in zip(ids, names):
