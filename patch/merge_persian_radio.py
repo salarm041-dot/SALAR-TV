@@ -193,9 +193,30 @@ def main():
     for (meta, url), check in zip(entries, existing_results):
         if check["ok"]:
             retained_entries.append((meta, url))
+            continue
+        detail = (check.get("detail") or "").lower()
+        status = check.get("status")
+        # A failed probe is not proof that a station is dead. Preserve it on
+        # DNS/timeouts, connection errors, server 5xx, or an HLS child/segment
+        # that could not be fetched. Remove only definitive HTTP 4xx or a
+        # successful response that is clearly not audio/HLS.
+        transient = (
+            status is None
+            or (isinstance(status, int) and status >= 500)
+            or any(token in detail for token in (
+                "temporary failure", "name or service not known",
+                "getaddrinfo failed", "timed out", "timeout",
+                "connection reset", "connection refused",
+                "network is unreachable", "no route to host",
+                "hls manifest had no readable media segment",
+            ))
+        )
+        if transient or (isinstance(status, int) and 400 <= status < 500 and status not in (404, 410)):
+            retained_entries.append((meta, url))
+            print("PRESERVED RADIO AFTER INCONCLUSIVE PROBE:", check["name"], url, detail)
         else:
             removed_existing.append({"name": check["name"], "url": url, "detail": check.get("detail", "")})
-            print("REMOVED UNPLAYABLE RADIO:", check["name"], url, check.get("detail", ""))
+            print("REMOVED DEFINITIVELY UNPLAYABLE RADIO:", check["name"], url, check.get("detail", ""))
     entries = retained_entries
 
     seen_urls = {url.strip().lower() for _, url in entries}
