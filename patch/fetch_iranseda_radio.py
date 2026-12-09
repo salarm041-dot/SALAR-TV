@@ -391,12 +391,14 @@ def quick_playlist_has_media(url):
                 with urlopen(req, timeout=3) as response:
                     return response.status in (200, 206) and bool(response.read(1024))
             except Exception as exc:
+                print(f"RADIO CHILD REQUEST ERROR {target} | {type(exc).__name__}: {str(exc)[:180]}", flush=True)
                 result = probe_exception_result(exc)
                 if result is False:
                     return False
                 inconclusive = True
         return None if inconclusive else False
     except Exception as exc:
+        print(f"RADIO PLAYLIST REQUEST ERROR {url} | {type(exc).__name__}: {str(exc)[:180]}", flush=True)
         return probe_exception_result(exc)
 
 def quick_validate(url):
