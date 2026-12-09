@@ -731,10 +731,11 @@ fun SalarTvApp(isInPip: Boolean = false) {
                 .build()
         )
     }
-    LaunchedEffect(player, liveDubbingEnabled, keepOriginalAudio) {
-        // Preserve speech-recognition input while lowering the original track
-        // when the user wants Persian TTS dubbing to stand out.
-        player.volume = if (liveDubbingEnabled && !keepOriginalAudio) 0.25f else 1f
+    LaunchedEffect(player, liveDubbingEnabled, keepOriginalAudio, selected?.kind) {
+        // Live dubbing gain applies to TV playback only; radio has its own user-controlled volume.
+        if (selected?.kind != "رادیو") {
+            player.volume = if (liveDubbingEnabled && !keepOriginalAudio) 0.25f else 1f
+        }
     }
     BackHandler(enabled = !isInPip && (selected != null || page != "خانه" || pageHistory.isNotEmpty())) {
         if (selected != null) {
@@ -2444,7 +2445,9 @@ private fun RadioPlayerScreen(
 ) {
     val context = LocalContext.current
     var playing by remember(player) { mutableStateOf(player.isPlaying) }
-    var volume by remember(player) { mutableFloatStateOf(player.volume) }
+    var volume by remember(player) { mutableFloatStateOf(player.volume.coerceIn(0f, 1f)) }
+    var volumeBeforeMute by remember(player) { mutableFloatStateOf(if (player.volume > 0f) player.volume else 1f) }
+    var isMuted by remember(player) { mutableStateOf(player.volume <= 0f) }
     var elapsedSeconds by remember(channel.url) { mutableLongStateOf(0L) }
     var recording by remember(channel.url) { mutableStateOf(false) }
     var fullscreen by remember(channel.url) { mutableStateOf(false) }
@@ -2528,8 +2531,40 @@ private fun RadioPlayerScreen(
             Text("LIVE", color = Gold, fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.width(42.dp), textAlign = TextAlign.End)
         }
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            Icon(Icons.Default.VolumeUp, null, tint = TextMain, modifier = Modifier.size(22.dp))
-            Slider(value = volume.coerceIn(0f, 1f), onValueChange = { volume = it; player.volume = it }, modifier = Modifier.weight(1f))
+            IconButton(
+                onClick = {
+                    if (isMuted || player.volume <= 0f) {
+                        val restored = volumeBeforeMute.coerceIn(0.05f, 1f)
+                        volume = restored
+                        player.volume = restored
+                        isMuted = false
+                    } else {
+                        volumeBeforeMute = player.volume.coerceIn(0.05f, 1f)
+                        volume = 0f
+                        player.volume = 0f
+                        isMuted = true
+                    }
+                },
+                modifier = Modifier.size(38.dp)
+            ) {
+                Icon(
+                    if (isMuted || volume <= 0f) Icons.Default.VolumeOff else if (volume < 0.5f) Icons.Default.VolumeDown else Icons.Default.VolumeUp,
+                    contentDescription = if (isMuted || volume <= 0f) "وصل کردن صدا" else "قطع صدا",
+                    tint = if (isMuted || volume <= 0f) Gold else TextMain,
+                    modifier = Modifier.size(23.dp)
+                )
+            }
+            Slider(
+                value = volume.coerceIn(0f, 1f),
+                onValueChange = {
+                    volume = it
+                    player.volume = it
+                    isMuted = it <= 0f
+                    if (it > 0f) volumeBeforeMute = it
+                },
+                valueRange = 0f..1f,
+                modifier = Modifier.weight(1f)
+            )
             IconButton(onClick = onPrevious) { Icon(Icons.Default.SkipPrevious, "ایستگاه قبلی", tint = TextMain, modifier = Modifier.size(28.dp)) }
             IconButton(onClick = {
                 if (player.isPlaying) player.pause() else player.play()
