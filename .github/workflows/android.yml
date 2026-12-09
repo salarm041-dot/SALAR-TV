@@ -172,9 +172,42 @@ jobs:
           international=sum(("خارج از ایران" in group(m) or "بین‌المللی" in group(m) or "بین المللی" in group(m)) for m,_ in entries)
           print(f"FINAL RADIO DIRECTORY: {len(entries)} entries; provincial={provincial}; national={national}; international={international}")
           if provincial < 30: raise SystemExit(f"Incomplete provincial radio section: {provincial}/30 core provincial stations")
+          required = [
+              "رادیو البرز", "رادیو خوزستان", "رادیو کردستان", "رادیو یزد",
+              "رادیو مازندران", "رادیو چهارمحال", "رادیو گلستان",
+              "رادیو آذربایجان غربی", "رادیو آذربایجان شرقی", "رادیو اردبیل",
+              "رادیو کرمانشاه", "رادیو ایلام", "رادیو خلیج فارس", "رادیو گیلان",
+              "رادیو قم", "رادیو مرکزی", "رادیو همدان", "رادیو زنجان", "رادیو سمنان",
+              "رادیو که", "رادیو بوشهر", "رادیو فارس", "رادیو اصفهان", "رادیو لرستان",
+              "رادیو خراسان رضوی", "رادیو خراسان جنوبی", "رادیو خراسان شمالی",
+              "رادیو سیستان و بلوچستان", "رادیو قزوین"
+          ]
+          province_names = [m.split(",",1)[-1].strip() for m,u in entries if "شبکه‌های استانی رادیو" in group(m)]
+          missing = [name for name in required if not any(name in actual for actual in province_names)]
+          kerman = next(((m,u) for m,u in entries if "شبکه‌های استانی رادیو" in group(m)
+                         and m.split(",",1)[-1].strip() == "رادیو کرمان"), None)
+          kermanshah = next(((m,u) for m,u in entries if "شبکه‌های استانی رادیو" in group(m)
+                             and "رادیو کرمانشاه" in m), None)
+          if not kerman: missing.append("رادیو کرمان")
+          if not kermanshah: missing.append("رادیو کرمانشاه")
+          if kerman and kermanshah and (kerman[1] == kermanshah[1] or "/radio-kerman/playlist.m3u8" in kermanshah[1]):
+              raise SystemExit("Kermanshah was mapped to the Kerman stream; refusing to package mismatched station audio.")
+          if missing: raise SystemExit("Missing required provincial stations: " + ", ".join(missing))
           if national < 8: raise SystemExit(f"Incomplete national radio section: {national}/8 minimum")
           if international < 6: raise SystemExit(f"Incomplete international Persian radio section: {international}/6 minimum")
           PY
+
+      - name: Publish verified radio playlist for in-app refresh
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add patch/radio-candidates.m3u
+          if ! git diff --cached --quiet; then
+            git commit -m "Publish validated Persian radio playlist [skip ci]"
+            git push origin "HEAD:${GITHUB_REF_NAME}"
+          else
+            echo "Verified radio playlist is unchanged."
+          fi
 
       - name: Apply corrected app source and recording module
         run: |
@@ -191,6 +224,7 @@ jobs:
           install -D patch/ic_salar_tv.xml "$PROJECT_DIR/app/src/main/res/drawable/ic_salar_tv.xml"
           install -D patch/ic_salar_tv_foreground.xml "$PROJECT_DIR/app/src/main/res/drawable/ic_salar_tv_foreground.xml"
           install -D patch/salar-tv-icon.jpg "$PROJECT_DIR/app/src/main/res/drawable-nodpi/salar_tv_icon.jpg"
+          install -D patch/radio_iran_logo.jpg "$PROJECT_DIR/app/src/main/res/drawable-nodpi/radio_iran_logo.jpg"
           install -D patch/ic_launcher_fallback.xml "$PROJECT_DIR/app/src/main/res/mipmap/ic_launcher.xml"
           install -D patch/ic_launcher_adaptive.xml "$PROJECT_DIR/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml"
           python3 - "$PROJECT_DIR/app/src/main/AndroidManifest.xml" <<'PY'

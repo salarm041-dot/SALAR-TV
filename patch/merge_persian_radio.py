@@ -25,6 +25,7 @@ PERSIAN_NAME_MAP = {
     "rfi persian": "رادیو فرانسه فارسی",
     "radio yar plus2": "رادیو یار پلاس ۲",
     "radio sarcheshme": "رادیو سرچشمه",
+    "radio varzesh": "رادیو ورزش",
     "hamsafar": "رادیو همسفر",
     "iran on air": "ایران آن ایر",
     "radio mokashefeh": "رادیو مکاشفه",
@@ -89,6 +90,8 @@ def inspect_station(station):
     url = station.get("url_resolved") or station.get("url") or ""
     if not url.startswith(("http://", "https://")):
         return None
+    if "live02.rfi.fr" in url.lower():
+        return None  # The RFI Persian endpoint returned HTTP 404 in the final follow-up probe.
     language = (station.get("language") or "").lower()
     languages = {x.strip() for x in language.split(",") if x.strip()}
     if "persian" not in languages:
@@ -107,6 +110,8 @@ def inspect_station(station):
             "bitrate": station.get("bitrate", 0), "homepage": station.get("homepage", "")}
 
 def validate(item):
+    if "radio-varzesh" in item["url"].lower() and "ورزش" not in item["name"] and "varzesh" not in item["name"].lower():
+        return {**item, "ok": False, "status": None, "detail": "station name does not match Sports stream slug"}
     req = Request(item["url"], headers=STREAM_HEADERS)
     try:
         with urlopen(req, timeout=18) as response:
@@ -156,6 +161,18 @@ def main():
                     stations.setdefault(item["url"], item)
         except Exception as error:
             errors.append(path + " :: " + type(error).__name__ + ": " + str(error)[:160])
+
+    # Remove entries known to be outside the requested Persian-only scope or
+    # whose endpoint failed the post-build confirmation probe.
+    excluded_names = ("رادیو مهر", "رادیو البلاد", "امبدد", "رادیو فرانسه فارسی")
+    filtered_entries = []
+    for meta, url in entries:
+        station_name = meta.split(",", 1)[-1].strip()
+        if any(term in station_name for term in excluded_names) or "live02.rfi.fr" in url.lower():
+            print("REMOVED OUT-OF-SCOPE/UNSTABLE RADIO:", station_name, url)
+            continue
+        filtered_entries.append((meta, url))
+    entries = filtered_entries
 
     candidates = list(stations.values())
     existing_items = [

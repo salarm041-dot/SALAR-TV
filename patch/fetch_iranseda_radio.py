@@ -10,6 +10,11 @@ import re, sys, time
 BASE = "https://radio.iranseda.ir"
 PLAYER = "https://player.iranseda.ir"
 PLAYLIST = Path("patch/radio-candidates.m3u")
+PROVINCIAL_SLUG_FALLBACKS = {
+    "511": ("radio-kermanshah", "radio-kermanshahi"),
+}
+CDN_HOSTS = ("s0cdn1", "s1cdn3", "s2cdn3", "s3cdn1", "s4cdn3", "s6cdn3")
+
 PROVINCIAL_CHANNELS = [
     ("501", "البرز"), ("502", "خوزستان"), ("503", "کردستان"),
     ("504", "یزد"), ("505", "مازندران"), ("506", "چهارمحال و بختیاری"),
@@ -136,6 +141,13 @@ def stream_candidates(channel):
                     found.append(candidate)
         except Exception:
             pass
+    # A known bad generic player-page fallback once mapped Kermanshah to
+    # Kerman. Probe station-specific official CDN slugs for that channel ID.
+    for slug in PROVINCIAL_SLUG_FALLBACKS.get(str(ch), ()):
+        for host in CDN_HOSTS:
+            candidate = f"https://{host}.iranseda.ir/liveedgeprovincial/{slug}/playlist.m3u8"
+            if candidate not in found:
+                found.append(candidate)
     return found
 
 
@@ -207,6 +219,16 @@ def main():
     def inspect(item):
         kind, ch, name = item
         for url in stream_candidates((ch, name)):
+            lower_url = url.lower()
+            # Never let a generic/fallback Sports feed be attached to another
+            # station name. This guards the exact "all stations play Varzesh"
+            # failure mode from the previous page-order parser.
+            if "radio-varzesh" in lower_url and "ورزش" not in name:
+                print(f"REJECT IDENTITY MISMATCH {name} :: {url}")
+                continue
+            if "کرمانشاه" in name and "/radio-kerman/playlist.m3u8" in lower_url:
+                print(f"REJECT KERMANSHAH/KERMAN MISMATCH {name} :: {url}")
+                continue
             if playlist_has_media(url):
                 return kind, ch, name, url
         return kind, ch, name, None
@@ -279,7 +301,9 @@ def main():
         f"provincial_listed={sum(1 for kind,_,_ in unique.values() if kind == 'ostani')}\n"
         f"provincial_verified={sum(1 for kind,_,_,url in results if kind == 'ostani' and url)}\n"
         f"added={added}\nreplaced={replaced}\nunverified={failed}\n"
-        f"final_playlist_entries={len(final_entries)}\n",
+        f"final_playlist_entries={len(final_entries)}\n"
+        f"verified_stations=" + ";".join(f"{kind}|{ch}|{name}|{url}" for kind,ch,name,url in results if url) + "\n"
+        f"unverified_stations=" + ";".join(f"{kind}|{ch}|{name}" for kind,ch,name,url in results if not url) + "\n",
         encoding="utf-8",
     )
     print(f"IRANSEDA RADIO: {len(results)-failed}/{len(results)} verified; {added} added, {replaced} updated, {failed} unavailable/unverified.")

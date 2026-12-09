@@ -917,6 +917,7 @@ fun SalarTvApp(isInPip: Boolean = false) {
         ) { padding ->
             Column(Modifier.padding(padding).fillMaxSize().then(if (page == "چندنمایی") Modifier else Modifier.padding(16.dp))) {
                 if (selected != null) {
+                    if (selected!!.kind != "رادیو") {
                     Row(
                         Modifier.fillMaxWidth().padding(bottom = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
@@ -948,7 +949,8 @@ fun SalarTvApp(isInPip: Boolean = false) {
                             }
                         }
                     }
-                    if (selected!!.kind != "وب") {
+                    }
+                    if (selected!!.kind != "وب" && selected!!.kind != "رادیو") {
                         Text("انتخاب پخش‌کننده", color = Gold, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             FilterChip(selected = !useExternalPlayer, onClick = { useExternalPlayer = false; if (rememberPlayerChoice) prefs.edit().putBoolean("external_player_default", false).apply() },
@@ -974,6 +976,17 @@ fun SalarTvApp(isInPip: Boolean = false) {
                         val currentIndex = radioStations.indexOfFirst { it.url == selected!!.url }
                         RadioPlayerScreen(
                             channel = selected!!, player = player,
+                            useExternalPlayer = useExternalPlayer,
+                            onExternalPlayerChange = { enabled ->
+                                useExternalPlayer = enabled
+                                if (rememberPlayerChoice) prefs.edit().putBoolean("external_player_default", enabled).apply()
+                            },
+                            rememberPlayerChoice = rememberPlayerChoice,
+                            onRememberPlayerChoiceChange = { enabled ->
+                                rememberPlayerChoice = enabled
+                                if (enabled) prefs.edit().putBoolean("external_player_default", useExternalPlayer).apply()
+                                else prefs.edit().remove("external_player_default").apply()
+                            },
                             onBack = { closeSelectedPlayer() },
                             onFavorite = { toggleFavorite(channels, selected!!, ::saveChannels) },
                             onPrevious = { if (currentIndex > 0) selectChannel(radioStations[currentIndex - 1]) },
@@ -1578,6 +1591,13 @@ fun SalarTvApp(isInPip: Boolean = false) {
                     }
                     LaunchedEffect(selectedPlaybackUrl, selected!!.httpHeaders, useExternalPlayer, selected!!.kind) {
                         val streamAddress = selectedPlaybackUrl ?: selected!!.url
+                        // Radio is audio-first: disable video tracks even if a broadcaster
+                        // publishes an audio+video HLS feed. TV playback restores video.
+                        trackSelector.setParameters(
+                            trackSelector.buildUponParameters()
+                                .setTrackTypeDisabled(C.TRACK_TYPE_VIDEO, selected!!.kind == "رادیو")
+                                .build()
+                        )
                         // Use music audio-focus semantics for radio streams, movie semantics for TV.
                         player.setAudioAttributes(
                             androidx.media3.common.AudioAttributes.Builder()
@@ -2438,23 +2458,49 @@ fun IranTvPage(channels: List<Channel>, onSelect: (Channel) -> Unit, onFavorite:
 private fun RadioPlayerScreen(
     channel: Channel,
     player: ExoPlayer,
+    useExternalPlayer: Boolean,
+    onExternalPlayerChange: (Boolean) -> Unit,
+    rememberPlayerChoice: Boolean,
+    onRememberPlayerChoiceChange: (Boolean) -> Unit,
     onBack: () -> Unit,
     onFavorite: () -> Unit,
     onPrevious: () -> Unit,
     onNext: () -> Unit
 ) {
     val context = LocalContext.current
-    var playing by remember(player) { mutableStateOf(player.isPlaying) }
+    val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
+    val artworkSize = if (isLandscape) 68.dp else 116.dp
+    val spectrumHeight = if (isLandscape) 42.dp else 104.dp
+    val panelPadding = if (isLandscape) 8.dp else 14.dp
+    val sectionGap = if (isLandscape) 4.dp else 12.dp
+    var playing by remember(player) { mutableStateOf(player.isPlaying && !useExternalPlayer) }
     var volume by remember(player) { mutableFloatStateOf(player.volume.coerceIn(0f, 1f)) }
     var volumeBeforeMute by remember(player) { mutableFloatStateOf(if (player.volume > 0f) player.volume else 1f) }
     var isMuted by remember(player) { mutableStateOf(player.volume <= 0f) }
     var elapsedSeconds by remember(channel.url) { mutableLongStateOf(0L) }
-    var recording by remember(channel.url) { mutableStateOf(false) }
+    var recording by remember(channel.url) { mutableStateOf(HlsRecorderService.isRecording(channel.url)) }
+    LaunchedEffect(channel.url) {
+        while (true) {
+            recording = HlsRecorderService.isRecording(channel.url)
+            delay(500)
+        }
+    }
     var fullscreen by remember(channel.url) { mutableStateOf(false) }
     var showMoreMenu by remember(channel.url) { mutableStateOf(false) }
-    LaunchedEffect(player) {
+    var recordingDurationMinutes by remember(channel.url) { mutableIntStateOf(60) }
+    var sleepTimerMinutes by remember(channel.url) { mutableIntStateOf(0) }
+    LaunchedEffect(sleepTimerMinutes, channel.url) {
+        if (sleepTimerMinutes > 0) {
+            delay(sleepTimerMinutes * 60_000L)
+            player.pause()
+            playing = false
+            sleepTimerMinutes = 0
+            android.widget.Toast.makeText(context, "تایمر خواب رادیو فعال شد؛ پخش متوقف شد.", android.widget.Toast.LENGTH_LONG).show()
+        }
+    }
+    LaunchedEffect(player, useExternalPlayer) {
         while (true) {
-            playing = player.isPlaying
+            playing = !useExternalPlayer && player.isPlaying
             delay(350)
         }
     }
@@ -2470,10 +2516,11 @@ private fun RadioPlayerScreen(
     )
     Column(
         Modifier.fillMaxWidth()
+            .then(if (isLandscape) Modifier else Modifier.verticalScroll(rememberScrollState()))
             .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Panel, Background, Background)), RoundedCornerShape(24.dp))
             .border(1.dp, Gold.copy(alpha = 0.38f), RoundedCornerShape(24.dp))
-            .padding(14.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+            .padding(panelPadding),
+        verticalArrangement = Arrangement.spacedBy(sectionGap)
     ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, contentDescription = "بازگشت", tint = Gold) }
@@ -2485,29 +2532,42 @@ private fun RadioPlayerScreen(
                 Row(Modifier.padding(horizontal = 10.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Default.FiberManualRecord, null, tint = Color(0xFF45E58A), modifier = Modifier.size(8.dp))
                     Spacer(Modifier.width(5.dp))
-                    Text("در حال پخش", color = Color(0xFF65E99A), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    Text(if (useExternalPlayer) "پخش‌کننده خارجی" else if (playing) "در حال پخش" else "آماده پخش",
+                        color = if (playing || useExternalPlayer) Color(0xFF65E99A) else SecondaryText,
+                        fontSize = 10.sp, fontWeight = FontWeight.Bold)
                 }
             }
         }
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-            Box(Modifier.size(116.dp).background(Color.White, RoundedCornerShape(20.dp))
+            Box(Modifier.size(artworkSize).background(Color.White, RoundedCornerShape(20.dp))
                 .border(2.dp, Gold.copy(alpha = 0.75f), RoundedCornerShape(20.dp)), contentAlignment = Alignment.Center) {
-                ChannelLogo(channel.logoUrl, "رادیو", 104.dp)
+                if (channel.logoUrl.isBlank() && channel.name.contains("رادیو ایران", ignoreCase = true)) {
+                    Image(
+                        painter = painterResource(id = R.drawable.radio_iran_logo),
+                        contentDescription = "نشان رادیو ایران",
+                        modifier = Modifier.fillMaxSize().padding(3.dp),
+                        contentScale = ContentScale.Fit
+                    )
+                } else {
+                    ChannelLogo(channel.logoUrl, "رادیو", if (isLandscape) 62.dp else 104.dp)
+                }
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(channel.name, color = TextMain, fontSize = 23.sp, fontWeight = FontWeight.ExtraBold, maxLines = 2)
+                Text(channel.name, color = TextMain, fontSize = if (isLandscape) 19.sp else 23.sp,
+                    fontWeight = FontWeight.ExtraBold, maxLines = 2)
                 Text(radioCategory(channel) + "  •  پخش زنده", color = SecondaryText, fontSize = 13.sp)
                 Surface(color = Panel, shape = RoundedCornerShape(50.dp),
                     border = androidx.compose.foundation.BorderStroke(1.dp, Gold.copy(alpha = .35f))) {
                     Row(Modifier.padding(horizontal = 10.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Default.GraphicEq, null, tint = Gold, modifier = Modifier.size(17.dp))
                         Spacer(Modifier.width(6.dp))
-                        Text(if (playing) "در حال پخش ..." else "پخش متوقف است", color = Gold, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        Text(if (useExternalPlayer) "در برنامهٔ خارجی پخش می‌شود" else if (playing) "در حال پخش ..." else "برای شروع پخش آماده است",
+                            color = Gold, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                     }
                 }
             }
         }
-        Row(Modifier.fillMaxWidth().height(104.dp).padding(horizontal = 2.dp),
+        Row(Modifier.fillMaxWidth().height(spectrumHeight).padding(horizontal = 2.dp),
             horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.Bottom) {
             repeat(36) { index ->
                 val animated = spectrum.animateFloat(
@@ -2532,7 +2592,8 @@ private fun RadioPlayerScreen(
             Text("LIVE", color = Gold, fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.width(42.dp), textAlign = TextAlign.End)
         }
         Row(
-            Modifier.fillMaxWidth().background(Panel.copy(alpha = .82f), RoundedCornerShape(18.dp)).padding(horizontal = 8.dp, vertical = 4.dp),
+            Modifier.fillMaxWidth().background(Panel.copy(alpha = .82f), RoundedCornerShape(18.dp))
+                .padding(horizontal = 8.dp, vertical = if (isLandscape) 0.dp else 4.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceEvenly
         ) {
@@ -2541,14 +2602,19 @@ private fun RadioPlayerScreen(
             }
             IconButton(
                 onClick = {
-                    if (player.isPlaying) player.pause() else player.play()
-                    playing = player.isPlaying
+                    if (useExternalPlayer) {
+                        onExternalPlayerChange(false)
+                    } else {
+                        if (player.isPlaying) player.pause() else player.play()
+                        playing = player.isPlaying
+                    }
                 },
-                modifier = Modifier.size(54.dp).background(Gold.copy(alpha = .18f), RoundedCornerShape(50.dp))
+                modifier = Modifier.size(if (isLandscape) 46.dp else 54.dp).background(Gold.copy(alpha = .18f), RoundedCornerShape(50.dp))
                     .border(2.dp, Gold, RoundedCornerShape(50.dp))
             ) {
-                Icon(if (playing) Icons.Default.Pause else Icons.Default.PlayArrow,
-                    contentDescription = if (playing) "توقف" else "پخش", tint = Gold, modifier = Modifier.size(32.dp))
+                Icon(if (!useExternalPlayer && playing) Icons.Default.Pause else Icons.Default.PlayArrow,
+                    contentDescription = if (useExternalPlayer) "بازگشت به پخش داخلی" else if (playing) "توقف" else "پخش",
+                    tint = Gold, modifier = Modifier.size(if (isLandscape) 27.dp else 32.dp))
             }
             IconButton(onClick = onNext) {
                 Icon(Icons.Default.SkipNext, "ایستگاه بعدی", tint = TextMain, modifier = Modifier.size(26.dp))
@@ -2565,8 +2631,9 @@ private fun RadioPlayerScreen(
                     DropdownMenuItem(
                         text = {
                             Column(Modifier.width(220.dp)) {
-                                Text("بلندی صدا", color = TextMain, fontSize = 12.sp)
-                                Slider(
+                                Text(if (useExternalPlayer) "بلندی صدا را در برنامهٔ خارجی تنظیم کن" else "بلندی صدا",
+                                    color = TextMain, fontSize = 12.sp)
+                                if (!useExternalPlayer) Slider(
                                     value = volume.coerceIn(0f, 1f),
                                     onValueChange = {
                                         volume = it
@@ -2599,25 +2666,66 @@ private fun RadioPlayerScreen(
                         }
                     )
                     DropdownMenuItem(
+                        text = { Text("مدت ضبط: $recordingDurationMinutes دقیقه") },
+                        leadingIcon = { Icon(Icons.Default.Schedule, null) },
+                        onClick = {
+                            recordingDurationMinutes = when (recordingDurationMinutes) {
+                                15 -> 30
+                                30 -> 60
+                                60 -> 120
+                                120 -> 360
+                                else -> 15
+                            }
+                        }
+                    )
+                    DropdownMenuItem(
                         text = { Text(if (recording) "توقف ضبط" else "ضبط رادیو") },
                         leadingIcon = { Icon(if (recording) Icons.Default.Stop else Icons.Default.Radio, null) },
                         onClick = {
                             val intent = Intent(context, HlsRecorderService::class.java).apply {
                                 putExtra("name", channel.name)
                                 putExtra("url", channel.url)
-                                putExtra("duration", 360)
+                                putExtra("duration", recordingDurationMinutes)
+                                if (recording) action = HlsRecorderService.ACTION_STOP_RECORDING
                             }
-                            if (recording) {
-                                context.stopService(intent)
-                                recording = false
-                            } else runCatching {
+                            runCatching {
                                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) context.startForegroundService(intent)
                                 else context.startService(intent)
-                                recording = true
+                                recording = !recording
                             }.onFailure {
-                                android.widget.Toast.makeText(context, "شروع ضبط ممکن نشد.", android.widget.Toast.LENGTH_SHORT).show()
+                                android.widget.Toast.makeText(context, if (recording) "توقف ضبط ممکن نشد." else "شروع ضبط ممکن نشد.",
+                                    android.widget.Toast.LENGTH_SHORT).show()
                             }
                             showMoreMenu = false
+                        }
+                    )
+                    DropdownMenuItem(
+                        text = { Text("تایمر خواب: " + if (sleepTimerMinutes == 0) "خاموش" else "$sleepTimerMinutes دقیقه") },
+                        leadingIcon = { Icon(Icons.Default.Bedtime, null) },
+                        enabled = !useExternalPlayer,
+                        onClick = {
+                            sleepTimerMinutes = when (sleepTimerMinutes) {
+                                0 -> 15
+                                15 -> 30
+                                30 -> 60
+                                60 -> 90
+                                else -> 0
+                            }
+                        }
+                    )
+                    DropdownMenuItem(
+                        text = { Text(if (useExternalPlayer) "بازگشت به پخش‌کننده داخلی" else "پخش با برنامهٔ خارجی") },
+                        leadingIcon = { Icon(if (useExternalPlayer) Icons.Default.PlayCircle else Icons.Default.OpenInNew, null) },
+                        onClick = {
+                            onExternalPlayerChange(!useExternalPlayer)
+                            showMoreMenu = false
+                        }
+                    )
+                    DropdownMenuItem(
+                        text = { Text(if (rememberPlayerChoice) "عدم ذخیره انتخاب پخش‌کننده" else "ذخیره انتخاب پخش‌کننده") },
+                        leadingIcon = { Icon(Icons.Default.Bookmark, null) },
+                        onClick = {
+                            onRememberPlayerChoiceChange(!rememberPlayerChoice)
                         }
                     )
                     DropdownMenuItem(
@@ -2638,13 +2746,16 @@ private fun RadioPlayerScreen(
             }
         }
         Row(Modifier.fillMaxWidth().background(Panel.copy(alpha = .9f), RoundedCornerShape(16.dp))
-            .border(1.dp, Gold.copy(alpha = .22f), RoundedCornerShape(16.dp)).padding(horizontal = 14.dp, vertical = 12.dp),
+            .border(1.dp, Gold.copy(alpha = .22f), RoundedCornerShape(16.dp))
+            .padding(horizontal = 12.dp, vertical = if (isLandscape) 6.dp else 12.dp),
             verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Default.Radio, null, tint = Gold, modifier = Modifier.size(28.dp))
             Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f)) {
                 Text(channel.name + "  •  " + radioCategory(channel), color = TextMain, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                Text("پخش زنده از SALAR TV", color = SecondaryText, fontSize = 10.sp)
+                Text(if (useExternalPlayer) "پخش از برنامهٔ خارجی انتخاب‌شده"
+                    else if (playing) "پخش زنده از SALAR TV" else "برای آغاز پخش، دکمهٔ پخش را بزن",
+                    color = SecondaryText, fontSize = 10.sp)
             }
             Text("SALAR TV", color = Gold, fontWeight = FontWeight.ExtraBold, fontSize = 12.sp)
         }
