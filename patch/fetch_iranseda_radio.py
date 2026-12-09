@@ -97,6 +97,8 @@ NATIONAL_SLUG_FALLBACKS = {
     "15": ("radio-quran",),
     "17": ("radio-salamat",),
     "20": ("radio-tehran",),
+    "18": ("radio-varzesh",),
+    "101": ("radio-tartil",),
 }
 CDN_HOSTS = ("s0cdn1", "s1cdn3", "s2cdn3", "s3cdn1", "s4cdn3", "s6cdn3")
 FALLBACK_SLUGS = {slug for variants in PROVINCIAL_SLUG_FALLBACKS.values() for slug in variants}
@@ -209,7 +211,7 @@ def parse_channels(kind):
                 out.append((ch, name))
         # Radio Nama are video feeds, not audio-only stations.
         out = [(ch, name) for ch, name in out
-               if "رادیو نما" not in name and not any(x in name for x in ("رادیو عربی", "رادیو انگلیسی", "رادیو دری"))]
+               if name.strip() != "رادیو نما" and not any(x in name for x in ("رادیو عربی", "رادیو انگلیسی", "رادیو دری"))]
     if not out:
         print(f"IRANSEDA PARSE DEBUG {kind}: article_cards={max(0, len(articles)-1)}, page_bytes={len(page.encode('utf-8'))}")
     return out
@@ -446,7 +448,7 @@ def main():
         # Sequential bounded probing avoids nested pools and orphaned sockets.
         # Keep normal stations fast, but allow unresolved core provincial
         # and national stations to try several official CDN host/slug variants.
-        probe_budget = 24 if str(ch) in {"507", "509", "536", "537"} else (20 if str(ch) in {"11", "12", "14", "15", "16", "17", "20", "21", "22", "26", "28", "29", "203", "530", "535"} else 8)
+        probe_budget = 24 if str(ch) in {"507", "509", "529", "536", "537"} else (20 if str(ch) in {"11", "12", "14", "15", "16", "17", "20", "21", "22", "26", "28", "29", "203", "530", "535"} else 8)
         candidates = candidates[:probe_budget]
         for url in candidates:
             try:
