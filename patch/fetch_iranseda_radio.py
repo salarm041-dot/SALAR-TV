@@ -31,6 +31,13 @@ PROVINCIAL_SLUG_FALLBACKS = {
     "521": ("radio-kish", "radio-kishisland"),
     "529": ("radio-khorasanejonubi", "radio-khorasan-jonubi", "radio-birjand"),
     "531": ("radio-mahabad",),
+    # Additional provincial slugs for stations that were listed but not
+    # discoverable from their IranSeda player pages in the last run.
+    "514": ("radio-khalijfars", "radio-khalijefars"),
+    "517": ("radio-markazi", "radio-arak"),
+    "518": ("radio-hamedan", "radio-hamadan"),
+    "528": ("radio-khorasanrazavi", "radio-khorasan-razavi", "radio-mashhad"),
+    "532": ("radio-sistanobaluchestan", "radio-sistan", "radio-zahedan"),
 }
 PROVINCIAL_URL_FALLBACKS = {
     "505": ("http://cdn1.live.irib.ir:1935/e-radio/r-sari.stream/playlist.m3u8",),
@@ -387,7 +394,7 @@ def main():
             candidates.append(url)
 
         # Sequential bounded probing avoids nested pools and orphaned sockets.
-        candidates = candidates[:3]
+        candidates = candidates[:8]
         for url in candidates:
             try:
                 if quick_validate(url):
