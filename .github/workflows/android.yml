@@ -134,8 +134,9 @@ jobs:
           if-no-files-found: ignore
 
       - name: Discover and validate complete IranSeda radio streams
+        timeout-minutes: 14
         run: |
-          python3 patch/fetch_iranseda_radio.py
+          timeout --signal=TERM --kill-after=20s 13m python3 patch/fetch_iranseda_radio.py
       - name: Upload IranSeda radio validation report
         if: always()
         uses: actions/upload-artifact@v4
