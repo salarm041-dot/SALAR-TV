@@ -161,7 +161,7 @@ def parse_channels(kind):
     # into an empty discovery result or cause previously verified stations
     # to be discarded.
     try:
-        _, page = get(url, timeout=10, attempts=4)
+        _, page = get(url, timeout=6, attempts=2)
     except Exception as exc:
         page = ""
         print(f"IRANSEDA DIRECTORY RETRIES EXHAUSTED {kind}: {type(exc).__name__}: {exc}", flush=True)
@@ -487,12 +487,12 @@ def main():
         # Sequential bounded probing avoids nested pools and orphaned sockets.
         # Keep normal stations fast, but allow unresolved core provincial
         # and national stations to try several official CDN host/slug variants.
-        probe_budget = 30 if str(ch) in {"536", "537"} else (24 if str(ch) in {"503", "507", "509", "514", "523", "524", "529"} else (20 if str(ch) in {"11", "12", "13", "14", "15", "16", "17", "20", "21", "22", "26", "28", "29", "203", "530", "535"} else 8))
+        probe_budget = 18 if str(ch) in {"536", "537"} else (10 if str(ch) in {"503", "507", "509", "514", "523", "524", "529"} else (8 if str(ch) in {"11", "12", "13", "14", "15", "16", "17", "20", "21", "22", "26", "28", "29", "203", "530", "535"} else 6))
         candidates = candidates[:probe_budget]
         # A station must never monopolize a worker by walking every CDN
         # variant sequentially. Each quick HLS probe has bounded socket
         # timeouts; this wall-clock budget caps the total work per station.
-        station_deadline = time.monotonic() + (100 if str(ch) in {"536", "537"} else 45)
+        station_deadline = time.monotonic() + (50 if str(ch) in {"536", "537"} else 24)
         for index, url in enumerate(candidates, 1):
             if time.monotonic() >= station_deadline:
                 print(f"RADIO PROBE BUDGET EXHAUSTED {kind} {name} (channel {ch}); tried {index-1}/{len(candidates)}", flush=True)
@@ -508,7 +508,7 @@ def main():
         return kind, ch, name, None
 
     print(f"IRANSEDA DISCOVERY START: {len(unique)} stations", flush=True)
-    with ThreadPoolExecutor(max_workers=6) as pool:
+    with ThreadPoolExecutor(max_workers=10) as pool:
         results = list(pool.map(inspect, unique.values()))
     print("IRANSEDA DISCOVERY COMPLETE; checking existing playlist entries", flush=True)
 
