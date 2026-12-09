@@ -7,7 +7,7 @@ from urllib.parse import urljoin
 from urllib.request import Request, urlopen
 import re, sys, time
 
-BASE = "https://iranseda.ir"
+BASE = "https://radio.iranseda.ir"
 PLAYER = "https://player.iranseda.ir"
 PLAYLIST = Path("patch/radio-candidates.m3u")
 HEADERS = {
@@ -26,15 +26,21 @@ def clean(s):
 def parse_channels(kind):
     url = f"{BASE}/radiolist/?VALID=TRUE&t={kind}"
     _, page = get(url)
-    chunks = re.split(r'<article class="col-plus-lg-4', page)[1:]
+    # IranSeda's current radio list uses a different card markup than the
+    # older col-plus-lg-4/article structure. Extract channel IDs and titles
+    # independently, then pair them in document order.
+    ids = re.findall(r'(?:/live/|live-player/)[^"\\'<> ]*?[?&](?:amp;)?(?:ch|CH)=(\\d+)', page, re.I)
+    names = [
+        clean(x) for x in re.findall(r'<h4\\b[^>]*>(.*?)</h4>', page, re.I | re.S)
+    ]
+    # De-duplicate IDs while preserving order (navigation can repeat links).
+    ids = list(dict.fromkeys(ids))
     out = []
-    for chunk in chunks:
-        idm = re.search(r'live/\?VALID=TRUE&(?:amp;)?ch=(\d+)', chunk)
-        if not idm:
-            continue
-        name = clean((re.search(r'<h4[^>]*>(.*?)</h4>', chunk, re.S) or [None, ""])[1])
-        if name:
-            out.append((idm.group(1), name))
+    for ch, name in zip(ids, names):
+        if name and name not in ("رادیو", "رادیو استانی", "رادیو سراسری", "رادیو نما"):
+            out.append((ch, name))
+    if not out:
+        print(f"IRANSEDA PARSE DEBUG {kind}: ids={len(ids)}, h4_titles={len(names)}, page_bytes={len(page.encode('utf-8'))}")
     return out
 
 def stream_candidates(channel):
