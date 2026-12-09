@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Fetch and segment-validate official IranSeda live radio streams at build time."""
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from html import unescape
 from pathlib import Path
 from urllib.parse import urljoin
@@ -363,15 +363,39 @@ def main():
                 return quick_playlist_has_media(url)
             return playlist_has_media(url)
 
-        # Probe a station's candidate CDN endpoints concurrently. The previous
-        # serial loop could spend several minutes per station on dead CDN nodes,
-        # causing the complete build job to exceed its 35-minute limit.
+        # Bound the candidate set and stop as soon as one real media segment
+        # is verified. The old pool.map() waited for every dead CDN candidate
+        # even after a working stream had already been found.
+        fallback_candidates = []
+        page_candidates = []
+        for url in dict.fromkeys(candidates):
+            is_fallback = kind == "ostani" and (
+                any(f"/{slug}/" in url.lower() for slug in FALLBACK_SLUGS)
+                or url in PROVINCIAL_URL_FALLBACKS.get(str(ch), ())
+            )
+            (fallback_candidates if is_fallback else page_candidates).append(url)
+        # Keep a small, deterministic fallback window: up to two CDN-host
+        # rounds. This prevents dozens of dead slug/host combinations per
+        # province from dominating the entire build.
+        candidates = page_candidates[:8] + fallback_candidates[:12]
         if candidates:
-            with ThreadPoolExecutor(max_workers=min(6, len(candidates))) as probes:
-                checks = list(probes.map(validate, candidates))
-            for url, ok in zip(candidates, checks):
-                if ok:
-                    return kind, ch, name, url
+            probes = ThreadPoolExecutor(max_workers=min(6, len(candidates)))
+            futures = {probes.submit(validate, url): url for url in candidates}
+            try:
+                for future in as_completed(futures):
+                    url = futures[future]
+                    try:
+                        if future.result():
+                            for pending in futures:
+                                if pending is not future:
+                                    pending.cancel()
+                            return kind, ch, name, url
+                    except Exception as exc:
+                        print(f"RADIO PROBE ERROR {name} | {url} | {type(exc).__name__}: {str(exc)[:100]}")
+            finally:
+                # Do not wait for queued probes after a valid stream is found.
+                # Active HTTP calls retain their explicit socket timeouts.
+                probes.shutdown(wait=False, cancel_futures=True)
         return kind, ch, name, None
 
     with ThreadPoolExecutor(max_workers=8) as pool:
