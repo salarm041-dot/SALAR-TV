@@ -27,9 +27,32 @@ PROVINCIAL_SLUG_FALLBACKS = {
     "533": ("radio-qazvin",),
     "536": ("radio-marivan",),
     "537": ("radio-maragheh", "radio-maragha"),
+    "515": ("radio-gilan", "radio-guilan"),
+    "521": ("radio-kish", "radio-kishisland"),
+    "529": ("radio-khorasanejonubi", "radio-khorasan-jonubi", "radio-birjand"),
+    "531": ("radio-mahabad",),
 }
 PROVINCIAL_URL_FALLBACKS = {
     "505": ("http://cdn1.live.irib.ir:1935/e-radio/r-sari.stream/playlist.m3u8",),
+}
+# Alternate official Telewebion radio HLS feeds. They are candidates only:
+# none enters the playlist unless the manifest and a real media segment pass.
+NATIONAL_URL_FALLBACKS = {
+    "11": ("https://ncdn.telewebion.ir/radioiran/live/playlist.m3u8",),
+    "12": ("https://ncdn.telewebion.ir/radiopayam/live/playlist.m3u8",),
+    "13": ("https://ncdn.telewebion.ir/radiojavan/live/playlist.m3u8",),
+    "14": ("https://ncdn.telewebion.ir/radiomaaref/live/playlist.m3u8",),
+    "15": ("https://ncdn.telewebion.ir/radioquran/live/playlist.m3u8",),
+    "16": ("https://ncdn.telewebion.ir/radiofarhang/live/playlist.m3u8",),
+    "17": ("https://ncdn.telewebion.ir/radiosalamat/live/playlist.m3u8",),
+    "18": ("https://ncdn.telewebion.ir/radiovarzesh/live/playlist.m3u8",),
+    "19": ("https://ncdn.telewebion.ir/radioeghtesad/live/playlist.m3u8",),
+    "20": ("https://ncdn.telewebion.ir/radiotehran/live/playlist.m3u8",),
+    "21": ("https://ncdn.telewebion.ir/radioava/live/playlist.m3u8",),
+    "23": ("https://ncdn.telewebion.ir/radiosaba/live/playlist.m3u8",),
+    "29": ("https://ncdn.telewebion.ir/radiogoftogoo/live/playlist.m3u8",),
+    "101": ("https://ncdn.telewebion.ir/radiotartil/live/playlist.m3u8",),
+    "203": ("https://ncdn.telewebion.ir/radioziarat/live/playlist.m3u8",),
 }
 CDN_HOSTS = ("s0cdn1", "s1cdn3", "s2cdn3", "s3cdn1", "s4cdn3", "s6cdn3")
 FALLBACK_SLUGS = {slug for variants in PROVINCIAL_SLUG_FALLBACKS.values() for slug in variants}
@@ -205,6 +228,9 @@ def stream_candidates(channel):
             if candidate not in found:
                 found.append(candidate)
     for candidate in PROVINCIAL_URL_FALLBACKS.get(str(ch), ()):
+        if candidate not in found:
+            found.append(candidate)
+    for candidate in NATIONAL_URL_FALLBACKS.get(str(ch), ()):
         if candidate not in found:
             found.append(candidate)
     return found
