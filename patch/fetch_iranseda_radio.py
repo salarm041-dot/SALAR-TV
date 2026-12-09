@@ -39,14 +39,18 @@ PROVINCIAL_SLUG_FALLBACKS = {
     "531": ("radio-mahabad",),
     # Additional provincial slugs for stations that were listed but not
     # discoverable from their IranSeda player pages in the last run.
-    "514": ("radio-khalijfars", "radio-khalijefars"),
+    "503": ("radio-kordestan", "radio-kurdistan", "radio-sanandaj"),
+    "514": ("radio-khalijfars", "radio-khalijefars", "radio-hormozgan", "radio-bandarabbas"),
+    "524": ("radio-fars",),
     "517": ("radio-markazi", "radio-arak"),
     "518": ("radio-hamedan", "radio-hamadan"),
     "528": ("radio-khorasanrazavi", "radio-khorasan-razavi", "radio-mashhad"),
     "532": ("radio-sistanobaluchestan", "radio-sistan", "radio-zahedan"),
 }
 PROVINCIAL_URL_FALLBACKS = {
+    "503": ("http://cdn1.live.irib.ir:1935/e-radio/r-kordestan.stream/playlist.m3u8",),
     "505": ("http://cdn1.live.irib.ir:1935/e-radio/r-sari.stream/playlist.m3u8",),
+    "524": ("http://cdn1.live.irib.ir:1935/e-radio/r-fars.stream/playlist.m3u8",),
 }
 # Alternate official Telewebion radio HLS feeds. They are candidates only:
 # none enters the playlist unless the manifest and a real media segment pass.
@@ -448,7 +452,7 @@ def main():
         # Sequential bounded probing avoids nested pools and orphaned sockets.
         # Keep normal stations fast, but allow unresolved core provincial
         # and national stations to try several official CDN host/slug variants.
-        probe_budget = 24 if str(ch) in {"507", "509", "523", "529", "536", "537"} else (20 if str(ch) in {"11", "12", "13", "14", "15", "16", "17", "20", "21", "22", "26", "28", "29", "203", "530", "535"} else 8)
+        probe_budget = 24 if str(ch) in {"503", "507", "509", "514", "523", "524", "529", "536", "537"} else (20 if str(ch) in {"11", "12", "13", "14", "15", "16", "17", "20", "21", "22", "26", "28", "29", "203", "530", "535"} else 8)
         candidates = candidates[:probe_budget]
         # A station must never monopolize a worker by walking every CDN
         # variant sequentially. Each quick HLS probe has bounded socket
