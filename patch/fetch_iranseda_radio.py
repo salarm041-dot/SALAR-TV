@@ -11,9 +11,18 @@ BASE = "https://radio.iranseda.ir"
 PLAYER = "https://player.iranseda.ir"
 PLAYLIST = Path("patch/radio-candidates.m3u")
 PROVINCIAL_SLUG_FALLBACKS = {
+    "505": ("radio-mazandaran", "radio-sari"),
     "511": ("radio-kermanshah", "radio-kermanshahi"),
+    "522": ("radio-yasuj", "radio-yasouj", "radio-kohgiluyeh", "radio-kohgiluyeh-boyerahmad", "radio-boyerahmad"),
+    "523": ("radio-bushehr", "radio-boushehr", "radio-boshehr"),
+    "536": ("radio-marivan",),
+    "537": ("radio-maragheh", "radio-maragha"),
+}
+PROVINCIAL_URL_FALLBACKS = {
+    "505": ("http://cdn1.live.irib.ir:1935/e-radio/r-sari.stream/playlist.m3u8",),
 }
 CDN_HOSTS = ("s0cdn1", "s1cdn3", "s2cdn3", "s3cdn1", "s4cdn3", "s6cdn3")
+FALLBACK_SLUGS = {slug for variants in PROVINCIAL_SLUG_FALLBACKS.values() for slug in variants}
 
 PROVINCIAL_CHANNELS = [
     ("501", "البرز"), ("502", "خوزستان"), ("503", "کردستان"),
@@ -161,6 +170,9 @@ def stream_candidates(channel):
             candidate = f"https://{host}.iranseda.ir/liveedgeprovincial/{slug}/playlist.m3u8"
             if candidate not in found:
                 found.append(candidate)
+    for candidate in PROVINCIAL_URL_FALLBACKS.get(str(ch), ()):
+        if candidate not in found:
+            found.append(candidate)
     return found
 
 
@@ -179,7 +191,7 @@ def direct_audio_has_media(url):
 
 def quick_get(url, limit=8192):
     req = Request(url, headers={**HEADERS, "Cache-Control": "no-cache"})
-    with urlopen(req, timeout=5) as response:
+    with urlopen(req, timeout=6) as response:
         return response.status, response.read(limit).decode("utf-8", "replace")
 
 def quick_playlist_has_media(url):
@@ -210,7 +222,7 @@ def quick_playlist_has_media(url):
             if not seg:
                 continue
             req = Request(urljoin(target, seg), headers={**HEADERS, "Range": "bytes=0-1023"})
-            with urlopen(req, timeout=5) as response:
+            with urlopen(req, timeout=6) as response:
                 return response.status in (200, 206) and bool(response.read(1024))
         return False
     except Exception:
@@ -296,7 +308,10 @@ def main():
             if "کرمانشاه" in name and "/radio-kerman/playlist.m3u8" in lower_url:
                 print(f"REJECT KERMANSHAH/KERMAN MISMATCH {name} :: {url}")
                 continue
-            if "/liveedgeprovincial/radio-kermanshah/" in lower_url or "/liveedgeprovincial/radio-kermanshahi/" in lower_url:
+            if kind == "ostani" and (
+                any(f"/{slug}/" in lower_url for slug in FALLBACK_SLUGS)
+                or url in PROVINCIAL_URL_FALLBACKS.get(str(ch), ())
+            ):
                 if quick_playlist_has_media(url):
                     return kind, ch, name, url
                 continue
