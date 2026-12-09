@@ -271,6 +271,17 @@ def playlist_has_media(url):
 def norm(s):
     return re.sub(r"[\s‌]+", "", s).replace("ي", "ی").replace("ك", "ک").strip("()（）")
 
+def station_identity(name):
+    # Strip only known location annotations; never use substring matching,
+    # because "کرمان" is a prefix of "کرمانشاه".
+    value = clean(name)
+    value = re.sub(
+        r"\s*[（(](?:تبریز|گیلان|مشهد|ارومیه|اردبیل|کرمانشاه|زابل|مهاباد|کیش|آبادان|کاشان)[）)]$",
+        "",
+        value,
+    )
+    return norm(value)
+
 def main():
     if not PLAYLIST.exists():
         raise SystemExit("radio-candidates.m3u is missing")
@@ -344,15 +355,15 @@ def main():
             print(f"UNVERIFIED {kind} {name} (channel {ch})")
             continue
         group = "ایران / شبکه‌های استانی رادیو" if kind == "ostani" else "ایران / شبکه‌های سراسری رادیو"
-        target = norm(name)
+        target = station_identity(name)
         match = None
         for entry in entries:
             meta = entry[0]
             gm = re.search(r'group-title="([^"]*)"', meta)
             if not gm or "شبکه‌های" not in gm.group(1):
                 continue
-            existing = norm(meta.split(",", 1)[-1])
-            if target == existing or (target and (target in existing or existing in target)):
+            existing = station_identity(meta.split(",", 1)[-1])
+            if target and target == existing:
                 match = entry
                 break
         if match:

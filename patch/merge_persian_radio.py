@@ -100,7 +100,8 @@ def inspect_station(station):
     if languages.intersection({"dari", "arabic", "english", "french", "turkish", "armenian", "greek", "faroese"}):
         return None
     country = (station.get("country") or "").lower()
-    if "afghanistan" in country or "tajikistan" in country:
+    country_code = (station.get("countrycode") or "").strip().lower()
+    if country_code in {"af", "tj"} or "afghanistan" in country or "tajikistan" in country:
         return None
     name = (station.get("name") or "").strip()
     if not name or "english" in name.lower() or "tv" in name.lower():
@@ -164,7 +165,7 @@ def main():
 
     # Remove entries known to be outside the requested Persian-only scope or
     # whose endpoint failed the post-build confirmation probe.
-    excluded_names = ("رادیو مهر", "رادیو البلاد", "امبدد", "رادیو فرانسه فارسی")
+    excluded_names = ("رادیو مهر", "رادیو البلاد", "امبدد", "رادیو فرانسه فارسی", "رادیو صدای آمریکا")
     filtered_entries = []
     for meta, url in entries:
         station_name = meta.split(",", 1)[-1].strip()

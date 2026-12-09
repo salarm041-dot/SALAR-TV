@@ -386,7 +386,7 @@ fun SalarTvApp(isInPip: Boolean = false) {
             // bundled releases; user-created stations and custom groups stay intact.
             val obsoleteRadioNames = listOf(
                 "رادیو مهر", "رادیو البلاد", "امبدد", "رادیو فرانسه فارسی",
-                "رادیو باران (گیلان)", "رادیو جوان (جریان جایگزین HTTPS)"
+                "رادیو صدای آمریکا", "رادیو باران (گیلان)", "رادیو جوان (جریان جایگزین HTTPS)"
             )
             channels.removeAll { channel ->
                 channel.kind == "رادیو" && obsoleteRadioNames.any { channel.name.contains(it) }
