@@ -45,6 +45,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.horizontalScroll
@@ -1683,11 +1685,6 @@ fun SalarTvApp(isInPip: Boolean = false) {
                         onFontScaleChange = { scale ->
                             appFontScale = scale.coerceIn(0.85f, 1.3f)
                             prefs.edit().putFloat("font_scale", appFontScale).apply()
-                        },
-                        backgroundRadioEnabled = backgroundRadioEnabled,
-                        onBackgroundRadioEnabledChange = { enabled ->
-                            backgroundRadioEnabled = enabled
-                            prefs.edit().putBoolean("background_radio_enabled", enabled).apply()
                         }
                     )
                     "قفل کودک" -> ChildLockPage(
@@ -1787,7 +1784,21 @@ fun SalarTvApp(isInPip: Boolean = false) {
                         onDelete = { c -> channels.removeAll { it.url == c.url }; saveChannels() },
                         onRefresh = { refreshChannels("رادیو") },
                         isRefreshing = isRefreshingChannels,
-                        lastRefresh = lastChannelRefresh
+                        lastRefresh = lastChannelRefresh,
+                        backgroundRadioEnabled = backgroundRadioEnabled,
+                        onBackgroundRadioEnabledChange = { enabled ->
+                            backgroundRadioEnabled = enabled
+                            prefs.edit().putBoolean("background_radio_enabled", enabled).apply()
+                        },
+                        onMove = { from, to ->
+                            val fromIndex = channels.indexOfFirst { it.url == from.url }
+                            val toIndex = channels.indexOfFirst { it.url == to.url }
+                            if (fromIndex >= 0 && toIndex >= 0 && fromIndex != toIndex) {
+                                val moved = channels.removeAt(fromIndex)
+                                channels.add(toIndex, moved)
+                                saveChannels()
+                            }
+                        }
                     )
                     "علاقه‌مندی‌ها" -> ChannelList(channels.filter { it.favorite }, onSelect = { selectChannel(it) },
                         onFavorite = { c -> toggleFavorite(channels, c, ::saveChannels) },
@@ -3709,8 +3720,7 @@ fun ChildLockPage(
 fun SettingsPage(weakInternetMode: Boolean, onWeakInternetModeChange: (Boolean) -> Unit,
                  appLanguage: String, onAppLanguageChange: (String) -> Unit,
                  themeMode: String, onThemeModeChange: (String) -> Unit, onChildLock: () -> Unit,
-                 fontScale: Float, onFontScaleChange: (Float) -> Unit,
-                 backgroundRadioEnabled: Boolean, onBackgroundRadioEnabledChange: (Boolean) -> Unit) {
+                 fontScale: Float, onFontScaleChange: (Float) -> Unit) {
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("salar_tv", 0) }
     var confirmDelete by remember { mutableStateOf(prefs.getBoolean("confirm_before_delete", true)) }
@@ -3756,18 +3766,6 @@ fun SettingsPage(weakInternetMode: Boolean, onWeakInternetModeChange: (Boolean) 
                     Switch(checked = weakInternetMode, onCheckedChange = onWeakInternetModeChange)
                 }
                 Text("این گزینه فقط در شبکه‌هایی که چند کیفیت واقعی ارائه می‌کنند می‌تواند کیفیت را پایین‌تر انتخاب کند؛ لینک تک‌کیفیتی را به چندکیفیتی تبدیل نمی‌کند.", color = MutedText, fontSize = 10.sp)
-            }
-        }
-        Divider(color = Gold.copy(alpha = 0.3f))
-        Text("پخش در پس‌زمینه", color = Gold, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-        Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(12.dp)) {
-            Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("ادامه پخش رادیو پس از خروج از صفحه", color = TextMain, fontWeight = FontWeight.SemiBold)
-                    Text("اگر روشن باشد، صدای رادیو هنگام برگشت به فهرست یا صفحه‌های دیگر ادامه می‌یابد. خاموش باشد، با خروج از پخش صدا متوقف می‌شود.",
-                        color = SecondaryText, fontSize = 11.sp)
-                }
-                Switch(checked = backgroundRadioEnabled, onCheckedChange = onBackgroundRadioEnabledChange)
             }
         }
         Divider(color = Gold.copy(alpha = 0.3f))
@@ -4209,7 +4207,10 @@ fun RadioChannelsPage(
     onDelete: (Channel) -> Unit,
     onRefresh: () -> Unit,
     isRefreshing: Boolean,
-    lastRefresh: String
+    lastRefresh: String,
+    backgroundRadioEnabled: Boolean,
+    onBackgroundRadioEnabledChange: (Boolean) -> Unit,
+    onMove: (Channel, Channel) -> Unit
 ) {
     var query by remember { mutableStateOf("") }
     var selectedCategory by remember { mutableStateOf("سراسری") }
@@ -4240,6 +4241,17 @@ fun RadioChannelsPage(
                     Text("رادیوهای سراسری، استانی و فارسی‌زبان خارج از ایران", color = SecondaryText, fontSize = 11.sp)
                 }
                 Icon(Icons.Default.Waves, null, tint = Gold, modifier = Modifier.size(26.dp))
+            }
+        }
+        Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(14.dp)) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text("پخش رادیو در پس‌زمینه", color = TextMain, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                    Text("با روشن‌کردن این گزینه، هنگام خروج از صفحه رادیو صدا ادامه می‌یابد.",
+                        color = SecondaryText, fontSize = 10.sp)
+                }
+                Switch(checked = backgroundRadioEnabled, onCheckedChange = onBackgroundRadioEnabledChange)
             }
         }
         OutlinedTextField(
@@ -4281,9 +4293,34 @@ fun RadioChannelsPage(
         if (lastRefresh.isNotBlank()) Text("آخرین بروزرسانی موفق: $lastRefresh", color = MutedText, fontSize = 10.sp)
         LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(9.dp)) {
             items(filtered, key = { it.url }) { channel ->
-                Card(colors = CardDefaults.cardColors(containerColor = Panel),
+                var dragDistance by remember(channel.url) { mutableFloatStateOf(0f) }
+                val density = LocalDensity.current
+                Card(
+                    modifier = Modifier.pointerInput(channel.url, filtered.map { it.url }) {
+                        detectDragGesturesAfterLongPress(
+                            onDragStart = { dragDistance = 0f },
+                            onDragCancel = { dragDistance = 0f },
+                            onDragEnd = { dragDistance = 0f },
+                            onDrag = { change, dragAmount ->
+                                change.consume()
+                                dragDistance += dragAmount.y
+                                val threshold = with(density) { 64.dp.toPx() }
+                                if (kotlin.math.abs(dragDistance) >= threshold) {
+                                    val currentIndex = filtered.indexOfFirst { it.url == channel.url }
+                                    val direction = if (dragDistance > 0f) 1 else -1
+                                    val targetIndex = currentIndex + direction
+                                    if (currentIndex >= 0 && targetIndex in filtered.indices) {
+                                        onMove(filtered[currentIndex], filtered[targetIndex])
+                                    }
+                                    dragDistance = 0f
+                                }
+                            }
+                        )
+                    },
+                    colors = CardDefaults.cardColors(containerColor = Panel),
                     shape = RoundedCornerShape(17.dp),
-                    border = androidx.compose.foundation.BorderStroke(1.dp, Gold.copy(alpha = 0.22f))) {
+                    border = androidx.compose.foundation.BorderStroke(1.dp, Gold.copy(alpha = 0.22f))
+                ) {
                     Row(Modifier.fillMaxWidth().clickable { onSelect(channel) }.padding(12.dp),
                         verticalAlignment = Alignment.CenterVertically) {
                         Box(Modifier.size(54.dp).background(
@@ -4296,6 +4333,7 @@ fun RadioChannelsPage(
                             Text(channel.name, color = TextMain, fontWeight = FontWeight.Bold, fontSize = 14.sp)
                             Text(channel.groupTitle.ifBlank { radioCategory(channel) }, color = SecondaryText, fontSize = 10.sp)
                         }
+                        Icon(Icons.Default.DragHandle, null, tint = MutedText, modifier = Modifier.padding(horizontal = 5.dp))
                         IconButton(onClick = { onFavorite(channel) }) {
                             Icon(if (channel.favorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
                                 null, tint = if (channel.favorite) Gold else MutedText)
