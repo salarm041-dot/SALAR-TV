@@ -2053,7 +2053,7 @@ fun HomePage(channels: List<Channel>, onSelect: (Channel) -> Unit, onAdd: () -> 
         Color(0xFFFFC247), Color(0xFF28C9E8), Color(0xFF9BA9C5), Color(0xFFFF6E9A))
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(17.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(54.dp).background(
+            Box(Modifier.size(44.dp).background(
                 androidx.compose.ui.graphics.Brush.linearGradient(listOf(Gold.copy(alpha = .98f), Gold.copy(alpha = .42f), Background)),
                 RoundedCornerShape(16.dp)), contentAlignment = Alignment.Center) {
                 Icon(Icons.Default.LiveTv, null, tint = Background, modifier = Modifier.size(35.dp))
@@ -2451,6 +2451,7 @@ private fun RadioPlayerScreen(
     var elapsedSeconds by remember(channel.url) { mutableLongStateOf(0L) }
     var recording by remember(channel.url) { mutableStateOf(false) }
     var fullscreen by remember(channel.url) { mutableStateOf(false) }
+    var showMoreMenu by remember(channel.url) { mutableStateOf(false) }
     LaunchedEffect(player) {
         while (true) {
             playing = player.isPlaying
@@ -2530,77 +2531,111 @@ private fun RadioPlayerScreen(
             }
             Text("LIVE", color = Gold, fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.width(42.dp), textAlign = TextAlign.End)
         }
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row(
+            Modifier.fillMaxWidth().background(Panel.copy(alpha = .82f), RoundedCornerShape(18.dp)).padding(horizontal = 8.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceEvenly
+        ) {
+            IconButton(onClick = onPrevious) {
+                Icon(Icons.Default.SkipPrevious, "ایستگاه قبلی", tint = TextMain, modifier = Modifier.size(26.dp))
+            }
             IconButton(
                 onClick = {
-                    if (isMuted || player.volume <= 0f) {
-                        val restored = volumeBeforeMute.coerceIn(0.05f, 1f)
-                        volume = restored
-                        player.volume = restored
-                        isMuted = false
-                    } else {
-                        volumeBeforeMute = player.volume.coerceIn(0.05f, 1f)
-                        volume = 0f
-                        player.volume = 0f
-                        isMuted = true
-                    }
+                    if (player.isPlaying) player.pause() else player.play()
+                    playing = player.isPlaying
                 },
-                modifier = Modifier.size(38.dp)
+                modifier = Modifier.size(54.dp).background(Gold.copy(alpha = .18f), RoundedCornerShape(50.dp))
+                    .border(2.dp, Gold, RoundedCornerShape(50.dp))
             ) {
-                Icon(
-                    if (isMuted || volume <= 0f) Icons.Default.VolumeOff else if (volume < 0.5f) Icons.Default.VolumeDown else Icons.Default.VolumeUp,
-                    contentDescription = if (isMuted || volume <= 0f) "وصل کردن صدا" else "قطع صدا",
-                    tint = if (isMuted || volume <= 0f) Gold else TextMain,
-                    modifier = Modifier.size(23.dp)
-                )
-            }
-            Slider(
-                value = volume.coerceIn(0f, 1f),
-                onValueChange = {
-                    volume = it
-                    player.volume = it
-                    isMuted = it <= 0f
-                    if (it > 0f) volumeBeforeMute = it
-                },
-                valueRange = 0f..1f,
-                modifier = Modifier.weight(1f)
-            )
-            IconButton(onClick = onPrevious) { Icon(Icons.Default.SkipPrevious, "ایستگاه قبلی", tint = TextMain, modifier = Modifier.size(28.dp)) }
-            IconButton(onClick = {
-                if (player.isPlaying) player.pause() else player.play()
-                playing = player.isPlaying
-            }, modifier = Modifier.size(62.dp).background(Gold.copy(alpha = .18f), RoundedCornerShape(50)).border(2.dp, Gold, RoundedCornerShape(50))) {
                 Icon(if (playing) Icons.Default.Pause else Icons.Default.PlayArrow,
-                    contentDescription = if (playing) "توقف" else "پخش", tint = Gold, modifier = Modifier.size(36.dp))
+                    contentDescription = if (playing) "توقف" else "پخش", tint = Gold, modifier = Modifier.size(32.dp))
             }
-            IconButton(onClick = onNext) { Icon(Icons.Default.SkipNext, "ایستگاه بعدی", tint = TextMain, modifier = Modifier.size(28.dp)) }
+            IconButton(onClick = onNext) {
+                Icon(Icons.Default.SkipNext, "ایستگاه بعدی", tint = TextMain, modifier = Modifier.size(26.dp))
+            }
             IconButton(onClick = onFavorite) {
                 Icon(if (channel.favorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
                     "علاقه‌مندی", tint = if (channel.favorite) Gold else TextMain)
             }
-            IconButton(onClick = {
-                fullscreen = !fullscreen
-                val activity = context as? Activity
-                activity?.requestedOrientation = if (fullscreen) android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
-                    else android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
-                activity?.window?.decorView?.systemUiVisibility = if (fullscreen)
-                    (android.view.View.SYSTEM_UI_FLAG_FULLSCREEN or android.view.View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or android.view.View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY)
-                    else 0
-            }) {
-                Icon(if (fullscreen) Icons.Default.FullscreenExit else Icons.Default.Fullscreen, "تمام‌صفحه", tint = TextMain)
+            Box {
+                IconButton(onClick = { showMoreMenu = true }) {
+                    Icon(Icons.Default.MoreVert, "تنظیمات بیشتر", tint = Gold, modifier = Modifier.size(27.dp))
+                }
+                DropdownMenu(expanded = showMoreMenu, onDismissRequest = { showMoreMenu = false }) {
+                    DropdownMenuItem(
+                        text = {
+                            Column(Modifier.width(220.dp)) {
+                                Text("بلندی صدا", color = TextMain, fontSize = 12.sp)
+                                Slider(
+                                    value = volume.coerceIn(0f, 1f),
+                                    onValueChange = {
+                                        volume = it
+                                        player.volume = it
+                                        isMuted = it <= 0f
+                                        if (it > 0f) volumeBeforeMute = it
+                                    },
+                                    valueRange = 0f..1f
+                                )
+                            }
+                        },
+                        onClick = {}
+                    )
+                    DropdownMenuItem(
+                        text = { Text(if (isMuted || volume <= 0f) "وصل کردن صدا" else "قطع صدا") },
+                        leadingIcon = { Icon(if (isMuted || volume <= 0f) Icons.Default.VolumeOff else Icons.Default.VolumeUp, null) },
+                        onClick = {
+                            if (isMuted || player.volume <= 0f) {
+                                val restored = volumeBeforeMute.coerceIn(0.05f, 1f)
+                                volume = restored
+                                player.volume = restored
+                                isMuted = false
+                            } else {
+                                volumeBeforeMute = player.volume.coerceIn(0.05f, 1f)
+                                volume = 0f
+                                player.volume = 0f
+                                isMuted = true
+                            }
+                            showMoreMenu = false
+                        }
+                    )
+                    DropdownMenuItem(
+                        text = { Text(if (recording) "توقف ضبط" else "ضبط رادیو") },
+                        leadingIcon = { Icon(if (recording) Icons.Default.Stop else Icons.Default.Radio, null) },
+                        onClick = {
+                            val intent = Intent(context, HlsRecorderService::class.java).apply {
+                                putExtra("name", channel.name)
+                                putExtra("url", channel.url)
+                                putExtra("duration", 360)
+                            }
+                            if (recording) {
+                                context.stopService(intent)
+                                recording = false
+                            } else runCatching {
+                                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) context.startForegroundService(intent)
+                                else context.startService(intent)
+                                recording = true
+                            }.onFailure {
+                                android.widget.Toast.makeText(context, "شروع ضبط ممکن نشد.", android.widget.Toast.LENGTH_SHORT).show()
+                            }
+                            showMoreMenu = false
+                        }
+                    )
+                    DropdownMenuItem(
+                        text = { Text(if (fullscreen) "خروج از تمام‌صفحه" else "تمام‌صفحه") },
+                        leadingIcon = { Icon(if (fullscreen) Icons.Default.FullscreenExit else Icons.Default.Fullscreen, null) },
+                        onClick = {
+                            fullscreen = !fullscreen
+                            val activity = context as? Activity
+                            activity?.requestedOrientation = if (fullscreen) android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+                                else android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+                            activity?.window?.decorView?.systemUiVisibility = if (fullscreen)
+                                (android.view.View.SYSTEM_UI_FLAG_FULLSCREEN or android.view.View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or android.view.View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY)
+                                else 0
+                            showMoreMenu = false
+                        }
+                    )
+                }
             }
-            IconButton(onClick = {
-                val intent = Intent(context, HlsRecorderService::class.java).apply {
-                    putExtra("name", channel.name); putExtra("url", channel.url); putExtra("duration", 360)
-                }
-                if (recording) { context.stopService(intent); recording = false }
-                else runCatching {
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) context.startForegroundService(intent) else context.startService(intent)
-                    recording = true
-                }.onFailure {
-                    android.widget.Toast.makeText(context, "شروع ضبط ممکن نشد.", android.widget.Toast.LENGTH_SHORT).show()
-                }
-            }) { Icon(if (recording) Icons.Default.Stop else Icons.Default.Radio, "ضبط رادیو", tint = if (recording) Color(0xFFFF6B6B) else TextMain) }
         }
         Row(Modifier.fillMaxWidth().background(Panel.copy(alpha = .9f), RoundedCornerShape(16.dp))
             .border(1.dp, Gold.copy(alpha = .22f), RoundedCornerShape(16.dp)).padding(horizontal = 14.dp, vertical = 12.dp),
@@ -4257,7 +4292,7 @@ fun RadioChannelsPage(
             (channel.name.contains(query, ignoreCase = true) ||
                 channel.groupTitle.contains(query, ignoreCase = true))
     }
-    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(7.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text("رادیو زنده", color = TextMain, fontSize = 23.sp, fontWeight = FontWeight.ExtraBold)
@@ -4267,19 +4302,8 @@ fun RadioChannelsPage(
                 Icon(Icons.Default.GraphicEq, null, tint = Gold, modifier = Modifier.padding(12.dp).size(28.dp))
             }
         }
-        Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(20.dp)) {
-            Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Default.Radio, null, tint = Gold, modifier = Modifier.size(32.dp))
-                Spacer(Modifier.width(12.dp))
-                Column(Modifier.weight(1f)) {
-                    Text("صدای زنده، همیشه همراه", color = TextMain, fontWeight = FontWeight.Bold)
-                    Text("رادیوهای سراسری، استانی و فارسی‌زبان خارج از ایران", color = SecondaryText, fontSize = 11.sp)
-                }
-                Icon(Icons.Default.Waves, null, tint = Gold, modifier = Modifier.size(26.dp))
-            }
-        }
         Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(14.dp)) {
-            Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
+            Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     Text("پخش رادیو در پس‌زمینه", color = TextMain, fontWeight = FontWeight.Bold, fontSize = 13.sp)
@@ -4356,12 +4380,12 @@ fun RadioChannelsPage(
                     shape = RoundedCornerShape(17.dp),
                     border = androidx.compose.foundation.BorderStroke(1.dp, Gold.copy(alpha = 0.22f))
                 ) {
-                    Row(Modifier.fillMaxWidth().clickable { onSelect(channel) }.padding(12.dp),
+                    Row(Modifier.fillMaxWidth().clickable { onSelect(channel) }.padding(8.dp),
                         verticalAlignment = Alignment.CenterVertically) {
                         Box(Modifier.size(54.dp).background(
                             androidx.compose.ui.graphics.Brush.linearGradient(listOf(Gold.copy(alpha = 0.35f), Color(0xFF202B3A))),
                             RoundedCornerShape(15.dp)), contentAlignment = Alignment.Center) {
-                            ChannelLogo(channel.logoUrl, "رادیو", 42.dp)
+                            ChannelLogo(channel.logoUrl, "رادیو", 36.dp)
                         }
                         Spacer(Modifier.width(12.dp))
                         Column(Modifier.weight(1f)) {
