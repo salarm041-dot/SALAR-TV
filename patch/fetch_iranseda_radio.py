@@ -236,10 +236,10 @@ def stream_candidates(channel):
     return found
 
 
-def direct_audio_has_media(url):
+def direct_audio_has_media(url, timeout=5):
     try:
         req = Request(url, headers=HEADERS)
-        with urlopen(req, timeout=14) as response:
+        with urlopen(req, timeout=timeout) as response:
             data = response.read(8192)
             content_type = response.headers.get("Content-Type", "").lower()
             signature = data.startswith((b"ID3", b"\\xff\\xfb", b"\\xff\\xf3", b"\\xff\\xf2", b"OggS", b"fLaC", b"RIFF"))
@@ -251,7 +251,7 @@ def direct_audio_has_media(url):
 
 def quick_get(url, limit=8192):
     req = Request(url, headers={**HEADERS, "Cache-Control": "no-cache"})
-    with urlopen(req, timeout=6) as response:
+    with urlopen(req, timeout=5) as response:
         return response.status, response.read(limit).decode("utf-8", "replace")
 
 def quick_playlist_has_media(url):
@@ -282,11 +282,17 @@ def quick_playlist_has_media(url):
             if not seg:
                 continue
             req = Request(urljoin(target, seg), headers={**HEADERS, "Range": "bytes=0-1023"})
-            with urlopen(req, timeout=6) as response:
+            with urlopen(req, timeout=5) as response:
                 return response.status in (200, 206) and bool(response.read(1024))
         return False
     except Exception:
         return False
+
+def quick_validate(url):
+    # Fast bounded validation for build-time discovery and legacy cleanup.
+    if ".m3u8" in url.lower():
+        return quick_playlist_has_media(url)
+    return direct_audio_has_media(url, timeout=5)
 
 def playlist_has_media(url):
     try:
@@ -380,52 +386,22 @@ def main():
                 continue
             candidates.append(url)
 
-        def validate(url):
-            lower_url = url.lower()
-            if kind == "ostani" and (
-                any(f"/{slug}/" in lower_url for slug in FALLBACK_SLUGS)
-                or url in PROVINCIAL_URL_FALLBACKS.get(str(ch), ())
-            ):
-                return quick_playlist_has_media(url)
-            return playlist_has_media(url)
-
-        # Bound the candidate set and stop as soon as one real media segment
-        # is verified. The old pool.map() waited for every dead CDN candidate
-        # even after a working stream had already been found.
-        fallback_candidates = []
-        page_candidates = []
-        for url in dict.fromkeys(candidates):
-            is_fallback = kind == "ostani" and (
-                any(f"/{slug}/" in url.lower() for slug in FALLBACK_SLUGS)
-                or url in PROVINCIAL_URL_FALLBACKS.get(str(ch), ())
-            )
-            (fallback_candidates if is_fallback else page_candidates).append(url)
-        # Keep a small, deterministic fallback window: up to two CDN-host
-        # rounds. This prevents dozens of dead slug/host combinations per
-        # province from dominating the entire build.
-        candidates = page_candidates[:8] + fallback_candidates[:12]
-        if candidates:
-            probes = ThreadPoolExecutor(max_workers=min(6, len(candidates)))
-            futures = {probes.submit(validate, url): url for url in candidates}
+        # Sequential bounded probing avoids nested pools and orphaned sockets.
+        candidates = page_candidates[:2] + fallback_candidates[:2]
+        for url in candidates:
             try:
-                for future in as_completed(futures):
-                    url = futures[future]
-                    try:
-                        if future.result():
-                            for pending in futures:
-                                if pending is not future:
-                                    pending.cancel()
-                            return kind, ch, name, url
-                    except Exception as exc:
-                        print(f"RADIO PROBE ERROR {name} | {url} | {type(exc).__name__}: {str(exc)[:100]}")
-            finally:
-                # Do not wait for queued probes after a valid stream is found.
-                # Active HTTP calls retain their explicit socket timeouts.
-                probes.shutdown(wait=False, cancel_futures=True)
+                if quick_validate(url):
+                    print(f"VERIFIED {kind} {name} | {url}", flush=True)
+                    return kind, ch, name, url
+            except Exception as exc:
+                print(f"RADIO PROBE ERROR {name} | {url} | {type(exc).__name__}: {str(exc)[:100]}", flush=True)
+        print(f"UNVERIFIED {kind} {name} (channel {ch})", flush=True)
         return kind, ch, name, None
 
-    with ThreadPoolExecutor(max_workers=8) as pool:
+    print(f"IRANSEDA DISCOVERY START: {len(unique)} stations", flush=True)
+    with ThreadPoolExecutor(max_workers=6) as pool:
         results = list(pool.map(inspect, unique.values()))
+    print("IRANSEDA DISCOVERY COMPLETE; checking existing playlist entries", flush=True)
 
     added = replaced = failed = 0
     verified_keys = {norm(name) for kind, ch, name, url in results if url}
@@ -443,8 +419,8 @@ def main():
     # the workflow busy for many minutes after discovery had already finished.
     legacy_results = {}
     if legacy_to_check:
-        with ThreadPoolExecutor(max_workers=16) as legacy_pool:
-            checks = list(legacy_pool.map(lambda item: playlist_has_media(item[1]), legacy_to_check))
+        with ThreadPoolExecutor(max_workers=8) as legacy_pool:
+            checks = list(legacy_pool.map(lambda item: quick_validate(item[1]), legacy_to_check))
         legacy_results = {index: ok for (index, _), ok in zip(legacy_to_check, checks)}
     for index, (meta, old_url) in enumerate(entries):
         if index in legacy_results and not legacy_results[index]:
