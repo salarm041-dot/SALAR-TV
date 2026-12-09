@@ -157,7 +157,14 @@ def clean(s):
 
 def parse_channels(kind):
     url = f"{BASE}/radiolist/?VALID=TRUE&t={kind}"
-    _, page = get(url)
+    # Retry the directory endpoint: a temporary DNS failure must not turn
+    # into an empty discovery result or cause previously verified stations
+    # to be discarded.
+    try:
+        _, page = get(url, timeout=10, attempts=4)
+    except Exception as exc:
+        page = ""
+        print(f"IRANSEDA DIRECTORY RETRIES EXHAUSTED {kind}: {type(exc).__name__}: {exc}", flush=True)
 
     # IranSeda stores the channel ID and its title inside the same article.
     # Pair them within that article; never zip page-wide IDs and headings.
@@ -211,10 +218,22 @@ def parse_channels(kind):
             if ch not in known:
                 out.append((ch, "رادیو " + name))
     else:
-        # Keep the three national stations required by the app even if an
-        # IranSeda page card is omitted by a transient/partial HTML response.
+        # If the directory is temporarily unreachable, probe known official
+        # station IDs through the existing IranSeda CDN and Telewebion
+        # fallbacks. These candidates are still excluded unless a real audio
+        # segment passes validation below.
+        national_fallback = [
+            ("11", "رادیو ایران"), ("12", "رادیو پیام"),
+            ("13", "رادیو جوان"), ("14", "رادیو معارف"),
+            ("15", "رادیو قرآن"), ("16", "رادیو فرهنگ"),
+            ("17", "رادیو سلامت"), ("18", "رادیو ورزش"),
+            ("19", "رادیو اقتصاد"), ("20", "رادیو تهران"),
+            ("21", "رادیو آوا"), ("22", "رادیو نمایش"),
+            ("23", "رادیو صبا"), ("29", "رادیو گفت‌وگو"),
+            ("101", "رادیو ترتیل"), ("203", "رادیو زیارت"),
+        ]
         known = {ch for ch, _ in out}
-        for ch, name in (("16", "رادیو فرهنگ"), ("22", "رادیو نمایش"), ("28", "رادیو تلاوت")):
+        for ch, name in national_fallback:
             if ch not in known:
                 out.append((ch, name))
         # Radio Nama are video feeds, not audio-only stations.
@@ -436,11 +455,16 @@ def main():
             pending = None
 
     fetched = []
+    directory_unavailable = set()
     for kind in ("radio", "ostani"):
         try:
-            fetched.extend((kind, ch, name) for ch, name in parse_channels(kind))
+            parsed = parse_channels(kind)
+            if not parsed:
+                directory_unavailable.add(kind)
+            fetched.extend((kind, ch, name) for ch, name in parsed)
         except Exception as e:
-            print(f"IRANSEDA LIST WARNING {kind}: {type(e).__name__}: {e}")
+            directory_unavailable.add(kind)
+            print(f"IRANSEDA LIST WARNING {kind}: {type(e).__name__}: {e}", flush=True)
 
     # Keep one entry per channel ID/name, then fetch and test streams concurrently.
     unique = {}
@@ -499,6 +523,10 @@ def main():
         group = group_match.group(1) if group_match else ""
         title_key = norm(meta.split(",", 1)[-1])
         if "شبکه‌های" in group and "رادیو" in group and title_key not in verified_keys:
+            kind_unavailable = "ostani" if "استانی" in group else "radio"
+            if kind_unavailable in directory_unavailable:
+                print(f"PRESERVE LEGACY RADIO (directory unavailable): {meta.split(',',1)[-1]} :: {old_url}", flush=True)
+                continue
             legacy_to_check.append((index, old_url))
     # Check legacy URLs concurrently. Serial network timeouts here could keep
     # the workflow busy for many minutes after discovery had already finished.
