@@ -6,10 +6,12 @@ from pathlib import Path
 from urllib.parse import urljoin
 from urllib.request import Request, urlopen
 import re, sys, time
+from urllib.error import HTTPError
 
 BASE = "https://radio.iranseda.ir"
 PLAYER = "https://player.iranseda.ir"
 PLAYLIST = Path("patch/radio-candidates.m3u")
+DIRECTORY_FAILURES = set()
 PROVINCIAL_SLUG_FALLBACKS = {
     # Additional official provincial slug candidates. These are never added
     # to the playlist unless the HLS manifest and a real media segment pass.
@@ -164,6 +166,7 @@ def parse_channels(kind):
         _, page = get(url, timeout=6, attempts=2)
     except Exception as exc:
         page = ""
+        DIRECTORY_FAILURES.add(kind)
         print(f"IRANSEDA DIRECTORY RETRIES EXHAUSTED {kind}: {type(exc).__name__}: {exc}", flush=True)
 
     # IranSeda stores the channel ID and its title inside the same article.
@@ -329,6 +332,14 @@ def stream_candidates(channel):
     return found
 
 
+def probe_exception_result(exc):
+    # Timeouts, DNS errors, rate limits, auth blocks and server errors are
+    # inconclusive; they are not evidence that an existing station is dead.
+    if isinstance(exc, HTTPError) and exc.code in (404, 410):
+        return False
+    return None
+
+
 def direct_audio_has_media(url, timeout=3):
     try:
         req = Request(url, headers=HEADERS)
@@ -339,8 +350,8 @@ def direct_audio_has_media(url, timeout=3):
             return response.status in (200, 206) and bool(data) and (
                 content_type.startswith("audio/") or any(x in content_type for x in ("mpeg", "aac", "ogg")) or signature
             )
-    except Exception:
-        return False
+    except Exception as exc:
+        return probe_exception_result(exc)
 
 def quick_get(url, limit=8192):
     req = Request(url, headers={**HEADERS, "Cache-Control": "no-cache"})
@@ -348,6 +359,7 @@ def quick_get(url, limit=8192):
         return response.status, response.read(limit).decode("utf-8", "replace")
 
 def quick_playlist_has_media(url):
+    inconclusive = False
     try:
         status, body = quick_get(url)
         if status not in (200, 206) or "#EXTM3U" not in body[:4096]:
@@ -362,24 +374,30 @@ def quick_playlist_has_media(url):
         if not targets:
             targets = [url]
         for target in targets[:1]:
-            _, child = quick_get(target)
-            if "#EXTM3U" not in child[:4096]:
-                continue
-            lines = [x.strip() for x in child.splitlines() if x.strip()]
-            seg = None
-            for i, row in enumerate(lines):
-                if row.startswith("#EXTINF:"):
-                    seg = next((x for x in lines[i+1:] if not x.startswith("#")), None)
-                    if seg:
-                        break
-            if not seg:
-                continue
-            req = Request(urljoin(target, seg), headers={**HEADERS, "Range": "bytes=0-1023"})
-            with urlopen(req, timeout=5) as response:
-                return response.status in (200, 206) and bool(response.read(1024))
-        return False
-    except Exception:
-        return False
+            try:
+                _, child = quick_get(target)
+                if "#EXTM3U" not in child[:4096]:
+                    return False
+                lines = [x.strip() for x in child.splitlines() if x.strip()]
+                seg = None
+                for i, row in enumerate(lines):
+                    if row.startswith("#EXTINF:"):
+                        seg = next((x for x in lines[i+1:] if not x.startswith("#")), None)
+                        if seg:
+                            break
+                if not seg:
+                    return False
+                req = Request(urljoin(target, seg), headers={**HEADERS, "Range": "bytes=0-1023"})
+                with urlopen(req, timeout=5) as response:
+                    return response.status in (200, 206) and bool(response.read(1024))
+            except Exception as exc:
+                result = probe_exception_result(exc)
+                if result is False:
+                    return False
+                inconclusive = True
+        return None if inconclusive else False
+    except Exception as exc:
+        return probe_exception_result(exc)
 
 def quick_validate(url):
     # Fast bounded validation for build-time discovery and legacy cleanup.
@@ -459,7 +477,7 @@ def main():
     for kind in ("radio", "ostani"):
         try:
             parsed = parse_channels(kind)
-            if not parsed:
+            if not parsed or kind in DIRECTORY_FAILURES:
                 directory_unavailable.add(kind)
             fetched.extend((kind, ch, name) for ch, name in parsed)
         except Exception as e:
@@ -499,9 +517,12 @@ def main():
                 break
             print(f"PROBING {kind} {name} ({index}/{len(candidates)})", flush=True)
             try:
-                if quick_validate(url):
+                probe_result = quick_validate(url)
+                if probe_result is True:
                     print(f"VERIFIED {kind} {name} | {url}", flush=True)
                     return kind, ch, name, url
+                if probe_result is None:
+                    print(f"INCONCLUSIVE NETWORK PROBE {name} | {url}", flush=True)
             except Exception as exc:
                 print(f"RADIO PROBE ERROR {name} | {url} | {type(exc).__name__}: {str(exc)[:100]}", flush=True)
         print(f"UNVERIFIED {kind} {name} (channel {ch})", flush=True)
@@ -536,9 +557,11 @@ def main():
             checks = list(legacy_pool.map(lambda item: quick_validate(item[1]), legacy_to_check))
         legacy_results = {index: ok for (index, _), ok in zip(legacy_to_check, checks)}
     for index, (meta, old_url) in enumerate(entries):
-        if index in legacy_results and not legacy_results[index]:
-            print(f"REMOVED UNPLAYABLE LEGACY RADIO {meta.split(',',1)[-1]} :: {old_url}")
+        if index in legacy_results and legacy_results[index] is False:
+            print(f"REMOVED DEFINITIVELY UNAVAILABLE LEGACY RADIO {meta.split(',',1)[-1]} :: {old_url}", flush=True)
             continue
+        if index in legacy_results and legacy_results[index] is None:
+            print(f"PRESERVED LEGACY RADIO (inconclusive network probe): {meta.split(',',1)[-1]} :: {old_url}", flush=True)
         kept_entries.append([meta, old_url])
     entries = kept_entries
 
