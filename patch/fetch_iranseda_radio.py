@@ -11,6 +11,15 @@ BASE = "https://radio.iranseda.ir"
 PLAYER = "https://player.iranseda.ir"
 PLAYLIST = Path("patch/radio-candidates.m3u")
 PROVINCIAL_SLUG_FALLBACKS = {
+    # Additional official provincial slug candidates. These are never added
+    # to the playlist unless the HLS manifest and a real media segment pass.
+    "501": ("radio-alborz", "radio-karaj"),
+    "504": ("radio-yazd",),
+    "509": ("radio-azarbayjanesharghi", "radio-azarbaijanesharghi", "radio-tabriz"),
+    "510": ("radio-ardabil",),
+    "513": ("radio-kerman",),
+    "516": ("radio-qom", "radio-ghom"),
+    "519": ("radio-zanjan",),
     "505": ("radio-mazandaran", "radio-sari"),
     "511": ("radio-kermanshah", "radio-kermanshahi"),
     "522": ("radio-yasuj", "radio-yasouj", "radio-kohgiluyeh", "radio-kohgiluyeh-boyerahmad", "radio-boyerahmad"),
