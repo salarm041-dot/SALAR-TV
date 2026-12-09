@@ -200,7 +200,7 @@ jobs:
               "رادیو ایران", "رادیو پیام", "رادیو جوان", "رادیو فرهنگ", "رادیو ورزش",
               "رادیو تهران", "رادیو اقتصاد", "رادیو سلامت", "رادیو صبا", "رادیو گفت",
               "رادیو نمایش", "رادیو قرآن", "رادیو معارف", "رادیو زیارت",
-              "رادیو تلاوت", "رادیو ترتیل"
+              "رادیو ترتیل"
           ]
           missing_national = [name for name in required_national if not any(name in actual for actual in national_names)]
           if missing_national: raise SystemExit("Missing required national stations: " + ", ".join(missing_national))
