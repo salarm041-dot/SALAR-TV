@@ -450,7 +450,15 @@ def main():
         # and national stations to try several official CDN host/slug variants.
         probe_budget = 24 if str(ch) in {"507", "509", "523", "529", "536", "537"} else (20 if str(ch) in {"11", "12", "13", "14", "15", "16", "17", "20", "21", "22", "26", "28", "29", "203", "530", "535"} else 8)
         candidates = candidates[:probe_budget]
-        for url in candidates:
+        # A station must never monopolize a worker by walking every CDN
+        # variant sequentially. Each quick HLS probe has bounded socket
+        # timeouts; this wall-clock budget caps the total work per station.
+        station_deadline = time.monotonic() + 45
+        for index, url in enumerate(candidates, 1):
+            if time.monotonic() >= station_deadline:
+                print(f"RADIO PROBE BUDGET EXHAUSTED {kind} {name} (channel {ch}); tried {index-1}/{len(candidates)}", flush=True)
+                break
+            print(f"PROBING {kind} {name} ({index}/{len(candidates)})", flush=True)
             try:
                 if quick_validate(url):
                     print(f"VERIFIED {kind} {name} | {url}", flush=True)
