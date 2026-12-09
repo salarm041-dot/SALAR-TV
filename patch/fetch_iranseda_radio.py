@@ -29,9 +29,9 @@ def parse_channels(kind):
     # IranSeda's current radio list uses a different card markup than the
     # older col-plus-lg-4/article structure. Extract channel IDs and titles
     # independently, then pair them in document order.
-    ids = re.findall(r'(?:/live/|live-player/)[^"\\'<> ]*?[?&](?:amp;)?(?:ch|CH)=(\\d+)', page, re.I)
+    ids = re.findall(r"(?:/live/|live-player/)[^\\"'<> ]*?[?&](?:amp;)?(?:ch|CH)=(\d+)", page, re.I)
     names = [
-        clean(x) for x in re.findall(r'<h4\\b[^>]*>(.*?)</h4>', page, re.I | re.S)
+        clean(x) for x in re.findall(r"<h4\\b[^>]*>(.*?)</h4>", page, re.I | re.S)
     ]
     # De-duplicate IDs while preserving order (navigation can repeat links).
     ids = list(dict.fromkeys(ids))
