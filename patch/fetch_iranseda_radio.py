@@ -15,6 +15,7 @@ PROVINCIAL_SLUG_FALLBACKS = {
     "511": ("radio-kermanshah", "radio-kermanshahi"),
     "522": ("radio-yasuj", "radio-yasouj", "radio-kohgiluyeh", "radio-kohgiluyeh-boyerahmad", "radio-boyerahmad"),
     "523": ("radio-bushehr", "radio-boushehr", "radio-boshehr"),
+    "533": ("radio-qazvin",),
     "536": ("radio-marivan",),
     "537": ("radio-maragheh", "radio-maragha"),
 }
@@ -184,6 +185,14 @@ def stream_candidates(channel):
     for slug in PROVINCIAL_SLUG_FALLBACKS.get(str(ch), ()):
         for host in CDN_HOSTS:
             candidate = f"https://{host}.iranseda.ir/liveedgeprovincial/{slug}/playlist.m3u8"
+            if candidate not in found:
+                found.append(candidate)
+    # Radio Eghtesad has a published IranSeda channel ID (19), but its
+    # player page intermittently omits the media tag. Probe its official
+    # national CDN slug, then require a real playlist segment before use.
+    if str(ch) == "19":
+        for host in CDN_HOSTS:
+            candidate = f"https://{host}.iranseda.ir/liveedge/radio-eghtesad/playlist.m3u8"
             if candidate not in found:
                 found.append(candidate)
     for candidate in PROVINCIAL_URL_FALLBACKS.get(str(ch), ()):
