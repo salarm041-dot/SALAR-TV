@@ -10,15 +10,46 @@ import re, sys, time
 BASE = "https://radio.iranseda.ir"
 PLAYER = "https://player.iranseda.ir"
 PLAYLIST = Path("patch/radio-candidates.m3u")
+PROVINCIAL_CHANNELS = [
+    ("501", "البرز"), ("502", "خوزستان"), ("503", "کردستان"),
+    ("504", "یزد"), ("505", "مازندران"), ("506", "چهارمحال و بختیاری"),
+    ("507", "گلستان"), ("508", "آذربایجان غربی"), ("509", "آذربایجان شرقی"),
+    ("510", "اردبیل"), ("511", "کرمانشاه"), ("512", "ایلام"),
+    ("513", "کرمان"), ("514", "خلیج فارس"), ("515", "گیلان"),
+    ("516", "قم"), ("517", "مرکزی"), ("518", "همدان"),
+    ("519", "زنجان"), ("520", "سمنان"), ("521", "کیش"),
+    ("522", "کهگیلویه و بویراحمد"), ("523", "بوشهر"), ("524", "فارس"),
+    ("525", "اصفهان"), ("526", "لرستان"), ("527", "آبادان"),
+    ("528", "خراسان رضوی"), ("529", "خراسان جنوبی"), ("530", "خراسان شمالی"),
+    ("531", "مهاباد"), ("532", "سیستان و بلوچستان"), ("533", "قزوین"),
+    ("535", "کاشان"), ("536", "مریوان"), ("537", "مراغه"), ("538", "زابل"),
+]
+CORE_PROVINCIAL_IDS = {
+    "501", "502", "503", "504", "505", "506", "507", "508", "509", "510",
+    "511", "512", "513", "514", "515", "516", "517", "518", "519", "520",
+    "522", "523", "524", "525", "526", "528", "529", "530", "532", "533",
+}
+
 HEADERS = {
     "User-Agent": "Mozilla/5.0 (Linux; Android 11) SALAR-TV/1.0",
     "Accept": "application/vnd.apple.mpegurl,application/x-mpegURL,*/*",
 }
 
 def get(url, timeout=14, limit=512*1024):
-    req = Request(url, headers=HEADERS)
-    with urlopen(req, timeout=timeout) as r:
-        return r.status, r.read(limit).decode("utf-8", "replace")
+    last_error = None
+    for attempt in range(3):
+        try:
+            req = Request(url, headers={**HEADERS, "Cache-Control": "no-cache"})
+            with urlopen(req, timeout=timeout) as r:
+                body = r.read(limit).decode("utf-8", "replace")
+                if body.strip() or attempt == 2:
+                    return r.status, body
+                last_error = RuntimeError("empty response body")
+        except Exception as exc:
+            last_error = exc
+        if attempt < 2:
+            time.sleep(1.0 + attempt)
+    raise last_error or RuntimeError("request failed")
 
 def clean(s):
     return re.sub(r"\s+", " ", unescape(re.sub(r"<[^>]+>", " ", s or ""))).strip()
@@ -64,6 +95,17 @@ def parse_channels(kind):
         seen.add(ch)
         out.append((ch, "رادیو " + name))
 
+    if kind == "ostani":
+        known = {ch for ch, _ in out}
+        # Official station IDs are a fallback when the provincial directory
+        # responds with an empty body in the build environment.
+        for ch, name in PROVINCIAL_CHANNELS:
+            if ch not in known:
+                out.append((ch, "رادیو " + name))
+    else:
+        # Radio Nama are video feeds, not audio-only stations.
+        out = [(ch, name) for ch, name in out
+               if "رادیو نما" not in name and not any(x in name for x in ("رادیو عربی", "رادیو انگلیسی", "رادیو دری"))]
     if not out:
         print(f"IRANSEDA PARSE DEBUG {kind}: id_name_anchors={len(anchors)}, page_bytes={len(page.encode('utf-8'))}")
     return out
@@ -76,15 +118,26 @@ def stream_candidates(channel):
         f"{PLAYER}/live-player/?VALID=TRUE&CH={ch}",
     ):
         try:
-            _, page = get(url)
-            m = re.search(r'property="og:video:url"\s+content="([^"]+)"', page, re.I)
-            if m:
-                candidate = unescape(m.group(1)).strip()
+            _, page = get(url, timeout=20)
+            # Attribute order differs between station pages.
+            for tag in re.findall(r"<meta\b[^>]*>", page, re.I):
+                if not re.search(r'(?:property|name)\s*=\s*["\']og:video:url["\']', tag, re.I):
+                    continue
+                m = re.search(r'content\s*=\s*["\']([^"\']+)', tag, re.I)
+                if m:
+                    candidate = unescape(m.group(1)).replace(r"\/", "/").strip()
+                    candidate = urljoin(url, candidate)
+                    if candidate.startswith(("http://", "https://")) and candidate not in found:
+                        found.append(candidate)
+            # Some pages expose HLS in an embedded player object instead.
+            for raw in re.findall(r'https?:(?:\/\/)[^"\'\s<>]+?\.m3u8(?:\?[^"\'\s<>]*)?', page, re.I):
+                candidate = unescape(raw).replace(r"\/", "/")
                 if candidate not in found:
                     found.append(candidate)
         except Exception:
             pass
     return found
+
 
 def playlist_has_media(url):
     try:
@@ -162,6 +215,21 @@ def main():
         results = list(pool.map(inspect, unique.values()))
 
     added = replaced = failed = 0
+    verified_keys = {norm(name) for kind, ch, name, url in results if url}
+    # Remove dead legacy official streams only when their existing URL also
+    # fails a media-segment check; preserve user-curated and international items.
+    kept_entries = []
+    for meta, old_url in entries:
+        group_match = re.search(r'group-title=["\']([^"\']*)', meta, re.I)
+        group = group_match.group(1) if group_match else ""
+        if "شبکه‌های" in group and "رادیو" in group:
+            title_key = norm(meta.split(",", 1)[-1])
+            if title_key not in verified_keys and not playlist_has_media(old_url):
+                print(f"REMOVED UNPLAYABLE LEGACY RADIO {meta.split(',',1)[-1]} :: {old_url}")
+                continue
+        kept_entries.append([meta, old_url])
+    entries = kept_entries
+
     for kind, ch, name, url in results:
         if not url:
             failed += 1
@@ -188,19 +256,37 @@ def main():
             added += 1
         print(f"VERIFIED {kind} {name} | {url}")
 
-    lines = ["#EXTM3U", "# IranSeda live streams; only entries with a fetched HLS media segment are added/updated."]
+    # Deduplicate exact stream URLs and duplicate station names.
+    final_entries = []
+    seen_urls, seen_names = set(), set()
     for meta, url in entries:
+        key_url = url.strip().lower()
+        key_name = norm(meta.split(",", 1)[-1])
+        if key_url in seen_urls or (key_name and key_name in seen_names):
+            continue
+        seen_urls.add(key_url)
+        seen_names.add(key_name)
+        final_entries.append((meta, url))
+
+    lines = ["#EXTM3U", "# Persian radio: official IranSeda streams are included only after HLS media-segment validation."]
+    for meta, url in final_entries:
         lines.extend((meta, url))
     PLAYLIST.write_text("\n".join(lines) + "\n", encoding="utf-8")
     report = Path("iranseda-radio-build-report.txt")
     report.write_text(
         f"checked_at_utc={time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())}\n"
         f"listed_channels={len(unique)}\nverified_or_updated={len(results)-failed}\n"
-        f"added={added}\nreplaced={replaced}\nunverified={failed}\n",
+        f"provincial_listed={sum(1 for kind,_,_ in unique.values() if kind == 'ostani')}\n"
+        f"provincial_verified={sum(1 for kind,_,_,url in results if kind == 'ostani' and url)}\n"
+        f"added={added}\nreplaced={replaced}\nunverified={failed}\n"
+        f"final_playlist_entries={len(final_entries)}\n",
         encoding="utf-8",
     )
     print(f"IRANSEDA RADIO: {len(results)-failed}/{len(results)} verified; {added} added, {replaced} updated, {failed} unavailable/unverified.")
-    # Do not fail the whole APK build because the broadcaster/CDN is temporarily unavailable.
+    missing_core = [ch for kind, ch, name, url in results
+                    if kind == "ostani" and ch in CORE_PROVINCIAL_IDS and not url]
+    if missing_core:
+        raise SystemExit("Required provincial radio streams are not verified; refusing to package an incomplete radio section. Missing official channel IDs: " + ", ".join(missing_core))
 
 if __name__ == "__main__":
     main()
