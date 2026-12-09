@@ -355,7 +355,7 @@ def direct_audio_has_media(url, timeout=3):
 
 def quick_get(url, limit=8192):
     req = Request(url, headers={**HEADERS, "Cache-Control": "no-cache"})
-    with urlopen(req, timeout=3) as response:
+    with urlopen(req, timeout=2) as response:
         return response.status, response.read(limit).decode("utf-8", "replace")
 
 def quick_playlist_has_media(url):
@@ -388,7 +388,7 @@ def quick_playlist_has_media(url):
                 if not seg:
                     return False
                 req = Request(urljoin(target, seg), headers={**HEADERS, "Range": "bytes=0-1023"})
-                with urlopen(req, timeout=5) as response:
+                with urlopen(req, timeout=3) as response:
                     return response.status in (200, 206) and bool(response.read(1024))
             except Exception as exc:
                 result = probe_exception_result(exc)
@@ -505,12 +505,12 @@ def main():
         # Sequential bounded probing avoids nested pools and orphaned sockets.
         # Keep normal stations fast, but allow unresolved core provincial
         # and national stations to try several official CDN host/slug variants.
-        probe_budget = 18 if str(ch) in {"536", "537"} else (10 if str(ch) in {"503", "507", "509", "514", "523", "524", "529"} else (8 if str(ch) in {"11", "12", "13", "14", "15", "16", "17", "20", "21", "22", "26", "28", "29", "203", "530", "535"} else 6))
+        probe_budget = 8 if str(ch) in {"536", "537"} else (6 if str(ch) in {"503", "507", "509", "514", "523", "524", "529"} else 4)
         candidates = candidates[:probe_budget]
         # A station must never monopolize a worker by walking every CDN
         # variant sequentially. Each quick HLS probe has bounded socket
         # timeouts; this wall-clock budget caps the total work per station.
-        station_deadline = time.monotonic() + (50 if str(ch) in {"536", "537"} else 24)
+        station_deadline = time.monotonic() + (24 if str(ch) in {"536", "537"} else 12)
         for index, url in enumerate(candidates, 1):
             if time.monotonic() >= station_deadline:
                 print(f"RADIO PROBE BUDGET EXHAUSTED {kind} {name} (channel {ch}); tried {index-1}/{len(candidates)}", flush=True)
@@ -529,7 +529,7 @@ def main():
         return kind, ch, name, None
 
     print(f"IRANSEDA DISCOVERY START: {len(unique)} stations", flush=True)
-    with ThreadPoolExecutor(max_workers=10) as pool:
+    with ThreadPoolExecutor(max_workers=12) as pool:
         results = list(pool.map(inspect, unique.values()))
     print("IRANSEDA DISCOVERY COMPLETE; checking existing playlist entries", flush=True)
 
@@ -553,7 +553,7 @@ def main():
     # the workflow busy for many minutes after discovery had already finished.
     legacy_results = {}
     if legacy_to_check:
-        with ThreadPoolExecutor(max_workers=8) as legacy_pool:
+        with ThreadPoolExecutor(max_workers=12) as legacy_pool:
             checks = list(legacy_pool.map(lambda item: quick_validate(item[1]), legacy_to_check))
         legacy_results = {index: ok for (index, _), ok in zip(legacy_to_check, checks)}
     for index, (meta, old_url) in enumerate(entries):
