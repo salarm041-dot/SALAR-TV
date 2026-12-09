@@ -382,14 +382,24 @@ def main():
     # Remove dead legacy official streams only when their existing URL also
     # fails a media-segment check; preserve user-curated and international items.
     kept_entries = []
-    for meta, old_url in entries:
+    legacy_to_check = []
+    for index, (meta, old_url) in enumerate(entries):
         group_match = re.search(r'group-title=["\']([^"\']*)', meta, re.I)
         group = group_match.group(1) if group_match else ""
-        if "شبکه‌های" in group and "رادیو" in group:
-            title_key = norm(meta.split(",", 1)[-1])
-            if title_key not in verified_keys and not playlist_has_media(old_url):
-                print(f"REMOVED UNPLAYABLE LEGACY RADIO {meta.split(',',1)[-1]} :: {old_url}")
-                continue
+        title_key = norm(meta.split(",", 1)[-1])
+        if "شبکه‌های" in group and "رادیو" in group and title_key not in verified_keys:
+            legacy_to_check.append((index, old_url))
+    # Check legacy URLs concurrently. Serial network timeouts here could keep
+    # the workflow busy for many minutes after discovery had already finished.
+    legacy_results = {}
+    if legacy_to_check:
+        with ThreadPoolExecutor(max_workers=16) as legacy_pool:
+            checks = list(legacy_pool.map(lambda item: playlist_has_media(item[1]), legacy_to_check))
+        legacy_results = {index: ok for (index, _), ok in zip(legacy_to_check, checks)}
+    for index, (meta, old_url) in enumerate(entries):
+        if index in legacy_results and not legacy_results[index]:
+            print(f"REMOVED UNPLAYABLE LEGACY RADIO {meta.split(',',1)[-1]} :: {old_url}")
+            continue
         kept_entries.append([meta, old_url])
     entries = kept_entries
 
