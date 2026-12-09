@@ -165,7 +165,10 @@ def main():
 
     # Remove entries known to be outside the requested Persian-only scope or
     # whose endpoint failed the post-build confirmation probe.
-    excluded_names = ("رادیو مهر", "رادیو البلاد", "امبدد", "رادیو فرانسه فارسی", "رادیو صدای آمریکا")
+    excluded_names = (
+        "رادیو مهر", "رادیو البلاد", "امبدد", "رادیو فرانسه فارسی",
+        "رادیو صدای آمریکا", "رادیو عربی", "رادیو انگلیسی", "رادیو دری"
+    )
     filtered_entries = []
     for meta, url in entries:
         station_name = meta.split(",", 1)[-1].strip()

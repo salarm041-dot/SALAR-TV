@@ -103,6 +103,10 @@ def parse_channels(kind):
         key = norm(name)
         if not name or ch in seen:
             continue
+        if kind == "radio" and any(token in key for token in (
+            "عربی", "انگلیسی", "دری", "اردو", "ترکی", "آذری", "ترکمنی", "روسی", "فرانسوی"
+        )):
+            continue
         is_provincial = key in provincial_names
         if (kind == "ostani") != is_provincial:
             continue
