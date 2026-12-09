@@ -26,16 +26,46 @@ def clean(s):
 def parse_channels(kind):
     url = f"{BASE}/radiolist/?VALID=TRUE&t={kind}"
     _, page = get(url)
-    # Extract the current list markup without relying on an obsolete article class.
-    ids = re.findall(r"""(?:/live/|live-player/)[^"'<> ]*?[?&](?:amp;)?(?:ch|CH)=(\d+)""", page, re.I)
-    names = [clean(x) for x in re.findall(r"<h4\b[^>]*>(.*?)</h4>", page, re.I | re.S)]
-    ids = list(dict.fromkeys(ids))
-    out = []
-    for ch, name in zip(ids, names):
-        if name and name not in ("رادیو", "رادیو استانی", "رادیو سراسری", "رادیو نما"):
-            out.append((ch, name))
+
+    # Channel IDs and card titles are not in the same page-wide order.
+    # Pair each ID with the text of its own navigation anchor instead.
+    provincial_names = {
+        "البرز", "خوزستان", "کردستان", "یزد", "مازندران",
+        "چهارمحالوبختیاری", "گلستان", "آذربایجانغربی",
+        "آذربایجانشرقی", "اردبیل", "کرمانشاه", "ایلام", "کرمان",
+        "خلیجفارس", "گیلان", "قم", "مرکزی", "همدان", "زنجان",
+        "سمنان", "کیش", "کهکیلویهوبویراحمد", "بوشهر", "فارس",
+        "اصفهان", "لرستان", "آبادان", "خراسانرضوی",
+        "خراسانجنوبی", "خراسانشمالی", "مهاباد", "سیستانوبلوچستان",
+        "قزوین", "کاشان", "مریوان", "مراغه", "زابل"
+    }
+
+    out, seen = [], set()
+    anchors = re.findall(
+        r'<a\\b[^>]*href=["\\']([^"\\']*(?:ch|CH)=\\d+[^"\\']*)["\\'][^>]*>(.*?)</a>',
+        page, re.I | re.S
+    )
+    for href, body in anchors:
+        match = re.search(r'(?:[?&]|&amp;)(?:ch|CH)=(\\d+)', href, re.I)
+        if not match:
+            continue
+        ch = match.group(1)
+        name = clean(body)
+        if not name:
+            alt = re.search(r'alt=["\\']([^"\\']+)["\\']', body, re.I)
+            name = clean(alt.group(1)) if alt else ""
+        name = re.sub(r"^رادیو\\s*", "", name).strip()
+        key = norm(name)
+        if not name or ch in seen:
+            continue
+        is_provincial = key in provincial_names
+        if (kind == "ostani") != is_provincial:
+            continue
+        seen.add(ch)
+        out.append((ch, "رادیو " + name))
+
     if not out:
-        print(f"IRANSEDA PARSE DEBUG {kind}: ids={len(ids)}, h4_titles={len(names)}, page_bytes={len(page.encode('utf-8'))}")
+        print(f"IRANSEDA PARSE DEBUG {kind}: id_name_anchors={len(anchors)}, page_bytes={len(page.encode('utf-8'))}")
     return out
 
 def stream_candidates(channel):
