@@ -1,0 +1,167 @@
+#!/usr/bin/env python3
+"""Independent, distributed HTTP reachability diagnostics for IranSeda radio URLs.
+
+This deliberately does NOT mark a station as stream-verified: the public probe
+service reports HTTP status and latency, not the HLS body or media-segment bytes.
+"""
+import json
+import re
+import time
+from pathlib import Path
+from urllib.parse import urlparse
+from urllib.request import Request, urlopen
+
+API = "https://api.check-host.cc"
+REGIONS = ["DE", "NL", "US"]
+HEADERS = {
+    "Accept": "application/json",
+    "Content-Type": "application/json",
+    "User-Agent": "SALAR-TV-radio-diagnostic/1.0",
+}
+PLAYLIST = Path("patch/radio-candidates.m3u")
+REPORT = Path("remote-radio-reachability.json")
+CDN_HOSTS = ("s0cdn1", "s1cdn3", "s2cdn3")
+
+def request_json(url, payload=None, timeout=22):
+    data = None if payload is None else json.dumps(payload).encode("utf-8")
+    req = Request(url, data=data, headers=HEADERS, method="GET" if data is None else "POST")
+    with urlopen(req, timeout=timeout) as response:
+        return json.loads(response.read().decode("utf-8", "replace"))
+
+def collect_targets():
+    targets = []
+    if PLAYLIST.exists():
+        meta = None
+        for raw in PLAYLIST.read_text(encoding="utf-8-sig").splitlines():
+            line = raw.strip()
+            if line.startswith("#EXTINF"):
+                meta = line
+            elif line.startswith(("http://", "https://")) and meta:
+                group = re.search(r'group-title=["\']([^"\']*)', meta, re.I)
+                title = meta.split(",", 1)[-1].strip()
+                group_name = group.group(1) if group else ""
+                host = (urlparse(line).hostname or "").lower()
+                if ("شبکه‌های" in group_name and "رادیو" in group_name
+                        and ("iranseda.ir" in host or "irib.ir" in host)
+                        and ".m3u8" in line.lower()):
+                    targets.append({"station": title, "url": line, "source": "current-radio-playlist"})
+                meta = None
+
+    # These are diagnostic candidates only; they are never inserted into the
+    # app playlist and never treated as verified without on-device playback.
+    for ch, station, slugs in (
+        ("536", "رادیو مریوان", ("radio-marivan", "radio-mariwan")),
+        ("537", "رادیو مراغه", ("radio-maragheh", "radio-maragha")),
+    ):
+        for host in CDN_HOSTS:
+            for slug in slugs:
+                targets.append({
+                    "station": station,
+                    "url": f"https://{host}.iranseda.ir/liveedgeprovincial/{slug}/playlist.m3u8",
+                    "source": "additional-official-cdn-candidate",
+                })
+
+    unique = {}
+    for item in targets:
+        unique.setdefault(item["url"], item)
+    return list(unique.values())[:30]
+
+def dispatch(item):
+    payload = {"target": item["url"], "region": REGIONS, "timeout": 15000}
+    try:
+        result = request_json(API + "/http", payload, timeout=25)
+        if not result.get("success") or not result.get("uuid"):
+            raise RuntimeError("API did not return a successful check UUID: " + str(result)[:300])
+        return {
+            **item,
+            "uuid": result["uuid"],
+            "api_url": result.get("apiURL") or (API + "/report/" + result["uuid"]),
+            "report_url": result.get("reportURL"),
+            "dispatch_error": None,
+        }
+    except Exception as exc:
+        return {**item, "uuid": None, "api_url": None, "report_url": None,
+                "dispatch_error": type(exc).__name__ + ": " + str(exc)[:220]}
+
+def read_result(job):
+    if not job.get("api_url"):
+        return {**job, "status": "probe-unavailable", "nodes": {}}
+    try:
+        payload = request_json(job["api_url"], timeout=25)
+        data = payload.get("data") or {}
+        nodes = {}
+        codes = []
+        for node, info in data.items():
+            checks = info.get("checks") or []
+            node_checks = []
+            for check in checks:
+                code = check.get("http_status")
+                if code is not None:
+                    codes.append(int(code))
+                node_checks.append({
+                    "http_status": code,
+                    "message": check.get("http_statustext") or check.get("errortext") or "",
+                    "status": check.get("status"),
+                    "connection_time": check.get("connectiontime"),
+                    "target_ip": check.get("target_ip"),
+                })
+            nodes[node] = node_checks
+        if any(code in (200, 206) for code in codes):
+            status = "remote-http-reachable"
+        elif codes and all(code in (404, 410) for code in codes):
+            status = "remote-http-not-found"
+        elif codes:
+            status = "remote-http-error"
+        else:
+            status = "inconclusive-no-node-result"
+        return {
+            **job,
+            "status": status,
+            "nodes": nodes,
+            "reported_target": payload.get("target"),
+            "report_created_at": payload.get("created_at"),
+        }
+    except Exception as exc:
+        return {**job, "status": "result-fetch-error",
+                "result_error": type(exc).__name__ + ": " + str(exc)[:220], "nodes": {}}
+
+def main():
+    targets = collect_targets()
+    print("REMOTE RADIO DIAGNOSTIC START:", len(targets), "unique IranSeda HLS URLs", flush=True)
+    jobs = []
+    for index, item in enumerate(targets, 1):
+        job = dispatch(item)
+        jobs.append(job)
+        print(f"REMOTE DISPATCH {index}/{len(targets)} {item['station']} -> "
+              f"{'queued' if job.get('uuid') else 'unavailable'}", flush=True)
+        if index < len(targets):
+            time.sleep(2.2)  # stay below the documented anonymous API request rate
+    # All checks are submitted before polling, so early requests have time to finish.
+    time.sleep(12)
+    results = []
+    for index, job in enumerate(jobs, 1):
+        result = read_result(job)
+        results.append(result)
+        print(f"REMOTE RESULT {index}/{len(jobs)} {job['station']}: {result['status']}", flush=True)
+        if index < len(jobs):
+            time.sleep(2.2)
+    counts = {}
+    for result in results:
+        counts[result["status"]] = counts.get(result["status"], 0) + 1
+    report = {
+        "checked_at_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+        "service": "Check-Host.cc distributed HTTP probe",
+        "regions": REGIONS,
+        "targets": len(targets),
+        "status_counts": counts,
+        "important_limit": (
+            "HTTP reachability only. The remote service does not return the HLS body "
+            "or media-segment bytes; this is not stream verification or proof of audio playback."
+        ),
+        "results": results,
+    }
+    REPORT.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
+    print("REMOTE RADIO DIAGNOSTIC COMPLETE:", json.dumps(counts, ensure_ascii=False), flush=True)
+
+if __name__ == "__main__":
+    main()

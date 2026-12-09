@@ -145,6 +145,20 @@ jobs:
           path: iranseda-radio-build-report.txt
           if-no-files-found: ignore
 
+      - name: Probe IranSeda endpoints from independent network nodes
+        if: always()
+        continue-on-error: true
+        timeout-minutes: 8
+        run: python3 -u patch/remote_radio_probe.py
+
+      - name: Upload independent radio reachability report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: SALAR-TV-Remote-Radio-Reachability
+          path: remote-radio-reachability.json
+          if-no-files-found: ignore
+
       - name: Discover and merge verified Persian-language radio directory
         run: |
           python3 patch/merge_persian_radio.py
