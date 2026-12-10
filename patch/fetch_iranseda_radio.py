@@ -98,7 +98,7 @@ PROVINCIAL_SLUG_FALLBACKS = {
     "507": ("radio-golestan", "radio-gorgan", "radio-golestan-ostan"),
     "508": ("radio-azarbayjan-gharbe", "radio-azarbaijan-gharbe", "radio-azarbayjanqarbi", "radio-azarbaijanqarbi", "radio-azargharb", "radio-urmia", "radio-orumiyeh"),
     "509": ("radio-azarbayjanesharghi", "radio-azarbaijanesharghi", "radio-azarsharghi", "radio-azarbaijan-sharghi", "radio-tabriz"),
-    "510": ("radio-ardabil",),
+    "510": ("radio-ardabil", "radio-ardebil", "radio-ardabeel", "radio-ardabil-ostan"),
     "513": ("radio-kerman",),
     "516": ("radio-qom", "radio-ghom"),
     "519": ("radio-zanjan",),
@@ -138,7 +138,7 @@ PROVINCIAL_SLUG_FALLBACKS = {
     "517": ("radio-markazi", "radio-arak"),
     "518": ("radio-hamedan", "radio-hamadan"),
     "528": ("radio-khorasanrazavi", "radio-khorasan-razavi", "radio-mashhad"),
-    "532": ("radio-sistanobaluchestan", "radio-sistan", "radio-zahedan"),
+    "532": ("radio-sistanobaluchestan", "radio-sistan", "radio-zahedan", "radio-sistan-va-baluchestan", "radio-sistan-baluchestan", "radio-sistan-baloochestan", "radio-baluchestan", "radio-baluchistan"),
 }
 PROVINCIAL_URL_FALLBACKS = {
     "503": ("http://cdn1.live.irib.ir:1935/e-radio/r-kordestan.stream/playlist.m3u8",),
@@ -436,7 +436,7 @@ def stream_candidates(channel):
     # stations. The targeted probe budget below is sized to cover this matrix.
     # For other stations, retain the bounded host-major order.
     provincial_slugs = PROVINCIAL_SLUG_FALLBACKS.get(str(ch), ())
-    if str(ch) in {"536", "537", "532"}:
+    if str(ch) in {"510", "536", "537", "532"}:
         provincial_routes = (
             (host, slug) for slug in provincial_slugs for host in CDN_HOSTS
         )
@@ -670,9 +670,9 @@ def main():
         # Focus extended probing on the eight stations still unverified in the
         # latest run. This expands candidate coverage without changing stream
         # identity checks or accepting unvalidated URLs.
-        unresolved_ids = {"26", "508", "512", "523", "536", "537", "720"}
+        unresolved_ids = {"26", "508", "510", "512", "523", "536", "537", "720"}
         extended_ids = unresolved_ids | {"532"}
-        probe_budget = 21 if str(ch) == "532" else (20 if str(ch) in extended_ids else (12 if str(ch) in {"28", "502", "508", "514", "526", "529", "538"} else (8 if str(ch) in {"520", "525"} else (6 if str(ch) in {"503", "507", "524", "23"} else 4))))
+        probe_budget = 36 if str(ch) == "532" else (24 if str(ch) == "510" else (20 if str(ch) in extended_ids else (12 if str(ch) in {"28", "502", "508", "514", "526", "529", "538"} else (8 if str(ch) in {"520", "525"} else (6 if str(ch) in {"503", "507", "524", "23"} else 4)))))
         candidates = candidates[:probe_budget]
         # All eight unresolved stations now receive a larger bounded probe
         # budget and 90-second per-station deadline, while unrelated stations
