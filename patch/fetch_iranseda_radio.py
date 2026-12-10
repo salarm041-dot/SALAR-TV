@@ -104,6 +104,7 @@ PROVINCIAL_SLUG_FALLBACKS = {
     "519": ("radio-zanjan",),
     "505": ("radio-mazandaran", "radio-sari"),
     "511": ("radio-kermanshah", "radio-kermanshahi"),
+    "512": ("radio-ilam", "radio-ilaam", "radio-ilam-ostan"),
     "522": ("radio-yasuj", "radio-yasouj", "radio-kohgiluyeh", "radio-kohgiluyeh-boyerahmad", "radio-boyerahmad"),
     "523": ("radio-bushehr", "radio-boushehr", "radio-boshehr"),
     "533": ("radio-qazvin",),
@@ -202,6 +203,7 @@ NATIONAL_SLUG_FALLBACKS = {
     "26": ("radio-khabar",),
     "29": ("radio-goftogoo", "radio-goft-o-goo", "radio-goftogou"),
     "203": ("radio-ziarat",),
+    "720": ("radio-varzesh-banovan", "radio-varzeshbanovan", "radio-varzesh-banoovan", "radio-varzesh-zanan"),
     "23": ("radio-saba",),
     "26": ("radio-khabar",),
     "12": ("radio-payam",),
@@ -646,6 +648,13 @@ def main():
             if "radio-varzesh" in lower_url and "ورزش" not in name:
                 print(f"REJECT IDENTITY MISMATCH {name} :: {url}")
                 continue
+            # The women's sports station must not silently map to the general
+            # Radio Varzesh feed; accept only explicitly women-specific slugs.
+            if str(ch) == "720" and "radio-varzesh" in lower_url and not any(
+                token in lower_url for token in ("banovan", "banoovan", "zanan")
+            ):
+                print(f"REJECT IDENTITY MISMATCH {name} :: {url}")
+                continue
             # The Radio Khabar ID must not accept the special-events feed.
             if str(ch) == "26" and "radio-monasebati" in lower_url:
                 print(f"REJECT IDENTITY MISMATCH {name} :: {url}")
@@ -661,7 +670,7 @@ def main():
         # Focus extended probing on the eight stations still unverified in the
         # latest run. This expands candidate coverage without changing stream
         # identity checks or accepting unvalidated URLs.
-        unresolved_ids = {"26", "29", "509", "512", "523", "536", "537", "720"}
+        unresolved_ids = {"26", "508", "512", "523", "536", "537", "720"}
         extended_ids = unresolved_ids | {"532"}
         probe_budget = 21 if str(ch) == "532" else (20 if str(ch) in extended_ids else (12 if str(ch) in {"28", "502", "508", "514", "526", "529", "538"} else (8 if str(ch) in {"520", "525"} else (6 if str(ch) in {"503", "507", "524", "23"} else 4))))
         candidates = candidates[:probe_budget]
