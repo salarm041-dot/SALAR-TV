@@ -371,7 +371,10 @@ def parse_channels(kind):
             ("21", "رادیو آوا"), ("22", "رادیو نمایش"),
             ("23", "رادیو صبا"), ("26", "رادیو خبر"),
             ("29", "رادیو گفت‌وگو"), ("101", "رادیو ترتیل"),
-            ("203", "رادیو زیارت"), ("901", "رادیو برون‌مرزی"),
+            ("203", "رادیو زیارت"), ("2001", "رادیو برون‌مرزی"),
+            # Keep the older 901 directory ID as a separate candidate until
+            # both public channel pages have passed full HLS segment validation.
+            ("901", "رادیو برون‌مرزی"),
         ]
         known = {ch for ch, _ in out}
         for ch, name in national_fallback:
