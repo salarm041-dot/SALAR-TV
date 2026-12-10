@@ -227,6 +227,16 @@ jobs:
           if international < 6: raise SystemExit(f"Incomplete international Persian radio section: {international}/6 minimum")
           PY
 
+      - name: Upload validated Persian radio candidate playlist and category report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: SALAR-TV-Persian-Radio-Candidate-Playlist
+          path: |
+            patch/radio-candidates.m3u
+            radio-directory-report.json
+          if-no-files-found: warn
+
       - name: Radio validation complete; publication awaits explicit user approval
         run: |
           echo "Radio validation is complete. The candidate playlist remains unpublished until the user explicitly approves publication."
