@@ -5,8 +5,26 @@ from html import unescape
 from pathlib import Path
 from urllib.parse import urljoin
 from urllib.request import Request, urlopen
-import json, re, socket, subprocess, sys, time
+import json, re, socket, subprocess, sys, time, io
 from urllib.error import HTTPError
+
+# Prefer a Chrome-impersonating HTTP client for IranSeda pages and HLS checks.
+# GitHub runners do not include curl_cffi by default, so install it opportunistically;
+# if package installation is unavailable, retain the existing urllib fallback.
+try:
+    from curl_cffi import requests as _browser_requests
+    print("IRANSEDA HTTP CLIENT: curl_cffi Chrome impersonation available", flush=True)
+except Exception:
+    try:
+        subprocess.run(
+            [sys.executable, "-m", "pip", "install", "--disable-pip-version-check", "--quiet", "curl_cffi"],
+            check=True, timeout=120,
+        )
+        from curl_cffi import requests as _browser_requests
+        print("IRANSEDA HTTP CLIENT: curl_cffi installed; Chrome impersonation enabled", flush=True)
+    except Exception as exc:
+        _browser_requests = None
+        print(f"IRANSEDA HTTP CLIENT WARNING: curl_cffi unavailable; using urllib fallback ({type(exc).__name__}: {str(exc)[:140]})", flush=True)
 
 
 # If the runner's recursive DNS is unavailable, bootstrap A records through
@@ -219,18 +237,49 @@ HEADERS = {
 
 def get(url, timeout=6, limit=512*1024, attempts=1):
     last_error = None
-    for attempt in range(attempts):
+    for attempt in range(max(1, attempts)):
         try:
-            req = Request(url, headers={**HEADERS, "Cache-Control": "no-cache"})
-            with urlopen(req, timeout=timeout) as r:
-                body = r.read(limit).decode("utf-8", "replace")
-                if body.strip() or attempt == attempts - 1:
-                    return r.status, body
-                last_error = RuntimeError("empty response body")
+            if _browser_requests is not None:
+                host = re.sub(r"^https?://", "", url).split("/", 1)[0].split(":", 1)[0].lower()
+                is_page = host in {"radio.iranseda.ir", "player.iranseda.ir"}
+                headers = {
+                    "User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+                    "Accept-Language": "fa-IR,fa;q=0.9,en-US;q=0.8,en;q=0.7",
+                    "Cache-Control": "no-cache",
+                    "Pragma": "no-cache",
+                }
+                if is_page:
+                    headers.update({
+                        "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8",
+                        "Sec-Fetch-Dest": "document",
+                        "Sec-Fetch-Mode": "navigate",
+                        "Sec-Fetch-Site": "same-origin",
+                        "Upgrade-Insecure-Requests": "1",
+                        "Referer": "https://" + host + "/",
+                    })
+                else:
+                    headers["Accept"] = "application/vnd.apple.mpegurl,application/x-mpegURL,*/*"
+                response = _browser_requests.get(
+                    url, headers=headers, timeout=max(8, timeout), impersonate="chrome",
+                    allow_redirects=True,
+                )
+                status = response.status_code
+                raw = response.content[:limit]
+                if status >= 400:
+                    raise HTTPError(url, status, f"HTTP {status}", response.headers, io.BytesIO(raw))
+                body = raw.decode("utf-8", "replace")
+            else:
+                req = Request(url, headers={**HEADERS, "Cache-Control": "no-cache"})
+                with urlopen(req, timeout=max(8, timeout)) as r:
+                    status = r.status
+                    body = r.read(limit).decode("utf-8", "replace")
+            if body.strip() or attempt == max(1, attempts) - 1:
+                return status, body
+            last_error = RuntimeError("empty response body")
         except Exception as exc:
             last_error = exc
-        if attempt + 1 < attempts:
-            time.sleep(1.0 + attempt)
+        if attempt + 1 < max(1, attempts):
+            time.sleep(min(2.0 * (attempt + 1), 6.0))
     raise last_error or RuntimeError("request failed")
 
 def clean(s):
