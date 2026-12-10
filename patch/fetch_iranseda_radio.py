@@ -668,17 +668,17 @@ def main():
         # Sequential bounded probing avoids nested pools and orphaned sockets.
         # Keep normal stations fast, but allow unresolved core provincial
         # and national stations to try several official CDN host/slug variants.
-        # Focus extended probing on the four stations still unverified in the
-        # latest authoritative report. Include the official cross-border
-        # station (901) even when directory fallback data is needed.
-        unresolved_ids = {"26", "901", "536", "537"}
+        # Focus extended probing on the seven stations left unverified in
+        # the latest authoritative report. Radio 901 was verified in run 837
+        # and is no longer given the extended retry budget.
+        unresolved_ids = {"14", "26", "522", "529", "530", "536", "537"}
         extended_ids = unresolved_ids
-        probe_budget = 36 if str(ch) == "532" else (24 if str(ch) == "510" else (20 if str(ch) in extended_ids else (12 if str(ch) in {"28", "502", "508", "514", "526", "529", "538"} else (8 if str(ch) in {"520", "525"} else (6 if str(ch) in {"503", "507", "524", "23"} else 4)))))
+        probe_budget = 30 if str(ch) == "522" else (24 if str(ch) in extended_ids else (36 if str(ch) == "532" else (24 if str(ch) == "510" else (12 if str(ch) in {"28", "502", "508", "514", "526", "538"} else (8 if str(ch) in {"520", "525"} else (6 if str(ch) in {"503", "507", "524", "23"} else 4))))))
         candidates = candidates[:probe_budget]
-        # All four unresolved stations now receive a larger bounded probe
-        # budget and 90-second per-station deadline, while unrelated stations
-        # retain their existing limits.
-        station_deadline = time.monotonic() + (90 if str(ch) in extended_ids else (60 if str(ch) in {"28", "502", "508", "514", "526", "529", "538"} else 12))
+        # Give all seven unresolved stations enough time to exhaust their
+        # official CDN host/slug candidates; inconclusive timeouts are not
+        # treated as proof that a station is offline.
+        station_deadline = time.monotonic() + (90 if str(ch) in extended_ids else (60 if str(ch) in {"28", "502", "508", "514", "526", "538"} else 12))
         for index, url in enumerate(candidates, 1):
             if time.monotonic() >= station_deadline:
                 print(f"RADIO PROBE BUDGET EXHAUSTED {kind} {name} (channel {ch}); tried {index-1}/{len(candidates)}", flush=True)
