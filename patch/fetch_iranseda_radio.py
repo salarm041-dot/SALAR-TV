@@ -5,26 +5,32 @@ from html import unescape
 from pathlib import Path
 from urllib.parse import urljoin
 from urllib.request import Request, urlopen
-import json, re, socket, subprocess, sys, time, io
+import json, os, re, socket, subprocess, sys, tempfile, time, io
 from urllib.error import HTTPError
 
 # Prefer a Chrome-impersonating HTTP client for IranSeda pages and HLS checks.
-# GitHub runners do not include curl_cffi by default, so install it opportunistically;
-# if package installation is unavailable, retain the existing urllib fallback.
+# Install into an isolated directory and add it explicitly to sys.path: this avoids
+# runner/user-site mismatches where pip succeeds but the running interpreter cannot import it.
 try:
     from curl_cffi import requests as _browser_requests
     print("IRANSEDA HTTP CLIENT: curl_cffi Chrome impersonation available", flush=True)
 except Exception:
     try:
-        subprocess.run(
-            [sys.executable, "-m", "pip", "install", "--disable-pip-version-check", "--quiet", "curl_cffi"],
-            check=True, timeout=120,
+        _curl_target = tempfile.mkdtemp(prefix="iranseda-curl-cffi-")
+        _pip = subprocess.run(
+            [sys.executable, "-m", "pip", "install", "--disable-pip-version-check",
+             "--no-warn-script-location", "--target", _curl_target, "curl_cffi"],
+            check=True, timeout=180, capture_output=True, text=True,
         )
+        sys.path.insert(0, _curl_target)
         from curl_cffi import requests as _browser_requests
-        print("IRANSEDA HTTP CLIENT: curl_cffi installed; Chrome impersonation enabled", flush=True)
+        print(f"IRANSEDA HTTP CLIENT: curl_cffi installed in isolated target; Chrome impersonation enabled ({_curl_target})", flush=True)
     except Exception as exc:
         _browser_requests = None
-        print(f"IRANSEDA HTTP CLIENT WARNING: curl_cffi unavailable; using urllib fallback ({type(exc).__name__}: {str(exc)[:140]})", flush=True)
+        _detail = ""
+        if isinstance(exc, subprocess.CalledProcessError):
+            _detail = (exc.stderr or exc.stdout or "")[-500:].replace("\\n", " ")
+        print(f"IRANSEDA HTTP CLIENT WARNING: curl_cffi unavailable; using urllib fallback ({type(exc).__name__}: {str(exc)[:140]} {_detail})", flush=True)
 
 
 # If the runner's recursive DNS is unavailable, bootstrap A records through
