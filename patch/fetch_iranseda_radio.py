@@ -72,6 +72,7 @@ PROVINCIAL_SLUG_FALLBACKS = {
     "501": ("radio-alborz", "radio-karaj"),
     "504": ("radio-yazd",),
     "507": ("radio-golestan", "radio-gorgan", "radio-golestan-ostan"),
+    "508": ("radio-azarbayjan-gharbe", "radio-azarbaijan-gharbe", "radio-azarbayjanqarbi", "radio-azarbaijanqarbi", "radio-azargharb", "radio-urmia", "radio-orumiyeh"),
     "509": ("radio-azarbayjanesharghi", "radio-azarbaijanesharghi", "radio-azarsharghi", "radio-azarbaijan-sharghi", "radio-tabriz"),
     "510": ("radio-ardabil",),
     "513": ("radio-kerman",),
@@ -571,6 +572,10 @@ def main():
             if "radio-varzesh" in lower_url and "ورزش" not in name:
                 print(f"REJECT IDENTITY MISMATCH {name} :: {url}")
                 continue
+            # The Radio Khabar ID must not accept the special-events feed.
+            if str(ch) == "26" and "radio-monasebati" in lower_url:
+                print(f"REJECT IDENTITY MISMATCH {name} :: {url}")
+                continue
             if "کرمانشاه" in name and "/radio-kerman/playlist.m3u8" in lower_url:
                 print(f"REJECT KERMANSHAH/KERMAN MISMATCH {name} :: {url}")
                 continue
@@ -579,13 +584,13 @@ def main():
         # Sequential bounded probing avoids nested pools and orphaned sockets.
         # Keep normal stations fast, but allow unresolved core provincial
         # and national stations to try several official CDN host/slug variants.
-        unresolved_ids = {"26", "28", "29", "526", "529", "536", "537", "538"}
-        probe_budget = 10 if str(ch) in unresolved_ids else (8 if str(ch) in {"502", "520", "523", "525"} else (6 if str(ch) in {"503", "507", "509", "514", "524", "23"} else 4))
+        unresolved_ids = {"26", "28", "29", "502", "508", "514", "523", "526", "529", "536", "537", "538"}
+        probe_budget = 12 if str(ch) in unresolved_ids else (8 if str(ch) in {"520", "525"} else (6 if str(ch) in {"503", "507", "509", "524", "23"} else 4))
         candidates = candidates[:probe_budget]
         # A station must never monopolize a worker by walking every CDN
         # variant sequentially. Each quick HLS probe has bounded socket
         # timeouts; this wall-clock budget caps the total work per station.
-        station_deadline = time.monotonic() + (50 if str(ch) in unresolved_ids else 12)
+        station_deadline = time.monotonic() + (60 if str(ch) in unresolved_ids else 12)
         for index, url in enumerate(candidates, 1):
             if time.monotonic() >= station_deadline:
                 print(f"RADIO PROBE BUDGET EXHAUSTED {kind} {name} (channel {ch}); tried {index-1}/{len(candidates)}", flush=True)
