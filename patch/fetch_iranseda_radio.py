@@ -368,8 +368,9 @@ def parse_channels(kind):
             ("17", "رادیو سلامت"), ("18", "رادیو ورزش"),
             ("19", "رادیو اقتصاد"), ("20", "رادیو تهران"),
             ("21", "رادیو آوا"), ("22", "رادیو نمایش"),
-            ("23", "رادیو صبا"), ("29", "رادیو گفت‌وگو"),
-            ("101", "رادیو ترتیل"), ("203", "رادیو زیارت"),
+            ("23", "رادیو صبا"), ("26", "رادیو خبر"),
+            ("29", "رادیو گفت‌وگو"), ("101", "رادیو ترتیل"),
+            ("203", "رادیو زیارت"), ("901", "رادیو برون‌مرزی"),
         ]
         known = {ch for ch, _ in out}
         for ch, name in national_fallback:
@@ -667,14 +668,14 @@ def main():
         # Sequential bounded probing avoids nested pools and orphaned sockets.
         # Keep normal stations fast, but allow unresolved core provincial
         # and national stations to try several official CDN host/slug variants.
-        # Focus extended probing on the eight stations still unverified in the
-        # latest run. This expands candidate coverage without changing stream
-        # identity checks or accepting unvalidated URLs.
-        unresolved_ids = {"26", "508", "510", "512", "523", "536", "537", "720"}
-        extended_ids = unresolved_ids | {"532"}
+        # Focus extended probing on the four stations still unverified in the
+        # latest authoritative report. Include the official cross-border
+        # station (901) even when directory fallback data is needed.
+        unresolved_ids = {"26", "901", "536", "537"}
+        extended_ids = unresolved_ids
         probe_budget = 36 if str(ch) == "532" else (24 if str(ch) == "510" else (20 if str(ch) in extended_ids else (12 if str(ch) in {"28", "502", "508", "514", "526", "529", "538"} else (8 if str(ch) in {"520", "525"} else (6 if str(ch) in {"503", "507", "524", "23"} else 4)))))
         candidates = candidates[:probe_budget]
-        # All eight unresolved stations now receive a larger bounded probe
+        # All four unresolved stations now receive a larger bounded probe
         # budget and 90-second per-station deadline, while unrelated stations
         # retain their existing limits.
         station_deadline = time.monotonic() + (90 if str(ch) in extended_ids else (60 if str(ch) in {"28", "502", "508", "514", "526", "529", "538"} else 12))
