@@ -124,7 +124,10 @@ def dispatch(item):
 
 def read_result(job):
     if not job.get("api_url"):
-        return {**job, "status": "probe-unavailable", "nodes": {}}
+        # Preserve provider outages and deliberately skipped jobs; do not
+        # relabel them as station-level failures during result collection.
+        status = job.get("status") or "probe-unavailable"
+        return {**job, "status": status, "nodes": job.get("nodes") or {}}
     try:
         payload = request_json(job["api_url"])
         data = payload.get("data") or {}
