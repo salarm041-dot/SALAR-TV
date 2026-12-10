@@ -119,6 +119,9 @@ PROVINCIAL_URL_FALLBACKS = {
     "503": ("http://cdn1.live.irib.ir:1935/e-radio/r-kordestan.stream/playlist.m3u8",),
     "505": ("http://cdn1.live.irib.ir:1935/e-radio/r-sari.stream/playlist.m3u8",),
     "524": ("http://cdn1.live.irib.ir:1935/e-radio/r-fars.stream/playlist.m3u8",),
+    # Legacy official Sistan & Baluchestan endpoint; candidate only until a
+    # manifest and an actual media segment are both received successfully.
+    "532": ("http://altcdn.iranseda.ir:1935/channel-live/smil:r-zahedan/playlist.m3u8",),
 }
 # Alternate official Telewebion radio HLS feeds. They are candidates only:
 # none enters the playlist unless the manifest and a real media segment pass.
@@ -372,13 +375,22 @@ def stream_candidates(channel):
             pass
     # A known bad generic player-page fallback once mapped Kermanshah to
     # Kerman. Probe station-specific official CDN slugs for that channel ID.
-    # Interleave slug variants across CDN edges. The previous slug-major order
-    # spent the entire probe budget on one spelling before trying aliases.
-    for host in CDN_HOSTS:
-        for slug in PROVINCIAL_SLUG_FALLBACKS.get(str(ch), ()):
-            candidate = f"https://{host}.iranseda.ir/liveedgeprovincial/{slug}/playlist.m3u8"
-            if candidate not in found:
-                found.append(candidate)
+    # Probe every slug spelling across all CDN edges for the four unresolved
+    # stations. The targeted probe budget below is sized to cover this matrix.
+    # For other stations, retain the bounded host-major order.
+    provincial_slugs = PROVINCIAL_SLUG_FALLBACKS.get(str(ch), ())
+    if str(ch) in {"536", "537", "532"}:
+        provincial_routes = (
+            (host, slug) for slug in provincial_slugs for host in CDN_HOSTS
+        )
+    else:
+        provincial_routes = (
+            (host, slug) for host in CDN_HOSTS for slug in provincial_slugs
+        )
+    for host, slug in provincial_routes:
+        candidate = f"https://{host}.iranseda.ir/liveedgeprovincial/{slug}/playlist.m3u8"
+        if candidate not in found:
+            found.append(candidate)
     # Probe the official national CDN slugs for stations whose player page
     # omits og:video:url. These remain candidates until media-segment validation.
     for host in CDN_HOSTS:
@@ -592,12 +604,13 @@ def main():
         # Keep normal stations fast, but allow unresolved core provincial
         # and national stations to try several official CDN host/slug variants.
         unresolved_ids = {"26", "28", "29", "502", "508", "514", "523", "526", "529", "536", "537", "538"}
-        probe_budget = 12 if str(ch) in unresolved_ids else (8 if str(ch) in {"520", "525"} else (6 if str(ch) in {"503", "507", "509", "524", "23"} else 4))
+        extended_ids = {"26", "532", "536", "537"}
+        probe_budget = 20 if str(ch) in extended_ids else (12 if str(ch) in unresolved_ids else (8 if str(ch) in {"520", "525"} else (6 if str(ch) in {"503", "507", "509", "524", "23"} else 4)))
         candidates = candidates[:probe_budget]
-        # A station must never monopolize a worker by walking every CDN
-        # variant sequentially. Each quick HLS probe has bounded socket
-        # timeouts; this wall-clock budget caps the total work per station.
-        station_deadline = time.monotonic() + (60 if str(ch) in unresolved_ids else 12)
+        # The four unresolved stations receive enough attempts to cover all
+        # configured official CDN/slug combinations plus station-specific
+        # fallback URLs. This is still bounded and cannot alter identity rules.
+        station_deadline = time.monotonic() + (90 if str(ch) in extended_ids else (60 if str(ch) in unresolved_ids else 12))
         for index, url in enumerate(candidates, 1):
             if time.monotonic() >= station_deadline:
                 print(f"RADIO PROBE BUDGET EXHAUSTED {kind} {name} (channel {ch}); tried {index-1}/{len(candidates)}", flush=True)
