@@ -251,7 +251,7 @@ def get(url, timeout=6, limit=512*1024, attempts=1):
         try:
             if _browser_requests is not None:
                 host = re.sub(r"^https?://", "", url).split("/", 1)[0].split(":", 1)[0].lower()
-                is_page = host in {"radio.iranseda.ir", "player.iranseda.ir"}
+                is_page = host in {"radio.iranseda.ir", "player.iranseda.ir", "www.iranseda.ir", "iranseda.ir"}
                 headers = {
                     "User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
                     "Accept-Language": "fa-IR,fa;q=0.9,en-US;q=0.8,en;q=0.7",
@@ -403,6 +403,7 @@ def stream_candidates(channel):
     else:
         page_urls = [
             f"{BASE}/live/?VALID=TRUE&ch={ch}",
+            f"https://www.iranseda.ir/live/?VALID=TRUE&ch={ch}",
             f"{PLAYER}/live-player/?VALID=TRUE&CH={ch}",
         ]
     for url in page_urls:
@@ -503,9 +504,10 @@ def direct_audio_has_media(url, timeout=3):
         return probe_exception_result(exc)
 
 def quick_get(url, limit=8192, timeout=5):
-    req = Request(url, headers={**HEADERS, "Cache-Control": "no-cache"})
-    with urlopen(req, timeout=timeout) as response:
-        return response.status, response.read(limit).decode("utf-8", "replace")
+    # Reuse the browser-impersonating client and DNS-over-HTTPS fallback used
+    # by page discovery. urllib-only probes were producing false inconclusive
+    # results on the GitHub runner even when the official page client worked.
+    return get(url, timeout=timeout, limit=limit, attempts=1)
 
 def quick_playlist_has_media(url):
     inconclusive = False
@@ -537,9 +539,10 @@ def quick_playlist_has_media(url):
                             break
                 if not seg:
                     return False
-                req = Request(urljoin(target, seg), headers={**HEADERS, "Range": "bytes=0-1023"})
-                with urlopen(req, timeout=5) as response:
-                    return response.status in (200, 206) and bool(response.read(1024))
+                segment_status, segment_body = get(
+                    urljoin(target, seg), timeout=5, limit=2048, attempts=1
+                )
+                return segment_status in (200, 206) and bool(segment_body)
             except Exception as exc:
                 print(f"RADIO CHILD REQUEST ERROR {target} | {type(exc).__name__}: {str(exc)[:180]}", flush=True)
                 result = probe_exception_result(exc)
@@ -671,13 +674,15 @@ def main():
         # Target the five stations still unresolved in the latest report.
         # The previous retry set was stale: it omitted Ardabil and Chaharmahal
         # while spending extra time on stations already verified in run 838.
-        unresolved_ids = {"26", "506", "510", "536", "537"}
-        extended_ids = unresolved_ids
-        probe_budget = 30 if str(ch) in extended_ids else (36 if str(ch) == "532" else (12 if str(ch) in {"28", "502", "508", "514", "526", "538"} else (8 if str(ch) in {"520", "525"} else (6 if str(ch) in {"503", "507", "524", "23"} else 4))))
+        # Keep the extended retry set synchronized with the exact seven
+        # unresolved IDs from the latest run report; do not spend retries on
+        # stations already verified in that report.
+        extended_ids = {"26", "29", "502", "536", "537", "532", "720"}
+        probe_budget = 48 if str(ch) in extended_ids else (36 if str(ch) in {"28", "508", "514", "526", "538"} else (12 if str(ch) == "502" else (8 if str(ch) in {"520", "525"} else (6 if str(ch) in {"503", "507", "524", "23"} else 4))))
         candidates = candidates[:probe_budget]
         # Allow enough time to attempt the complete official CDN/slug matrix.
         # Timeouts and DNS/provider errors remain inconclusive, never dead-feed proof.
-        station_deadline = time.monotonic() + (150 if str(ch) in extended_ids else (60 if str(ch) in {"28", "502", "508", "514", "526", "538"} else 12))
+        station_deadline = time.monotonic() + (180 if str(ch) in extended_ids else (60 if str(ch) in {"28", "508", "514", "526", "538"} else 12))
         for index, url in enumerate(candidates, 1):
             if time.monotonic() >= station_deadline:
                 print(f"RADIO PROBE BUDGET EXHAUSTED {kind} {name} (channel {ch}); tried {index-1}/{len(candidates)}", flush=True)
