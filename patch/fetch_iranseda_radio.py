@@ -658,14 +658,17 @@ def main():
         # Sequential bounded probing avoids nested pools and orphaned sockets.
         # Keep normal stations fast, but allow unresolved core provincial
         # and national stations to try several official CDN host/slug variants.
-        unresolved_ids = {"26", "28", "29", "502", "508", "514", "523", "526", "529", "536", "537", "538"}
-        extended_ids = {"26", "532", "536", "537"}
-        probe_budget = 21 if str(ch) == "532" else (20 if str(ch) in extended_ids else (12 if str(ch) in unresolved_ids else (8 if str(ch) in {"520", "525"} else (6 if str(ch) in {"503", "507", "509", "524", "23"} else 4))))
+        # Focus extended probing on the eight stations still unverified in the
+        # latest run. This expands candidate coverage without changing stream
+        # identity checks or accepting unvalidated URLs.
+        unresolved_ids = {"26", "29", "509", "512", "523", "536", "537", "720"}
+        extended_ids = unresolved_ids | {"532"}
+        probe_budget = 21 if str(ch) == "532" else (20 if str(ch) in extended_ids else (12 if str(ch) in {"28", "502", "508", "514", "526", "529", "538"} else (8 if str(ch) in {"520", "525"} else (6 if str(ch) in {"503", "507", "524", "23"} else 4))))
         candidates = candidates[:probe_budget]
-        # The four unresolved stations receive enough attempts to cover all
-        # configured official CDN/slug combinations plus station-specific
-        # fallback URLs. This is still bounded and cannot alter identity rules.
-        station_deadline = time.monotonic() + (90 if str(ch) in extended_ids else (60 if str(ch) in unresolved_ids else 12))
+        # All eight unresolved stations now receive a larger bounded probe
+        # budget and 90-second per-station deadline, while unrelated stations
+        # retain their existing limits.
+        station_deadline = time.monotonic() + (90 if str(ch) in extended_ids else (60 if str(ch) in {"28", "502", "508", "514", "526", "529", "538"} else 12))
         for index, url in enumerate(candidates, 1):
             if time.monotonic() >= station_deadline:
                 print(f"RADIO PROBE BUDGET EXHAUSTED {kind} {name} (channel {ch}); tried {index-1}/{len(candidates)}", flush=True)
