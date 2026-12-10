@@ -227,7 +227,12 @@ jobs:
           if international < 6: raise SystemExit(f"Incomplete international Persian radio section: {international}/6 minimum")
           PY
 
-      - name: Publish verified radio playlist for in-app refresh
+      - name: Radio validation complete; publication awaits explicit user approval
+        run: |
+          echo "Radio validation is complete. The candidate playlist remains unpublished until the user explicitly approves publication."
+
+      - name: Publish verified radio playlist for in-app refresh (disabled pending approval)
+        if: ${{ false }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -238,11 +243,6 @@ jobs:
           else
             echo "Verified radio playlist is unchanged."
           fi
-
-      - name: Stop after radio validation pending user approval
-        run: |
-          echo "Radio validation stage reached. App source changes and APK build are intentionally deferred until user approval."
-          exit 0
 
       - name: Apply corrected app source and recording module
         if: ${{ false }}
