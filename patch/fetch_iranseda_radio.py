@@ -99,6 +99,8 @@ PROVINCIAL_SLUG_FALLBACKS = {
     "508": ("radio-azarbayjan-gharbe", "radio-azarbaijan-gharbe", "radio-azarbayjanqarbi", "radio-azarbaijanqarbi", "radio-azargharb", "radio-urmia", "radio-orumiyeh"),
     "509": ("radio-azarbayjanesharghi", "radio-azarbaijanesharghi", "radio-azarsharghi", "radio-azarbaijan-sharghi", "radio-tabriz"),
     "510": ("radio-ardabil", "radio-ardebil", "radio-ardabeel", "radio-ardabil-ostan"),
+    # Candidate-only spellings for the official Chaharmahal & Bakhtiari station.
+    "506": ("radio-shahrekord", "radio-shahrekord-bakhtiari", "radio-chaharmahal", "radio-chaharmahal-bakhtiari", "radio-bakhtiari"),
     "513": ("radio-kerman",),
     "516": ("radio-qom", "radio-ghom"),
     "519": ("radio-zanjan",),
@@ -234,7 +236,7 @@ PROVINCIAL_CHANNELS = [
 ]
 CORE_PROVINCIAL_IDS = {
     "501", "502", "503", "504", "505", "506", "507", "508", "509", "510",
-    "511", "512", "513", "514", "515", "516", "517", "518", "519", "520",
+    "506", "511", "512", "513", "514", "515", "516", "517", "518", "519", "520",
     "522", "523", "524", "525", "526", "528", "529", "530", "532", "533",
 }
 
@@ -257,8 +259,7 @@ def get(url, timeout=6, limit=512*1024, attempts=1):
                     "Pragma": "no-cache",
                 }
                 if is_page:
-                    headers.update({
-                        "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8",
+                    headers.update({                        "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8",
                         "Sec-Fetch-Dest": "document",
                         "Sec-Fetch-Mode": "navigate",
                         "Sec-Fetch-Site": "same-origin",
@@ -437,7 +438,7 @@ def stream_candidates(channel):
     # stations. The targeted probe budget below is sized to cover this matrix.
     # For other stations, retain the bounded host-major order.
     provincial_slugs = PROVINCIAL_SLUG_FALLBACKS.get(str(ch), ())
-    if str(ch) in {"510", "536", "537", "532"}:
+    if str(ch) in {"506", "510", "536", "537", "532"}:
         provincial_routes = (
             (host, slug) for slug in provincial_slugs for host in CDN_HOSTS
         )
@@ -517,8 +518,7 @@ def quick_playlist_has_media(url):
         for i, row in enumerate(rows):
             if row.startswith("#EXT-X-STREAM-INF:"):
                 nxt = next((x for x in rows[i+1:] if not x.startswith("#")), None)
-                if nxt:
-                    targets.append(urljoin(url, nxt))
+                if nxt:                    targets.append(urljoin(url, nxt))
         if not targets:
             targets = [url]
         # Try more than one rendition: one stale edge/variant must not make
@@ -668,17 +668,16 @@ def main():
         # Sequential bounded probing avoids nested pools and orphaned sockets.
         # Keep normal stations fast, but allow unresolved core provincial
         # and national stations to try several official CDN host/slug variants.
-        # Focus extended probing on the seven stations left unverified in
-        # the latest authoritative report. Radio 901 was verified in run 837
-        # and is no longer given the extended retry budget.
-        unresolved_ids = {"14", "26", "522", "529", "530", "536", "537"}
+        # Target the five stations still unresolved in the latest report.
+        # The previous retry set was stale: it omitted Ardabil and Chaharmahal
+        # while spending extra time on stations already verified in run 838.
+        unresolved_ids = {"26", "506", "510", "536", "537"}
         extended_ids = unresolved_ids
-        probe_budget = 30 if str(ch) == "522" else (24 if str(ch) in extended_ids else (36 if str(ch) == "532" else (24 if str(ch) == "510" else (12 if str(ch) in {"28", "502", "508", "514", "526", "538"} else (8 if str(ch) in {"520", "525"} else (6 if str(ch) in {"503", "507", "524", "23"} else 4))))))
+        probe_budget = 30 if str(ch) in extended_ids else (36 if str(ch) == "532" else (12 if str(ch) in {"28", "502", "508", "514", "526", "538"} else (8 if str(ch) in {"520", "525"} else (6 if str(ch) in {"503", "507", "524", "23"} else 4))))
         candidates = candidates[:probe_budget]
-        # Give all seven unresolved stations enough time to exhaust their
-        # official CDN host/slug candidates; inconclusive timeouts are not
-        # treated as proof that a station is offline.
-        station_deadline = time.monotonic() + (90 if str(ch) in extended_ids else (60 if str(ch) in {"28", "502", "508", "514", "526", "538"} else 12))
+        # Allow enough time to attempt the complete official CDN/slug matrix.
+        # Timeouts and DNS/provider errors remain inconclusive, never dead-feed proof.
+        station_deadline = time.monotonic() + (150 if str(ch) in extended_ids else (60 if str(ch) in {"28", "502", "508", "514", "526", "538"} else 12))
         for index, url in enumerate(candidates, 1):
             if time.monotonic() >= station_deadline:
                 print(f"RADIO PROBE BUDGET EXHAUSTED {kind} {name} (channel {ch}); tried {index-1}/{len(candidates)}", flush=True)
