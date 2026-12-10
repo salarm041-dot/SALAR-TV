@@ -88,6 +88,8 @@ PROVINCIAL_SLUG_FALLBACKS = {
     "523": ("radio-bushehr", "radio-boushehr", "radio-boshehr"),
     "525": ("radio-esfahan", "radio-isfahan"),
     "526": ("radio-lorestan", "radio-khoramabad", "radio-lorestan-ostan"),
+    # Candidate-only probe for official provincial Radio Abadan (channel 527).
+    "527": ("radio-abadan",),
     "536": ("radio-marivan", "radio-mariwan", "radio-kurdistan-marivan"),
     "537": ("radio-maragheh", "radio-maragha", "radio-maraghe"),
     "538": ("radio-zabol", "radio-zahedan", "radio-sistanobaluchestan"),
@@ -149,6 +151,11 @@ NATIONAL_URL_FALLBACKS = {
     "20": ("https://ncdn.telewebion.ir/radiotehran/live/playlist.m3u8",),
     "21": ("https://ncdn.telewebion.ir/radioava/live/playlist.m3u8",),
     "23": ("https://ncdn.telewebion.ir/radiosaba/live/playlist.m3u8",),
+    # Candidate-only Telewebion naming pattern for Radio Khabar; validate before use.
+    "26": (
+        "https://ncdn.telewebion.ir/radiokhabar/live/playlist.m3u8",
+        "https://cdnw.telewebion.com/radiokhabar/live/playlist.m3u8",
+    ),
     "29": (
         "https://ncdn.telewebion.ir/radiogoftogoo/live/playlist.m3u8",
         "http://s2.cdn3.iranseda.ir:1935/liveedge/radio-goftego/playlist.m3u8",
