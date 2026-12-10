@@ -508,7 +508,6 @@ jobs:
 
       - name: Upload stream check report
         if: ${{ false }}
-        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: SALAR-TV-Stream-Check-Report
@@ -548,7 +547,6 @@ jobs:
 
       - name: Upload TRT candidate report
         if: ${{ false }}
-        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: SALAR-TV-TRT-Candidate-Report
@@ -592,7 +590,6 @@ jobs:
 
       - name: Upload Persian radio candidate report
         if: ${{ false }}
-        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: SALAR-TV-Persian-Radio-Candidate-Report
@@ -602,7 +599,6 @@ jobs:
 
       - name: Upload Persian radio directory report
         if: ${{ false }}
-        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: SALAR-TV-Persian-Radio-Directory-Report
@@ -643,7 +639,6 @@ jobs:
 
       - name: Upload Azerbaijani TV stream report
         if: ${{ false }}
-        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: SALAR-TV-Azerbaijan-TV-Report
@@ -748,7 +743,6 @@ jobs:
 
       - name: Upload Turkey Azerbaijan and film-series adaptive audit
         if: ${{ false }}
-        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: SALAR-TV-Turkey-Azerbaijan-Film-Series-Audit
@@ -1074,7 +1068,6 @@ jobs:
 
       - name: Upload Persian diaspora stream audit
         if: ${{ false }}
-        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: SALAR-TV-Persian-Diaspora-Audit
@@ -1121,7 +1114,6 @@ jobs:
 
       - name: Upload Iranian domestic adaptive audit
         if: ${{ false }}
-        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: iran-domestic-adaptive-audit
