@@ -605,7 +605,7 @@ def main():
         # and national stations to try several official CDN host/slug variants.
         unresolved_ids = {"26", "28", "29", "502", "508", "514", "523", "526", "529", "536", "537", "538"}
         extended_ids = {"26", "532", "536", "537"}
-        probe_budget = 20 if str(ch) in extended_ids else (12 if str(ch) in unresolved_ids else (8 if str(ch) in {"520", "525"} else (6 if str(ch) in {"503", "507", "509", "524", "23"} else 4)))
+        probe_budget = 21 if str(ch) == "532" else (20 if str(ch) in extended_ids else (12 if str(ch) in unresolved_ids else (8 if str(ch) in {"520", "525"} else (6 if str(ch) in {"503", "507", "509", "524", "23"} else 4))))
         candidates = candidates[:probe_budget]
         # The four unresolved stations receive enough attempts to cover all
         # configured official CDN/slug combinations plus station-specific
