@@ -158,7 +158,7 @@ NATIONAL_URL_FALLBACKS = {
 NATIONAL_SLUG_FALLBACKS = {
     "11": ("radio-iran",),
     "16": ("radio-farhang",),
-    "21": ("radio-ava",),
+    "21": ("radio-avaa", "radio-ava"),
     "22": ("radio-namayesh",),
     "28": ("radio-telavat", "radio-talavat", "radio-tilavat"),
     "26": ("radio-khabar",),
