@@ -82,6 +82,10 @@ PROVINCIAL_SLUG_FALLBACKS = {
     "522": ("radio-yasuj", "radio-yasouj", "radio-kohgiluyeh", "radio-kohgiluyeh-boyerahmad", "radio-boyerahmad"),
     "523": ("radio-bushehr", "radio-boushehr", "radio-boshehr"),
     "533": ("radio-qazvin",),
+    "502": ("radio-khuzestan", "radio-khozestan", "radio-ahvaz"),
+    "520": ("radio-semnan", "radio-semnan-ostan"),
+    "523": ("radio-bushehr", "radio-boushehr", "radio-boshehr"),
+    "525": ("radio-esfahan", "radio-isfahan"),
     "536": ("radio-marivan",),
     "537": ("radio-maragheh", "radio-maragha", "radio-maraghe"),
     "515": ("radio-gilan", "radio-guilan"),
@@ -90,6 +94,9 @@ PROVINCIAL_SLUG_FALLBACKS = {
     "530": ("radio-khorasanshomali", "radio-khorasan-shomali", "radio-atrak", "radio-bojnourd"),
     "535": ("radio-kashan", "radio-kashan-ostan"),
     "536": ("radio-marivan", "radio-mariwan", "radio-kurdistan-marivan"),
+    "502": ("radio-khuzestan", "radio-khozestan", "radio-ahvaz"),
+    "520": ("radio-semnan", "radio-semnan-ostan"),
+    "525": ("radio-esfahan", "radio-isfahan"),
     "521": ("radio-kish", "radio-kishisland"),
     "529": ("radio-khorasanejonubi", "radio-khorasan-jonubi", "radio-birjand"),
     "531": ("radio-mahabad",),
@@ -155,6 +162,8 @@ NATIONAL_SLUG_FALLBACKS = {
     "26": ("radio-khabar",),
     "29": ("radio-goftogoo", "radio-goft-o-goo"),
     "203": ("radio-ziarat",),
+    "23": ("radio-saba",),
+    "26": ("radio-khabar",),
     "12": ("radio-payam",),
     "13": ("radio-javan",),
     "14": ("radio-maaref",),
@@ -561,7 +570,7 @@ def main():
         # Sequential bounded probing avoids nested pools and orphaned sockets.
         # Keep normal stations fast, but allow unresolved core provincial
         # and national stations to try several official CDN host/slug variants.
-        probe_budget = 8 if str(ch) in {"536", "537"} else (6 if str(ch) in {"503", "507", "509", "514", "523", "524", "529"} else 4)
+        probe_budget = 8 if str(ch) in {"502", "520", "523", "525", "536", "537"} else (6 if str(ch) in {"503", "507", "509", "514", "524", "529", "23", "26"} else 4)
         candidates = candidates[:probe_budget]
         # A station must never monopolize a worker by walking every CDN
         # variant sequentially. Each quick HLS probe has bounded socket
