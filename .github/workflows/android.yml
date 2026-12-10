@@ -245,6 +245,7 @@ jobs:
           exit 0
 
       - name: Apply corrected app source and recording module
+        if: ${{ vars.SALAR_TV_APP_BUILD_APPROVED == 'true' }}
         run: |
           install -D patch/MainActivity.kt "$PROJECT_DIR/app/src/main/java/com/salar/tv/MainActivity.kt"
           install -D patch/LiveAudioTranslation.kt "$PROJECT_DIR/app/src/main/java/com/salar/tv/LiveAudioTranslation.kt"
@@ -309,6 +310,7 @@ jobs:
           PY
 
       - name: Set app version to 1.0
+        if: ${{ vars.SALAR_TV_APP_BUILD_APPROVED == 'true' }}
         run: |
           python3 - "$PROJECT_DIR/app/build.gradle.kts" <<'PY'
           import os, re, sys
@@ -324,6 +326,7 @@ jobs:
           PY
 
       - name: Add on-device Persian translation engine dependencies
+        if: ${{ vars.SALAR_TV_APP_BUILD_APPROVED == 'true' }}
         run: |
           python3 - "$PROJECT_DIR/app/build.gradle.kts" <<'PY'
           import re, sys
@@ -351,6 +354,7 @@ jobs:
           PY
 
       - name: Configure ARM64 and emulator ABI APK outputs
+        if: ${{ vars.SALAR_TV_APP_BUILD_APPROVED == 'true' }}
         run: |
           python3 - "$PROJECT_DIR/app/build.gradle.kts" <<'PY'
           import re, sys
@@ -377,9 +381,11 @@ jobs:
           PY
 
       - name: Build APK
+        if: ${{ vars.SALAR_TV_APP_BUILD_APPROVED == 'true' }}
         run: gradle -p "$PROJECT_DIR" :app:assembleDebug
 
       - name: Inspect project source
+        if: ${{ vars.SALAR_TV_APP_BUILD_APPROVED == 'true' }}
         run: |
           echo "=== PROJECT FILES ==="
           find "$PROJECT_DIR/app/src/main" -type f -maxdepth 8 -print
@@ -391,6 +397,7 @@ jobs:
           cat "$PROJECT_DIR/app/src/main/java/com/salar/tv/MainActivity.kt"
 
       - name: Validate bundled M3U playlist
+        if: ${{ vars.SALAR_TV_APP_BUILD_APPROVED == 'true' }}
         run: |
           python3 - <<'PY'
           from pathlib import Path
@@ -426,6 +433,7 @@ jobs:
           PY
 
       - name: Validate Arabic country channel folders
+        if: ${{ vars.SALAR_TV_APP_BUILD_APPROVED == 'true' }}
         run: |
           python3 - <<'PY'
           from pathlib import Path
@@ -461,6 +469,7 @@ jobs:
           PY
 
       - name: Check live stream endpoints (non-blocking)
+        if: ${{ vars.SALAR_TV_APP_BUILD_APPROVED == 'true' }}
         id: streamcheck
         continue-on-error: true
         run: |
@@ -498,6 +507,7 @@ jobs:
           PY
 
       - name: Upload stream check report
+        if: ${{ vars.SALAR_TV_APP_BUILD_APPROVED == 'true' }}
         if: always()
         uses: actions/upload-artifact@v4
         with:
@@ -506,6 +516,7 @@ jobs:
           if-no-files-found: ignore
 
       - name: Probe alternate TRT endpoints (candidate-only)
+        if: ${{ vars.SALAR_TV_APP_BUILD_APPROVED == 'true' }}
         continue-on-error: true
         run: |
           python3 - <<'PY'
@@ -536,6 +547,7 @@ jobs:
           PY
 
       - name: Upload TRT candidate report
+        if: ${{ vars.SALAR_TV_APP_BUILD_APPROVED == 'true' }}
         if: always()
         uses: actions/upload-artifact@v4
         with:
@@ -545,6 +557,7 @@ jobs:
 
 
       - name: Probe Persian radio stream candidates (HLS and direct audio)
+        if: ${{ vars.SALAR_TV_APP_BUILD_APPROVED == 'true' }}
         continue-on-error: true
         run: |
           python3 - <<'PY'
@@ -578,6 +591,7 @@ jobs:
           PY
 
       - name: Upload Persian radio candidate report
+        if: ${{ vars.SALAR_TV_APP_BUILD_APPROVED == 'true' }}
         if: always()
         uses: actions/upload-artifact@v4
         with:
@@ -587,6 +601,7 @@ jobs:
 
 
       - name: Upload Persian radio directory report
+        if: ${{ vars.SALAR_TV_APP_BUILD_APPROVED == 'true' }}
         if: always()
         uses: actions/upload-artifact@v4
         with:
@@ -596,6 +611,7 @@ jobs:
 
 
       - name: Verify Azerbaijani TV stream candidates
+        if: ${{ vars.SALAR_TV_APP_BUILD_APPROVED == 'true' }}
         continue-on-error: true
         run: |
           python3 - <<'PY'
@@ -626,6 +642,7 @@ jobs:
           PY
 
       - name: Upload Azerbaijani TV stream report
+        if: ${{ vars.SALAR_TV_APP_BUILD_APPROVED == 'true' }}
         if: always()
         uses: actions/upload-artifact@v4
         with:
@@ -634,6 +651,7 @@ jobs:
           if-no-files-found: ignore
 
       - name: Audit Azerbaijan, Turkey and film-series streams for adaptive quality and real segments
+        if: ${{ vars.SALAR_TV_APP_BUILD_APPROVED == 'true' }}
         continue-on-error: true
         run: |
           python3 - <<'PY'
@@ -729,6 +747,7 @@ jobs:
           PY
 
       - name: Upload Turkey Azerbaijan and film-series adaptive audit
+        if: ${{ vars.SALAR_TV_APP_BUILD_APPROVED == 'true' }}
         if: always()
         uses: actions/upload-artifact@v4
         with:
@@ -737,6 +756,7 @@ jobs:
           if-no-files-found: ignore
 
       - name: Verify adaptive HLS variants and playable media segments for Iranian domestic channels
+        if: ${{ vars.SALAR_TV_APP_BUILD_APPROVED == 'true' }}
         continue-on-error: true
         id: adaptive_audit
         run: |
@@ -869,6 +889,7 @@ jobs:
           PY
 
       - name: Audit Persian diaspora TV streams and SalinTV-listed channels
+        if: ${{ vars.SALAR_TV_APP_BUILD_APPROVED == 'true' }}
         id: persian_diaspora_audit
         continue-on-error: true
         run: |
@@ -1052,6 +1073,7 @@ jobs:
           PY
 
       - name: Upload Persian diaspora stream audit
+        if: ${{ vars.SALAR_TV_APP_BUILD_APPROVED == 'true' }}
         if: always()
         uses: actions/upload-artifact@v4
         with:
@@ -1062,6 +1084,7 @@ jobs:
           if-no-files-found: ignore
 
       - name: Keep verified Persian candidates separate for approval
+        if: ${{ vars.SALAR_TV_APP_BUILD_APPROVED == 'true' }}
         run: |
           python3 - <<'PY'
           from pathlib import Path
@@ -1083,11 +1106,13 @@ jobs:
           PY
 
       - name: Package exact source snapshot used for APK
+        if: ${{ vars.SALAR_TV_APP_BUILD_APPROVED == 'true' }}
         run: |
           zip -qr SALAR-TV-source.zip "$PROJECT_DIR" patch verified-persian-candidates.m3u persian-diaspora-stream-audit.json iran-domestic-adaptive-audit.json -x "*/build/*" "*/.gradle/*"
           ls -lh SALAR-TV-source.zip
 
       - name: Upload exact source snapshot
+        if: ${{ vars.SALAR_TV_APP_BUILD_APPROVED == 'true' }}
         uses: actions/upload-artifact@v4
         with:
           name: SALAR-TV-Source
@@ -1095,6 +1120,7 @@ jobs:
           if-no-files-found: error
 
       - name: Upload Iranian domestic adaptive audit
+        if: ${{ vars.SALAR_TV_APP_BUILD_APPROVED == 'true' }}
         if: always()
         uses: actions/upload-artifact@v4
         with:
@@ -1103,6 +1129,7 @@ jobs:
           if-no-files-found: ignore
 
       - name: Verify APK package contents
+        if: ${{ vars.SALAR_TV_APP_BUILD_APPROVED == 'true' }}
         run: |
           python3 - <<'PY'
           from pathlib import Path
@@ -1151,6 +1178,7 @@ jobs:
           PY
 
       - name: Stage APKs
+        if: ${{ vars.SALAR_TV_APP_BUILD_APPROVED == 'true' }}
         run: |
           test -f "$SALAR_TV_APK_PATH"
           test -f "$SALAR_TV_EMULATOR_APK_PATH"
@@ -1159,6 +1187,7 @@ jobs:
           ls -lh "$GITHUB_WORKSPACE/SALAR-TV-debug.apk" "$GITHUB_WORKSPACE/SALAR-TV-emulator.apk"
 
       - name: Upload APK
+        if: ${{ vars.SALAR_TV_APP_BUILD_APPROVED == 'true' }}
         uses: actions/upload-artifact@v4
         with:
           name: SALAR-TV-APK
@@ -1166,6 +1195,7 @@ jobs:
           if-no-files-found: error
 
       - name: Publish direct phone APK download
+        if: ${{ vars.SALAR_TV_APP_BUILD_APPROVED == 'true' }}
         uses: softprops/action-gh-release@v2
         with:
           tag_name: salar-tv-build-${{ github.run_number }}
@@ -1178,6 +1208,7 @@ jobs:
           prerelease: true
 
       - name: Enable KVM access for Android emulator
+        if: ${{ vars.SALAR_TV_APP_BUILD_APPROVED == 'true' }}
         run: |
           if [ -e /dev/kvm ]; then
             sudo chmod 666 /dev/kvm || true
@@ -1190,6 +1221,7 @@ jobs:
           fi
 
       - name: Android 11 emulator smoke test
+        if: ${{ vars.SALAR_TV_APP_BUILD_APPROVED == 'true' }}
         timeout-minutes: 15
         uses: reactivecircus/android-emulator-runner@v2
         env:
