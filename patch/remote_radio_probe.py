@@ -9,6 +9,7 @@ import re
 import time
 from pathlib import Path
 from urllib.parse import urlparse
+from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
 API = "https://api.check-host.cc"
@@ -52,7 +53,7 @@ def request_json(url, payload=None):
         return json.loads(response.read().decode("utf-8", "replace"))
 
 def collect_targets():
-    targets = []
+    playlist_targets = []
     if PLAYLIST.exists():
         meta = None
         for raw in PLAYLIST.read_text(encoding="utf-8-sig").splitlines():
@@ -60,32 +61,44 @@ def collect_targets():
             if line.startswith("#EXTINF"):
                 meta = line
             elif line.startswith(("http://", "https://")) and meta:
-                group = re.search(r'group-title=["\']([^"\']*)', meta, re.I)
+                group_name = ""
+                marker = "group-title="
+                position = meta.lower().find(marker)
+                if position >= 0:
+                    tail = meta[position + len(marker):].lstrip()
+                    if tail and tail[0] in ("\\\"","'"):
+                        quote = tail[0]
+                        group_name = tail[1:].split(quote, 1)[0]
                 title = meta.split(",", 1)[-1].strip()
-                group_name = group.group(1) if group else ""
                 host = (urlparse(line).hostname or "").lower()
                 if ("شبکه‌های" in group_name and "رادیو" in group_name
                         and ("iranseda.ir" in host or "irib.ir" in host)
                         and ".m3u8" in line.lower()):
-                    targets.append({"station": title, "url": line, "source": "current-radio-playlist"})
+                    playlist_targets.append({"station": title, "url": line, "source": "current-radio-playlist"})
                 meta = None
 
-    for station, slugs in (
-        ("رادیو مریوان", ("radio-marivan", "radio-mariwan")),
-        ("رادیو مراغه", ("radio-maragheh", "radio-maragha")),
-    ):
-        for host in CDN_HOSTS:
-            for slug in slugs:
-                targets.append({
-                    "station": station,
-                    "url": f"https://{host}.iranseda.ir/liveedgeprovincial/{slug}/playlist.m3u8",
-                    "source": "additional-official-cdn-candidate",
-                })
+    # Reserve two slots so these provincial stations are never crowded out
+    # by the main playlist in the bounded diagnostic batch.
+    priority_targets = [
+        {"station": "رادیو مریوان",
+         "url": "https://s0cdn1.iranseda.ir/liveedgeprovincial/radio-marivan/playlist.m3u8",
+         "source": "additional-official-cdn-candidate"},
+        {"station": "رادیو مراغه",
+         "url": "https://s0cdn1.iranseda.ir/liveedgeprovincial/radio-maragheh/playlist.m3u8",
+         "source": "additional-official-cdn-candidate"},
+    ]
 
-    unique = {}
-    for item in targets:
-        unique.setdefault(item["url"], item)
-    return list(unique.values())[:MAX_TARGETS]
+    unique_playlist = {}
+    for item in playlist_targets:
+        unique_playlist.setdefault(item["url"], item)
+    unique_priority = {}
+    for item in priority_targets:
+        unique_priority.setdefault(item["url"], item)
+
+    selected = list(unique_playlist.values())[:MAX_TARGETS - len(unique_priority)]
+    selected_urls = {item["url"] for item in selected}
+    selected.extend(item for item in unique_priority.values() if item["url"] not in selected_urls)
+    return selected[:MAX_TARGETS]
 
 def dispatch(item):
     payload = {"target": item["url"], "region": REGIONS, "timeout": 10000}
@@ -102,8 +115,10 @@ def dispatch(item):
             "dispatch_error": None,
         }
     except Exception as exc:
+        code = getattr(exc, "code", None)
+        status = "probe-service-unavailable" if code in (429, 500, 502, 503, 504) else "probe-unavailable"
         return {**item, "uuid": None, "api_url": None, "report_url": None,
-                "status": "probe-unavailable",
+                "status": status,
                 "dispatch_error": type(exc).__name__ + ": " + str(exc)[:180],
                 "nodes": {}}
 
@@ -156,7 +171,21 @@ def main():
         results.append(job)
         write_report(results, len(targets), "dispatch")
         print(f"REMOTE DISPATCH {index}/{len(targets)} {item['station']}: "
-              f"{'queued' if job.get('uuid') else 'unavailable'}", flush=True)
+              f"{'queued' if job.get('uuid') else job['status']}", flush=True)
+        if job["status"] == "probe-service-unavailable":
+            # A provider-side 5xx/429 is a service outage, not a station result.
+            # Stop dispatching instead of repeating requests that cannot run.
+            for remaining in targets[index:]:
+                skipped = {
+                    **remaining, "uuid": None, "api_url": None, "report_url": None,
+                    "status": "probe-service-unavailable",
+                    "dispatch_error": "Skipped after the probe provider returned a service error.",
+                    "nodes": {},
+                }
+                jobs.append(skipped)
+                results.append(skipped)
+            write_report(results, len(targets), "provider-unavailable")
+            break
         if index < len(targets):
             time.sleep(2.2)
 
