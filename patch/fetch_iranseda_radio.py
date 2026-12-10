@@ -86,8 +86,10 @@ PROVINCIAL_SLUG_FALLBACKS = {
     "520": ("radio-semnan", "radio-semnan-ostan"),
     "523": ("radio-bushehr", "radio-boushehr", "radio-boshehr"),
     "525": ("radio-esfahan", "radio-isfahan"),
-    "536": ("radio-marivan",),
+    "526": ("radio-lorestan", "radio-khoramabad", "radio-lorestan-ostan"),
+    "536": ("radio-marivan", "radio-mariwan", "radio-kurdistan-marivan"),
     "537": ("radio-maragheh", "radio-maragha", "radio-maraghe"),
+    "538": ("radio-zabol", "radio-zahedan", "radio-sistanobaluchestan"),
     "515": ("radio-gilan", "radio-guilan"),
     # Extra official directory variants for four provincial stations that
     # were still unresolved after the previous bounded discovery run.
@@ -98,7 +100,7 @@ PROVINCIAL_SLUG_FALLBACKS = {
     "520": ("radio-semnan", "radio-semnan-ostan"),
     "525": ("radio-esfahan", "radio-isfahan"),
     "521": ("radio-kish", "radio-kishisland"),
-    "529": ("radio-khorasanejonubi", "radio-khorasan-jonubi", "radio-birjand"),
+    "529": ("radio-khorasanejonubi", "radio-khorasan-jonubi", "radio-birjand", "radio-khorasan-jonubi-ostan"),
     "531": ("radio-mahabad",),
     # Additional provincial slugs for stations that were listed but not
     # discoverable from their IranSeda player pages in the last run.
@@ -158,9 +160,9 @@ NATIONAL_SLUG_FALLBACKS = {
     "16": ("radio-farhang",),
     "21": ("radio-ava",),
     "22": ("radio-namayesh",),
-    "28": ("radio-telavat",),
+    "28": ("radio-telavat", "radio-talavat", "radio-tilavat"),
     "26": ("radio-khabar",),
-    "29": ("radio-goftogoo", "radio-goft-o-goo"),
+    "29": ("radio-goftogoo", "radio-goft-o-goo", "radio-goftogou"),
     "203": ("radio-ziarat",),
     "23": ("radio-saba",),
     "26": ("radio-khabar",),
@@ -359,15 +361,17 @@ def stream_candidates(channel):
             pass
     # A known bad generic player-page fallback once mapped Kermanshah to
     # Kerman. Probe station-specific official CDN slugs for that channel ID.
-    for slug in PROVINCIAL_SLUG_FALLBACKS.get(str(ch), ()):
-        for host in CDN_HOSTS:
+    # Interleave slug variants across CDN edges. The previous slug-major order
+    # spent the entire probe budget on one spelling before trying aliases.
+    for host in CDN_HOSTS:
+        for slug in PROVINCIAL_SLUG_FALLBACKS.get(str(ch), ()):
             candidate = f"https://{host}.iranseda.ir/liveedgeprovincial/{slug}/playlist.m3u8"
             if candidate not in found:
                 found.append(candidate)
     # Probe the official national CDN slugs for stations whose player page
     # omits og:video:url. These remain candidates until media-segment validation.
-    for slug in NATIONAL_SLUG_FALLBACKS.get(str(ch), ()):
-        for host in CDN_HOSTS:
+    for host in CDN_HOSTS:
+        for slug in NATIONAL_SLUG_FALLBACKS.get(str(ch), ()):
             candidate = f"https://{host}.iranseda.ir/liveedge/{slug}/playlist.m3u8"
             if candidate not in found:
                 found.append(candidate)
@@ -416,9 +420,9 @@ def direct_audio_has_media(url, timeout=3):
     except Exception as exc:
         return probe_exception_result(exc)
 
-def quick_get(url, limit=8192):
+def quick_get(url, limit=8192, timeout=5):
     req = Request(url, headers={**HEADERS, "Cache-Control": "no-cache"})
-    with urlopen(req, timeout=2) as response:
+    with urlopen(req, timeout=timeout) as response:
         return response.status, response.read(limit).decode("utf-8", "replace")
 
 def quick_playlist_has_media(url):
@@ -436,9 +440,11 @@ def quick_playlist_has_media(url):
                     targets.append(urljoin(url, nxt))
         if not targets:
             targets = [url]
-        for target in targets[:1]:
+        # Try more than one rendition: one stale edge/variant must not make
+        # an otherwise live radio station appear unavailable.
+        for target in targets[:3]:
             try:
-                _, child = quick_get(target)
+                _, child = quick_get(target, timeout=5)
                 if "#EXTM3U" not in child[:4096]:
                     return False
                 lines = [x.strip() for x in child.splitlines() if x.strip()]
@@ -451,7 +457,7 @@ def quick_playlist_has_media(url):
                 if not seg:
                     return False
                 req = Request(urljoin(target, seg), headers={**HEADERS, "Range": "bytes=0-1023"})
-                with urlopen(req, timeout=3) as response:
+                with urlopen(req, timeout=5) as response:
                     return response.status in (200, 206) and bool(response.read(1024))
             except Exception as exc:
                 print(f"RADIO CHILD REQUEST ERROR {target} | {type(exc).__name__}: {str(exc)[:180]}", flush=True)
@@ -570,12 +576,13 @@ def main():
         # Sequential bounded probing avoids nested pools and orphaned sockets.
         # Keep normal stations fast, but allow unresolved core provincial
         # and national stations to try several official CDN host/slug variants.
-        probe_budget = 8 if str(ch) in {"502", "520", "523", "525", "536", "537"} else (6 if str(ch) in {"503", "507", "509", "514", "524", "529", "23", "26"} else 4)
+        unresolved_ids = {"26", "28", "29", "526", "529", "536", "537", "538"}
+        probe_budget = 10 if str(ch) in unresolved_ids else (8 if str(ch) in {"502", "520", "523", "525"} else (6 if str(ch) in {"503", "507", "509", "514", "524", "23"} else 4))
         candidates = candidates[:probe_budget]
         # A station must never monopolize a worker by walking every CDN
         # variant sequentially. Each quick HLS probe has bounded socket
         # timeouts; this wall-clock budget caps the total work per station.
-        station_deadline = time.monotonic() + (24 if str(ch) in {"536", "537"} else 12)
+        station_deadline = time.monotonic() + (50 if str(ch) in unresolved_ids else 12)
         for index, url in enumerate(candidates, 1):
             if time.monotonic() >= station_deadline:
                 print(f"RADIO PROBE BUDGET EXHAUSTED {kind} {name} (channel {ch}); tried {index-1}/{len(candidates)}", flush=True)
