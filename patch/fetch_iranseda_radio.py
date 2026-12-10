@@ -148,7 +148,10 @@ NATIONAL_URL_FALLBACKS = {
     "20": ("https://ncdn.telewebion.ir/radiotehran/live/playlist.m3u8",),
     "21": ("https://ncdn.telewebion.ir/radioava/live/playlist.m3u8",),
     "23": ("https://ncdn.telewebion.ir/radiosaba/live/playlist.m3u8",),
-    "29": ("https://ncdn.telewebion.ir/radiogoftogoo/live/playlist.m3u8",),
+    "29": (
+        "https://ncdn.telewebion.ir/radiogoftogoo/live/playlist.m3u8",
+        "http://s2.cdn3.iranseda.ir:1935/liveedge/radio-goftego/playlist.m3u8",
+    ),
     "101": ("https://ncdn.telewebion.ir/radiotartil/live/playlist.m3u8",),
     "203": ("https://ncdn.telewebion.ir/radioziarat/live/playlist.m3u8",),
 }
