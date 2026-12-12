@@ -2,6 +2,11 @@ name: Persian Radio Only Validation
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - radio-only-validation
+    paths:
+      - 'radio-test/.trigger-radio-validation'
 
 permissions:
   contents: read
