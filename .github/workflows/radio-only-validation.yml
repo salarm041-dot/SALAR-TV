@@ -1,0 +1,101 @@
+name: Persian Radio Only Validation
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate-radio:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout radio test branch
+        uses: actions/checkout@v4
+        with:
+          ref: radio-only-validation
+
+      - name: Validate M3U entries and probe streams
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import csv, re, sys, time
+          from urllib.request import Request, urlopen
+          from urllib.parse import urljoin
+
+          path = "radio-test/SALAR-TV-Persian-Radio-Candidate-Corrected.m3u"
+          with open(path, encoding="utf-8-sig") as f:
+              lines = [x.strip() for x in f if x.strip()]
+
+          entries = []
+          name = None
+          for line in lines:
+              if line.startswith("#EXTINF:"):
+                  name = line.split(",", 1)[-1].strip()
+              elif not line.startswith("#"):
+                  if name:
+                      entries.append((name, line))
+                  name = None
+
+          def fetch(url, byte_limit=65536):
+              req = Request(url, headers={"User-Agent": "SALAR-TV-radio-audit/1.0", "Accept": "*/*"})
+              with urlopen(req, timeout=15) as response:
+                  data = response.read(byte_limit)
+                  return response.status, response.geturl(), data
+
+          results = []
+          for idx, (station, url) in enumerate(entries, 1):
+              status_text, detail = "INCONCLUSIVE", ""
+              try:
+                  code, final_url, data = fetch(url)
+                  if not 200 <= code < 300:
+                      status_text, detail = "HTTP_ERROR", f"HTTP {code}"
+                  elif url.lower().split("?", 1)[0].endswith(".m3u8") or b"#EXTM3U" in data[:2048]:
+                      text = data.decode("utf-8", "replace")
+                      segment = next((x.strip() for x in text.splitlines()
+                                      if x.strip() and not x.lstrip().startswith("#")), None)
+                      if not segment:
+                          status_text, detail = "PLAYLIST_NO_SEGMENT", "HLS playlist returned no media URI"
+                      else:
+                          segment_url = urljoin(final_url, segment)
+                          seg_code, _, seg_data = fetch(segment_url, 32768)
+                          if 200 <= seg_code < 300 and len(seg_data) > 0:
+                              status_text, detail = "HLS_SEGMENT_REACHABLE", f"HTTP {seg_code}; segment bytes sampled"
+                          else:
+                              status_text, detail = "SEGMENT_ERROR", f"HTTP {seg_code}"
+                  elif len(data) > 0:
+                      status_text, detail = "STREAM_ENDPOINT_REACHABLE", f"HTTP {code}; response bytes sampled"
+                  else:
+                      status_text, detail = "EMPTY_RESPONSE", f"HTTP {code}; no response bytes"
+              except Exception as e:
+                  detail = f"{type(e).__name__}: {str(e)[:220]}"
+              print(f"[{idx}/{len(entries)}] {station}: {status_text} - {detail}")
+              results.append((station, url, status_text, detail))
+              time.sleep(0.15)
+
+          with open("radio-validation-results.csv", "w", newline="", encoding="utf-8-sig") as f:
+              w = csv.writer(f)
+              w.writerow(["station", "url", "result", "detail"])
+              w.writerows(results)
+
+          with open("radio-validation-summary.txt", "w", encoding="utf-8") as f:
+              f.write(f"Entries parsed: {len(entries)}\\n")
+              for key in ("HLS_SEGMENT_REACHABLE", "STREAM_ENDPOINT_REACHABLE", "HTTP_ERROR",
+                          "SEGMENT_ERROR", "PLAYLIST_NO_SEGMENT", "EMPTY_RESPONSE", "INCONCLUSIVE"):
+                  f.write(f"{key}: {sum(1 for x in results if x[2] == key)}\\n")
+              f.write("\\nA reachable endpoint/segment is not proof of playback in the Android app.\\n")
+
+          if not entries:
+              sys.exit("No M3U entries parsed")
+          PY
+
+      - name: Upload radio-only test report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: salar-tv-persian-radio-validation
+          path: |
+            radio-validation-results.csv
+            radio-validation-summary.txt
+          if-no-files-found: warn
