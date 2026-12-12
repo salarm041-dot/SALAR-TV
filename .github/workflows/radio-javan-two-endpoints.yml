@@ -1,0 +1,83 @@
+name: Radio Javan Two-Endpoint Test
+
+on:
+  push:
+    branches:
+      - radio-only-validation
+    paths:
+      - 'radio-test/.trigger-two-radio'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  probe-two-endpoints:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Probe only the two Radio Javan alternatives
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import csv, socket, time
+          from urllib.request import Request, urlopen
+          from urllib.error import HTTPError, URLError
+
+          endpoints = [
+              ("Radio Javan alternative 1", "https://radio2.sr-api.ir/hls/stream.m3u8"),
+              ("Radio Javan alternative 2", "https://rjtvhls.wns.live/hls/stream.m3u8"),
+          ]
+
+          rows = []
+          for name, url in endpoints:
+              result, detail = "INCONCLUSIVE", ""
+              started = time.time()
+              try:
+                  req = Request(url, headers={
+                      "User-Agent": "SALAR-TV-radio-audit/1.0",
+                      "Accept": "*/*",
+                  })
+                  with urlopen(req, timeout=8) as response:
+                      data = response.read(32768)
+                      code = response.status
+                      content_type = response.headers.get("Content-Type", "")
+                      if 200 <= code < 300 and data:
+                          if b"#EXTM3U" in data[:2048]:
+                              result = "HLS_PLAYLIST_REACHABLE"
+                          else:
+                              result = "HTTP_ENDPOINT_REACHABLE"
+                          detail = f"HTTP {code}; {len(data)} bytes sampled; {content_type}"
+                      else:
+                          result = "HTTP_ERROR"
+                          detail = f"HTTP {code}; {len(data)} bytes"
+              except HTTPError as e:
+                  result, detail = "HTTP_ERROR", f"HTTP {e.code}"
+              except (URLError, TimeoutError, socket.timeout) as e:
+                  detail = f"{type(e).__name__}: {str(e)[:180]}"
+              except Exception as e:
+                  detail = f"{type(e).__name__}: {str(e)[:180]}"
+              elapsed = round(time.time() - started, 2)
+              rows.append((name, url, result, detail, elapsed))
+              print(f"{name}: {result} — {detail} ({elapsed}s)")
+
+          with open("radio-javan-two-endpoints.csv", "w", newline="", encoding="utf-8-sig") as f:
+              w = csv.writer(f)
+              w.writerow(["station", "url", "result", "detail", "elapsed_seconds"])
+              w.writerows(rows)
+
+          with open("radio-javan-two-endpoints-summary.txt", "w", encoding="utf-8") as f:
+              f.write("Radio Javan two-endpoint probe\n")
+              for row in rows:
+                  f.write(f"{row[0]}: {row[2]} — {row[3]} ({row[4]}s)\n")
+              f.write("\nNetwork reachability is not proof of HLS segment availability or Android playback.\n")
+          PY
+      - name: Upload the two-endpoint report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: radio-javan-two-endpoints
+          path: |
+            radio-javan-two-endpoints.csv
+            radio-javan-two-endpoints-summary.txt
+          if-no-files-found: warn
