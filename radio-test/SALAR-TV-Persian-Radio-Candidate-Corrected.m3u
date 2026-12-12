@@ -37,7 +37,7 @@ https://radio.gachsaran.org/gach
 #EXTINF:-1 group-title="رادیو فارسی ایران",رادیو سیمرغ
 https://stream.zeno.fm/jl8n7thgcdftv
 #EXTINF:-1 group-title="ایران / شبکه‌های سراسری رادیو",رادیو جوان
-https://s6cdn3.iranseda.ir/liveedge/radio-javan/playlist.m3u8
+http://s1.cdn1.iranseda.ir:1935/liveedge/radio-javan/playlist.m3u8
 #EXTINF:-1 group-title="ایران / شبکه‌های سراسری رادیو",رادیو پیام
 https://s0cdn1.iranseda.ir/liveedge/radio-payam/playlist.m3u8
 #EXTINF:-1 group-title="ایران / شبکه‌های سراسری رادیو",رادیو فرهنگ
