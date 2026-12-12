@@ -66,8 +66,6 @@ https://s1cdn3.iranseda.ir/liveedge/radio-saba/playlist.m3u8
 https://s1cdn3.iranseda.ir/liveedgeprovincial/radio-azarsharghi/playlist.m3u8
 #EXTINF:-1 group-title="آزمایش مقایسه لینک‌های قدیمی",رادیو آذربایجان شرقی (تبریز) - لینک قبلی
 http://altcdn.iranseda.ir:1935/channel-live/smil:r-tabriz/playlist.m3u8
-#EXTINF:-1 group-title="فارسی‌زبان خارج از ایران / موسیقی",رادیو جوان (جریان جایگزین HTTPS)
-https://radio.sr-api.ir/hls/stream.m3u8
 #EXTINF:-1 group-title="رادیو فارسی خارج از ایران / خبر",رادیو صدای آمریکا (VOA فارسی)
 https://stream.radiojar.com/y58cqgggq3quv
 #EXTINF:-1 group-title="ایران / شبکه‌های سراسری رادیو",رادیو آوا
@@ -146,11 +144,3 @@ https://s0cdn1.iranseda.ir/liveedgeprovincial/radio-khorasanrazavi/playlist.m3u8
 https://s0cdn1.iranseda.ir/liveedgeprovincial/radio-khorasanshomali/playlist.m3u8
 #EXTINF:-1 group-title="ایران / شبکه‌های استانی رادیو",رادیو سیستان و بلوچستان
 https://s0cdn1.iranseda.ir/liveedgeprovincial/radio-zahedan/playlist.m3u8
-#EXTINF:-1 group-title="آزمایش موقت رادیو جوان",رادیو جوان (جایگزین آزمایشی ۲)
-https://radio2.sr-api.ir/hls/stream.m3u8
-#EXTINF:-1 group-title="آزمایش موقت رادیو جوان",رادیو جوان (جریان اصلی آزمایشی)
-https://rjtvhls.wns.live/hls/stream.m3u8
-#EXTINF:-1 group-title="آزمایش موقت رادیو جوان",رادیو جوان (جایگزین آزمایشی ۲)
-https://radio2.sr-api.ir/hls/stream.m3u8
-#EXTINF:-1 group-title="آزمایش موقت رادیو جوان",رادیو جوان (جریان اصلی آزمایشی)
-https://rjtvhls.wns.live/hls/stream.m3u8
