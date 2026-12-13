@@ -1,5 +1,6 @@
 #EXTM3U
 # Persian radio: official IranSeda streams are included only after HLS media-segment validation.
+# Pending replacement sources (old entries removed): رادیو تبریز، اردبیل، آذربایجان غربی، زنجان، سلامت، صبا، آوا
 #EXTINF:-1 group-title="رادیو فارسی خارج از ایران / بین‌المللی",رادیو همراه
 https://stream.zeno.fm/8p9trg4dkg0uv
 #EXTINF:-1 group-title="رادیو فارسی خارج از ایران / بین‌المللی",رادیو همراه ۱۰۰٫۳
@@ -50,8 +51,6 @@ https://s0cdn1.iranseda.ir/liveedge/radio-iran/playlist.m3u8
 https://s3cdn1.iranseda.ir/liveedge/radio-tehran/playlist.m3u8
 #EXTINF:-1 group-title="ایران / شبکه‌های سراسری رادیو",رادیو اقتصاد
 https://s0cdn1.iranseda.ir/liveedge/radio-eghtesad/playlist.m3u8
-#EXTINF:-1 group-title="ایران / شبکه‌های سراسری رادیو",رادیو سلامت
-https://s4cdn3.iranseda.ir/liveedge/radio-salamat/playlist.m3u8
 #EXTINF:-1 group-title="ایران / شبکه‌های سراسری رادیو",رادیو قرآن
 https://s0cdn1.iranseda.ir/liveedge/radio-quran/playlist.m3u8
 #EXTINF:-1 group-title="ایران / شبکه‌های سراسری رادیو",رادیو معارف
@@ -60,10 +59,6 @@ https://s2cdn3.iranseda.ir/liveedge/radio-maaref/playlist.m3u8
 https://s2cdn3.iranseda.ir/liveedge/radio-goftego/playlist.m3u8
 #EXTINF:-1 group-title="ایران / شبکه‌های سراسری رادیو",رادیو نمایش
 https://s0cdn1.iranseda.ir/liveedge/radio-namayesh/playlist.m3u8
-#EXTINF:-1 group-title="ایران / شبکه‌های سراسری رادیو",رادیو صبا
-https://s1cdn3.iranseda.ir/liveedge/radio-saba/playlist.m3u8
-#EXTINF:-1 group-title="ایران / شبکه‌های سراسری رادیو",رادیو آوا
-https://s0cdn1.iranseda.ir/liveedge/radio-avaa/playlist.m3u8
 #EXTINF:-1 group-title="ایران / شبکه‌های سراسری رادیو",رادیو تلاوت
 https://s0cdn1.iranseda.ir/liveedge/radio-talavat/playlist.m3u8
 #EXTINF:-1 group-title="ایران / شبکه‌های سراسری رادیو",رادیو ترتیل
@@ -74,8 +69,6 @@ https://s3cdn1.iranseda.ir/liveedge/radio-boroon-studio110/playlist.m3u8
 https://s0cdn1.iranseda.ir/liveedge/radio-ziarat/playlist.m3u8
 #EXTINF:-1 group-title="ایران / شبکه‌های استانی رادیو",رادیو آبادان
 https://s4cdn3.iranseda.ir/liveedgeprovincial/radio-abadan/playlist.m3u8
-#EXTINF:-1 group-title="ایران / شبکه‌های استانی رادیو",رادیو اردبیل
-https://s1cdn3.iranseda.ir/liveedgeprovincial/radio-ardebil/playlist.m3u8
 #EXTINF:-1 group-title="ایران / شبکه‌های استانی رادیو",رادیو اصفهان
 https://s4cdn3.iranseda.ir/liveedgeprovincial/radio-esfahan/playlist.m3u8
 #EXTINF:-1 group-title="ایران / شبکه‌های استانی رادیو",رادیو البرز
@@ -118,8 +111,6 @@ https://s1cdn3.iranseda.ir/liveedgeprovincial/radio-markazi/playlist.m3u8
 https://s2cdn3.iranseda.ir/liveedgeprovincial/radio-hamedan/playlist.m3u8
 #EXTINF:-1 group-title="ایران / شبکه‌های استانی رادیو",رادیو یزد
 https://s1cdn3.iranseda.ir/liveedgeprovincial/radio-yazd/playlist.m3u8
-#EXTINF:-1 group-title="ایران / شبکه‌های استانی رادیو",رادیو آذربایجان غربی (ارومیه)
-https://s1cdn3.iranseda.ir/liveedgeprovincial/radio-azargharbi/playlist.m3u8
 #EXTINF:-1 group-title="ایران / شبکه‌های استانی رادیو",رادیو خلیج فارس
 https://s0cdn1.iranseda.ir/liveedgeprovincial/radio-hormozgan/playlist.m3u8
 #EXTINF:-1 group-title="ایران / شبکه‌های استانی رادیو",رادیو کهگیلویه و بویراحمد
