@@ -62,12 +62,6 @@ https://s2cdn3.iranseda.ir/liveedge/radio-goftego/playlist.m3u8
 https://s0cdn1.iranseda.ir/liveedge/radio-namayesh/playlist.m3u8
 #EXTINF:-1 group-title="ایران / شبکه‌های سراسری رادیو",رادیو صبا
 https://s1cdn3.iranseda.ir/liveedge/radio-saba/playlist.m3u8
-#EXTINF:-1 group-title="ایران / شبکه‌های استانی رادیو",رادیو آذربایجان شرقی (تبریز) - لینک جدید آزمایشی
-https://s1cdn3.iranseda.ir/liveedgeprovincial/radio-azarsharghi/playlist.m3u8
-#EXTINF:-1 group-title="آزمایش مقایسه لینک‌های قدیمی",رادیو آذربایجان شرقی (تبریز) - لینک قبلی
-http://altcdn.iranseda.ir:1935/channel-live/smil:r-tabriz/playlist.m3u8
-#EXTINF:-1 group-title="رادیو فارسی خارج از ایران / خبر",رادیو صدای آمریکا (VOA فارسی)
-https://stream.radiojar.com/y58cqgggq3quv
 #EXTINF:-1 group-title="ایران / شبکه‌های سراسری رادیو",رادیو آوا
 https://s0cdn1.iranseda.ir/liveedge/radio-avaa/playlist.m3u8
 #EXTINF:-1 group-title="ایران / شبکه‌های سراسری رادیو",رادیو تلاوت
@@ -94,8 +88,6 @@ https://s2cdn3.iranseda.ir/liveedgeprovincial/radio-booshehr/playlist.m3u8
 https://s1cdn3.iranseda.ir/liveedgeprovincial/radio-khoozestan/playlist.m3u8
 #EXTINF:-1 group-title="ایران / شبکه‌های استانی رادیو",رادیو زابل
 https://s0cdn1.iranseda.ir/liveedgeprovincial/radio-zabol/playlist.m3u8
-#EXTINF:-1 group-title="ایران / شبکه‌های استانی رادیو",رادیو زنجان
-https://s4cdn3.iranseda.ir/liveedgeprovincial/radio-zanjan/playlist.m3u8
 #EXTINF:-1 group-title="ایران / شبکه‌های استانی رادیو",رادیو سمنان
 https://s1cdn3.iranseda.ir/liveedgeprovincial/radio-semnan/playlist.m3u8
 #EXTINF:-1 group-title="ایران / شبکه‌های استانی رادیو",رادیو فارس
@@ -116,18 +108,12 @@ https://s0cdn1.iranseda.ir/liveedgeprovincial/radio-kermanshah/playlist.m3u8
 https://s2cdn3.iranseda.ir/liveedgeprovincial/radio-kish/playlist.m3u8
 #EXTINF:-1 group-title="ایران / شبکه‌های استانی رادیو",رادیو گلستان
 https://s4cdn3.iranseda.ir/liveedgeprovincial/radio-golestan/playlist.m3u8
-#EXTINF:-1 group-title="ایران / شبکه‌های استانی رادیو",رادیو گیلان - لینک جدید آزمایشی
-https://s0cdn1.iranseda.ir/liveedgeprovincial/radio-gilan/playlist.m3u8
-#EXTINF:-1 group-title="آزمایش مقایسه لینک‌های قدیمی",رادیو گیلان (لینک قدیمی با نام رادیو باران)
-http://cdn1.live.irib.ir:1935/e-radio/r-baran.stream/playlist.m3u8
 #EXTINF:-1 group-title="ایران / شبکه‌های استانی رادیو",رادیو لرستان
 https://s0cdn1.iranseda.ir/liveedgeprovincial/radio-lorestan/playlist.m3u8
 #EXTINF:-1 group-title="ایران / شبکه‌های استانی رادیو",رادیو مازندران
 https://s0cdn1.iranseda.ir/liveedgeprovincial/radio-mazandaran/playlist.m3u8
 #EXTINF:-1 group-title="ایران / شبکه‌های استانی رادیو",رادیو مرکزی
 https://s1cdn3.iranseda.ir/liveedgeprovincial/radio-markazi/playlist.m3u8
-#EXTINF:-1 group-title="ایران / شبکه‌های استانی رادیو",رادیو مهاباد
-https://s0cdn1.iranseda.ir/liveedgeprovincial/radio-mahabad/playlist.m3u8
 #EXTINF:-1 group-title="ایران / شبکه‌های استانی رادیو",رادیو همدان
 https://s2cdn3.iranseda.ir/liveedgeprovincial/radio-hamedan/playlist.m3u8
 #EXTINF:-1 group-title="ایران / شبکه‌های استانی رادیو",رادیو یزد
