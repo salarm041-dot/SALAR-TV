@@ -1082,6 +1082,7 @@ jobs:
           if-no-files-found: error
 
       - name: Publish direct phone APK download
+        if: false # Isolated test branch: do not create a GitHub Release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: salar-tv-build-${{ github.run_number }}
