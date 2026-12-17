@@ -99,6 +99,7 @@ private var Panel by mutableStateOf(Color(0xFF171B26))
 private var TextMain by mutableStateOf(Color(0xFFF5F1E8))
 private var SecondaryText by mutableStateOf(Color.LightGray)
 private var MutedText by mutableStateOf(Color.Gray)
+private var ChannelDisplayGrid by mutableStateOf(false)
 
 private const val REMOTE_TV_PLAYLIST = "https://raw.githubusercontent.com/salarm041-dot/SALAR-TV/main/patch/channels.m3u"
 private const val REMOTE_RADIO_PLAYLIST = "https://raw.githubusercontent.com/salarm041-dot/SALAR-TV/main/patch/radio-candidates.m3u"
@@ -454,6 +455,8 @@ fun SalarTvApp(isInPip: Boolean = false) {
     var rememberPlayerChoice by remember { mutableStateOf(false) }
     var schedules by remember { mutableStateOf(prefs.getString("schedules", "") ?: "") }
     var themeMode by remember { mutableStateOf(prefs.getString("theme_mode", "dark") ?: "dark") }
+    var channelDisplayGrid by remember { mutableStateOf(prefs.getBoolean("channel_display_grid", false)) }
+    SideEffect { ChannelDisplayGrid = channelDisplayGrid }
     var appLanguage by remember { mutableStateOf(prefs.getString("app_language", "fa") ?: "fa") }
     var liveDubbingEnabled by remember { mutableStateOf(prefs.getBoolean("live_dubbing_enabled", true)) }
     var keepOriginalAudio by remember { mutableStateOf(prefs.getBoolean("live_dubbing_original", true)) }
@@ -1587,6 +1590,12 @@ fun SalarTvApp(isInPip: Boolean = false) {
                             themeMode = mode
                             prefs.edit().putString("theme_mode", mode).apply()
                         },
+                        channelDisplayGrid = channelDisplayGrid,
+                        onChannelDisplayGridChange = { grid ->
+                            channelDisplayGrid = grid
+                            ChannelDisplayGrid = grid
+                            prefs.edit().putBoolean("channel_display_grid", grid).apply()
+                        },
                         onChildLock = { page = "قفل کودک" },
                         fontScale = appFontScale,
                         onFontScaleChange = { scale ->
@@ -2378,7 +2387,7 @@ private fun VpnBadge() {
 fun ChannelList(channels: List<Channel>, onSelect: (Channel) -> Unit, onFavorite: (Channel) -> Unit,
                 onEdit: (Channel) -> Unit = {}, onDelete: (Channel) -> Unit = {},
                 onRefresh: (() -> Unit)? = null, isRefreshing: Boolean = false, lastRefresh: String = "",
-                largeCards: Boolean = false) {
+                largeCards: Boolean = ChannelDisplayGrid) {
     var searchQuery by remember { mutableStateOf("") }
     if (channels.isEmpty()) {
         Column(Modifier.fillMaxWidth().padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally,
@@ -3401,8 +3410,9 @@ fun ChildLockPage(
 @Composable
 fun SettingsPage(weakInternetMode: Boolean, onWeakInternetModeChange: (Boolean) -> Unit,
                  appLanguage: String, onAppLanguageChange: (String) -> Unit,
-                 themeMode: String, onThemeModeChange: (String) -> Unit, onChildLock: () -> Unit,
-                 fontScale: Float, onFontScaleChange: (Float) -> Unit) {
+                 themeMode: String, onThemeModeChange: (String) -> Unit,
+                 channelDisplayGrid: Boolean, onChannelDisplayGridChange: (Boolean) -> Unit,
+                 onChildLock: () -> Unit, fontScale: Float, onFontScaleChange: (Float) -> Unit) {
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("salar_tv", 0) }
     var confirmDelete by remember { mutableStateOf(prefs.getBoolean("confirm_before_delete", true)) }
@@ -3461,6 +3471,22 @@ fun SettingsPage(weakInternetMode: Boolean, onWeakInternetModeChange: (Boolean) 
                     Spacer(Modifier.width(12.dp))
                     Text(label, color = TextMain, modifier = Modifier.weight(1f))
                     RadioButton(selected = themeMode == value, onClick = { onThemeModeChange(value) })
+                }
+            }
+        }
+        Divider(color = Gold.copy(alpha = 0.3f))
+        Text("چیدمان نمایش شبکه‌ها", color = Gold, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+        Text("نحوه نمایش فهرست شبکه‌های تلویزیونی و رادیویی را انتخاب کنید.", color = SecondaryText, fontSize = 11.sp)
+        listOf(false to "لیستی", true to "ستونی").forEach { (grid, label) ->
+            Card(Modifier.fillMaxWidth().clickable { onChannelDisplayGridChange(grid) },
+                colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(12.dp),
+                border = androidx.compose.foundation.BorderStroke(if (channelDisplayGrid == grid) 1.5.dp else 0.5.dp,
+                    if (channelDisplayGrid == grid) Gold else MutedText.copy(alpha = 0.25f))) {
+                Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(if (grid) Icons.Default.GridView else Icons.Default.ViewList, null, tint = Gold)
+                    Spacer(Modifier.width(10.dp))
+                    Text(label, color = TextMain, modifier = Modifier.weight(1f))
+                    RadioButton(selected = channelDisplayGrid == grid, onClick = { onChannelDisplayGridChange(grid) })
                 }
             }
         }
