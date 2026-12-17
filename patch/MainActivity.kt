@@ -3803,25 +3803,15 @@ fun RadioChannelsPage(
 ) {
     var query by remember { mutableStateOf("") }
     val filtered = channels.filter { it.name.contains(query, ignoreCase = true) || it.groupTitle.contains(query, ignoreCase = true) }
-    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text("رادیو زنده", color = TextMain, fontSize = 23.sp, fontWeight = FontWeight.ExtraBold)
-                Text("\${filtered.size} ایستگاه رادیویی • پخش زنده", color = SecondaryText, fontSize = 11.sp)
+                Text("رادیو زنده", color = TextMain, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold)
+                Text("${filtered.size} ایستگاه رادیویی", color = SecondaryText, fontSize = 11.sp)
             }
-            Surface(shape = RoundedCornerShape(16.dp), color = Panel) {
-                Icon(Icons.Default.GraphicEq, null, tint = Gold, modifier = Modifier.padding(12.dp).size(28.dp))
-            }
-        }
-        Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(20.dp)) {
-            Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Default.Radio, null, tint = Gold, modifier = Modifier.size(32.dp))
-                Spacer(Modifier.width(12.dp))
-                Column(Modifier.weight(1f)) {
-                    Text("صدای زنده، همیشه همراه", color = TextMain, fontWeight = FontWeight.Bold)
-                    Text("شبکه‌های سراسری، استانی و فارسی‌زبان", color = SecondaryText, fontSize = 11.sp)
-                }
-                Icon(Icons.Default.Waves, null, tint = Gold, modifier = Modifier.size(26.dp))
+            IconButton(onClick = onRefresh, enabled = !isRefreshing) {
+                if (isRefreshing) CircularProgressIndicator(Modifier.size(20.dp), color = Gold, strokeWidth = 2.dp)
+                else Icon(Icons.Default.Sync, contentDescription = "بروزرسانی شبکه‌های رادیویی", tint = Gold)
             }
         }
         OutlinedTextField(
@@ -3831,14 +3821,9 @@ fun RadioChannelsPage(
             leadingIcon = { Icon(Icons.Default.Search, null) },
             placeholder = { Text("جست‌وجوی شبکه رادیویی") }
         )
-        Button(onClick = onRefresh, enabled = !isRefreshing, modifier = Modifier.fillMaxWidth(),
-            colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = Color.Black)) {
-            if (isRefreshing) CircularProgressIndicator(Modifier.size(18.dp), color = Color.Black, strokeWidth = 2.dp)
-            else Icon(Icons.Default.Sync, null)
-            Spacer(Modifier.width(8.dp))
-            Text(if (isRefreshing) "در حال دریافت فهرست..." else "بروزرسانی شبکه‌های رادیویی")
+        if (lastRefresh.isNotBlank()) {
+            Text("آخرین بروزرسانی: $lastRefresh", color = MutedText, fontSize = 10.sp)
         }
-        if (lastRefresh.isNotBlank()) Text("آخرین بروزرسانی موفق: $lastRefresh", color = MutedText, fontSize = 10.sp)
         LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(9.dp)) {
             items(filtered, key = { it.url }) { channel ->
                 Card(colors = CardDefaults.cardColors(containerColor = Panel),
@@ -3846,11 +3831,7 @@ fun RadioChannelsPage(
                     border = androidx.compose.foundation.BorderStroke(1.dp, Gold.copy(alpha = 0.22f))) {
                     Row(Modifier.fillMaxWidth().clickable { onSelect(channel) }.padding(12.dp),
                         verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.size(54.dp).background(
-                            androidx.compose.ui.graphics.Brush.linearGradient(listOf(Gold.copy(alpha = 0.35f), Color(0xFF202B3A))),
-                            RoundedCornerShape(15.dp)), contentAlignment = Alignment.Center) {
-                            ChannelLogo(channel.logoUrl, "رادیو", 42.dp)
-                        }
+                        ChannelLogo(channel.logoUrl, "رادیو", 48.dp)
                         Spacer(Modifier.width(12.dp))
                         Column(Modifier.weight(1f)) {
                             Text(channel.name, color = TextMain, fontWeight = FontWeight.Bold, fontSize = 14.sp)
