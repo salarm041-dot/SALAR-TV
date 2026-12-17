@@ -213,6 +213,105 @@ jobs:
           path: arabic-drama-stream-report.json
           if-no-files-found: ignore
 
+      - name: Discover and validate Arabic film, series and entertainment channels
+        continue-on-error: true
+        run: |
+          python3 - <<'PY'
+          import concurrent.futures, urllib.request, urllib.error, pathlib, re, json, time
+          from urllib.parse import urljoin
+          path=pathlib.Path("patch/arabic-channels.m3u")
+          existing=path.read_text(encoding="utf-8-sig")
+          existing_urls=set(re.findall(r"(?m)^(https?://\\S+)",existing,re.I))
+          existing_names={x.split(",",1)[-1].strip().casefold() for x in existing.splitlines() if x.startswith("#EXTINF")}
+          countries=[
+            ("مصر","eg"),("عربستان","sa"),("امارات","ae"),("قطر","qa"),
+            ("کویت","kw"),("بحرین","bh"),("عمان","om"),("عراق","iq"),
+            ("اردن","jo"),("لبنان","lb"),("سوریه","sy"),("فلسطین","ps"),
+            ("مراکش","ma"),("الجزایر","dz"),("تونس","tn"),("لیبی","ly"),
+            ("یمن","ye"),("سودان","sd")
+          ]
+          wanted=re.compile(r"\\b(drama|cinema|movie|movies|film|films|series|kids|kid|children|cartoon|comedy|entertainment|music|aflam|atfal|drame|ciné)\\b|دراما|سينما|أفلام|اطفال|أطفال|كوميديا|ترفيه|مسلسلات|موسيقى",re.I)
+          headers={"User-Agent":"Mozilla/5.0 SALAR-TV-Arabic-Audit/1.0","Accept":"application/vnd.apple.mpegurl,application/x-mpegURL,*/*"}
+          candidates=[]
+          for country,code in countries:
+              url=f"https://iptv-org.github.io/iptv/countries/{code}.m3u"
+              try:
+                  req=urllib.request.Request(url,headers=headers)
+                  with urllib.request.urlopen(req,timeout=25) as response:
+                      body=response.read().decode("utf-8-sig","replace")
+                  if "#EXTM3U" not in body[:256]: raise RuntimeError("not an M3U playlist")
+                  meta=None
+                  for raw in body.splitlines():
+                      line=raw.strip()
+                      if line.startswith("#EXTINF"): meta=line
+                      elif line.startswith(("http://","https://")) and meta:
+                          name=meta.split(",",1)[-1].strip()
+                          if wanted.search(name) and line not in existing_urls and name.casefold() not in existing_names:
+                              category=("فیلم و سریال" if re.search(r"drama|cinema|movie|film|series|aflam|دراما|سينما|أفلام|مسلسلات",name,re.I)
+                                        else "کودک و نوجوان" if re.search(r"kids?|children|cartoon|atfal|اطفال|أطفال",name,re.I)
+                                        else "موسیقی" if re.search(r"music|موسيقى",name,re.I)
+                                        else "سرگرمی")
+                              candidates.append((country,category,meta,name,line))
+                          meta=None
+                  print(f"{country}: scanned playlist")
+              except Exception as e:
+                  print(f"SOURCE WARNING {country}: {type(e).__name__}: {str(e)[:100]}")
+          def probe(item):
+              country,category,meta,name,url=item
+              try:
+                  req=urllib.request.Request(url,headers=headers)
+                  with urllib.request.urlopen(req,timeout=16) as r:
+                      status=r.status; data=r.read(256*1024)
+                  text=data.decode("utf-8","replace")
+                  if status not in (200,206) or "#EXTM3U" not in text[:4096]:
+                      return None,{"name":name,"country":country,"ok":False,"detail":"invalid HLS manifest"}
+                  rows=[x.strip() for x in text.splitlines() if x.strip()]
+                  variant=next((urljoin(url,rows[i+1]) for i,x in enumerate(rows[:-1]) if x.startswith("#EXT-X-STREAM-INF:") and not rows[i+1].startswith("#")),None)
+                  media_url=variant or url
+                  if variant:
+                      req=urllib.request.Request(variant,headers=headers)
+                      with urllib.request.urlopen(req,timeout=16) as r:
+                          child=r.read(256*1024).decode("utf-8","replace")
+                      if "#EXTM3U" not in child[:4096]: raise RuntimeError("invalid variant playlist")
+                      rows=[x.strip() for x in child.splitlines() if x.strip()]
+                  segment=next((rows[i+1] for i,x in enumerate(rows[:-1]) if x.startswith("#EXTINF:") and not rows[i+1].startswith("#")),None)
+                  if not segment: raise RuntimeError("no media segment")
+                  segurl=urljoin(media_url,segment)
+                  req=urllib.request.Request(segurl,headers={**headers,"Range":"bytes=0-2047"})
+                  with urllib.request.urlopen(req,timeout=16) as r:
+                      chunk=r.read(2048)
+                  if not chunk: raise RuntimeError("empty media segment")
+                  group=f"{country} / {category}"
+                  meta=re.sub(r'\\s+group-title="[^"]*"',"",meta,flags=re.I)
+                  meta=meta.replace("#EXTINF:-1",f'#EXTINF:-1 group-title="{group}"',1)
+                  return (meta,url),{"name":name,"country":country,"category":category,"ok":True,"detail":"manifest and media segment received"}
+              except Exception as e:
+                  return None,{"name":name,"country":country,"ok":False,"detail":type(e).__name__+": "+str(e)[:120]}
+          unique={x[4]:x for x in candidates}
+          with concurrent.futures.ThreadPoolExecutor(max_workers=20) as pool:
+              checked=list(pool.map(probe,unique.values()))
+          good=[entry for entry,report in checked if entry]
+          report=[report for entry,report in checked]
+          if good:
+              with path.open("a",encoding="utf-8") as f:
+                  for meta,url in good: f.write(meta+"\\n"+url+"\\n")
+          pathlib.Path("arabic-country-discovery-report.json").write_text(
+              json.dumps({"checked_at_utc":time.strftime("%Y-%m-%dT%H:%M:%SZ",time.gmtime()),
+                          "candidates":len(unique),"added":len(good),"results":report},
+                         ensure_ascii=False,indent=2),encoding="utf-8")
+          print(f"Arabic country discovery: {len(good)}/{len(unique)} new streams passed manifest+segment checks")
+          for x in report:
+              if x["ok"]: print("ADDED",x["country"],x["category"],x["name"])
+          PY
+
+      - name: Upload Arabic country discovery report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: SALAR-TV-Arabic-Country-Discovery
+          path: arabic-country-discovery-report.json
+          if-no-files-found: ignore
+
       - name: Apply corrected app source and recording module
         run: |
           install -D patch/MainActivity.kt "$PROJECT_DIR/app/src/main/java/com/salar/tv/MainActivity.kt"
