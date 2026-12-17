@@ -2075,20 +2075,75 @@ fun HomePage(channels: List<Channel>, onSelect: (Channel) -> Unit, onAdd: () -> 
     }
 }
 
+private data class CountryArtSpec(val iso: String, val landmark: String, val label: String)
+
+private fun countryArtSpec(name: String): CountryArtSpec {
+    return when (name) {
+        "ایران" -> CountryArtSpec("ir", "Azadi Tower Tehran Iran", "برج آزادی")
+        "ترکیه" -> CountryArtSpec("tr", "Hagia Sophia Istanbul Turkey", "ایاصوفیه")
+        "آذربایجان", "جمهوری آذربایجان" -> CountryArtSpec("az", "Flame Towers Baku Azerbaijan", "برج‌های شعله")
+        "اسرائیل" -> CountryArtSpec("il", "Shrine of the Book Jerusalem", "اورشلیم")
+        "عربستان" -> CountryArtSpec("sa", "Kingdom Centre Tower Riyadh Saudi Arabia", "برج کینگدام")
+        "امارات" -> CountryArtSpec("ae", "Burj Khalifa Dubai UAE", "برج خلیفه")
+        "قطر" -> CountryArtSpec("qa", "Museum of Islamic Art Doha Qatar", "موزه هنر اسلامی")
+        "کویت" -> CountryArtSpec("kw", "Kuwait Towers Kuwait City", "برج‌های کویت")
+        "بحرین" -> CountryArtSpec("bh", "Bahrain World Trade Center Manama", "مرکز تجارت جهانی")
+        "عمان" -> CountryArtSpec("om", "Royal Opera House Muscat Oman", "خانه اپرای سلطنتی")
+        "عراق" -> CountryArtSpec("iq", "Ziggurat of Ur Iraq", "زیگورات اور")
+        "اردن" -> CountryArtSpec("jo", "Petra Treasury Jordan", "شهر باستانی پترا")
+        "لبنان" -> CountryArtSpec("lb", "Pigeon Rocks Raouche Beirut Lebanon", "صخره‌های روشه")
+        "سوریه" -> CountryArtSpec("sy", "Umayyad Mosque Damascus Syria", "مسجد اموی")
+        "فلسطین" -> CountryArtSpec("ps", "Dome of the Rock Jerusalem", "قبةالصخره")
+        "مصر" -> CountryArtSpec("eg", "Pyramids of Giza Egypt", "اهرام جیزه")
+        "مراکش" -> CountryArtSpec("ma", "Hassan II Mosque Casablanca Morocco", "مسجد حسن دوم")
+        "الجزایر" -> CountryArtSpec("dz", "Martyrs Memorial Algiers Algeria", "مقام الشهید")
+        "تونس" -> CountryArtSpec("tn", "El Jem Amphitheatre Tunisia", "آمفی‌تئاتر الجم")
+        "لیبی" -> CountryArtSpec("ly", "Red Castle Tripoli Libya", "قلعه سرخ")
+        "یمن" -> CountryArtSpec("ye", "Old City Sanaa Yemen", "بافت تاریخی صنعا")
+        "سودان" -> CountryArtSpec("sd", "Nile river Khartoum Sudan", "رود نیل")
+        "عربی" -> CountryArtSpec("", "Arab League headquarters Cairo flags", "کشورهای عربی")
+        "سایر" -> CountryArtSpec("", "United Nations headquarters New York flags", "کشورهای جهان")
+        else -> CountryArtSpec("", "$name landmark city skyline", name)
+    }
+}
+
+private fun fetchCommonsCountryPhoto(query: String): android.graphics.Bitmap? {
+    return runCatching {
+        val encoded = URLEncoder.encode(query, "UTF-8")
+        val api = URL("https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrsearch=$encoded&gsrnamespace=6&gsrlimit=1&prop=imageinfo&iiprop=url&iiurlwidth=1000&format=json")
+        val connection = api.openConnection() as HttpURLConnection
+        connection.connectTimeout = 8000
+        connection.readTimeout = 10000
+        connection.setRequestProperty("User-Agent", "SALARTV/1.0 (Android app; country artwork)")
+        val imageUrl = connection.inputStream.bufferedReader().use { reader ->
+            val json = JSONObject(reader.readText())
+            val pages = json.optJSONObject("query")?.optJSONObject("pages") ?: return@runCatching null
+            val keys = pages.keys()
+            if (!keys.hasNext()) return@runCatching null
+            val page = pages.optJSONObject(keys.next()) ?: return@runCatching null
+            val info = page.optJSONArray("imageinfo")?.optJSONObject(0) ?: return@runCatching null
+            info.optString("thumburl").ifBlank { info.optString("url") }
+        }
+        if (!imageUrl.startsWith("https://")) return@runCatching null
+        val imageConnection = URL(imageUrl).openConnection() as HttpURLConnection
+        imageConnection.connectTimeout = 8000
+        imageConnection.readTimeout = 10000
+        imageConnection.setRequestProperty("User-Agent", "SALARTV/1.0")
+        imageConnection.inputStream.use { BitmapFactory.decodeStream(it) }
+    }.getOrNull()
+}
+
 @Composable
 private fun CountryArtwork(name: String, accent: Color, compact: Boolean = false) {
-    // Real photographic country cards: national flag and landmark in the same scene.
-    val photoUrl = when (name) {
-        "ایران" -> "https://cdn1.img.spnfa.ir/img/457/34/4573413_170%3A0%3A2901%3A2048_1920x0_80_0_0_dad90b56d4c9928fa24b4dec1f31abdd.jpg"
-        "آذربایجان", "جمهوری آذربایجان" -> "https://caspiannews.com/media/caspian_news/all_original_photos/1742212963_1589055_1742212866_44354azerbaijan-flag-baku_I4tCtlW.jpg"
-        "ترکیه" -> "https://unn.ua/img/2025/03/01/1740839676-2148-large.webp"
-        else -> ""
-    }
-    var bitmap by remember(photoUrl) { mutableStateOf<android.graphics.Bitmap?>(null) }
-    LaunchedEffect(photoUrl) {
-        bitmap = if (photoUrl.isNotBlank()) withContext(Dispatchers.IO) {
+    val spec = remember(name) { countryArtSpec(name) }
+    var photo by remember(name) { mutableStateOf<android.graphics.Bitmap?>(null) }
+    var flag by remember(spec.iso) { mutableStateOf<android.graphics.Bitmap?>(null) }
+    LaunchedEffect(name) {
+        val loaded = withContext(Dispatchers.IO) { fetchCommonsCountryPhoto(spec.landmark) }
+        photo = loaded
+        flag = if (spec.iso.isNotBlank()) withContext(Dispatchers.IO) {
             runCatching {
-                val connection = URL(photoUrl).openConnection()
+                val connection = URL("https://flagcdn.com/w160/${spec.iso}.png").openConnection()
                 connection.connectTimeout = 7000
                 connection.readTimeout = 7000
                 connection.getInputStream().use { BitmapFactory.decodeStream(it) }
@@ -2102,25 +2157,18 @@ private fun CountryArtwork(name: String, accent: Color, compact: Boolean = false
             .border(1.dp, accent.copy(alpha = .65f), RoundedCornerShape(13.dp))
             .clip(RoundedCornerShape(13.dp))
     ) {
-        if (bitmap != null) {
-            Image(bitmap = bitmap!!.asImageBitmap(), contentDescription = "پرچم و نماد طبیعی $name",
+        if (photo != null) {
+            Image(bitmap = photo!!.asImageBitmap(), contentDescription = "عکس طبیعی ${spec.label}",
                 modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
             Box(Modifier.fillMaxSize().background(
                 androidx.compose.ui.graphics.Brush.verticalGradient(
                     listOf(Color.Transparent, Color(0xCC061225))
                 )
             ))
-            val landmark = when (name) {
-                "ایران" -> "برج آزادی"
-                "ترکیه" -> "ایاصوفیه"
-                "آذربایجان", "جمهوری آذربایجان" -> "برج‌های شعله"
-                else -> name
-            }
-            Text(landmark, color = Color.White, fontSize = if (compact) 8.sp else 11.sp,
+            Text(spec.label, color = Color.White, fontSize = if (compact) 8.sp else 11.sp,
                 fontWeight = FontWeight.ExtraBold, maxLines = 1,
                 modifier = Modifier.align(Alignment.BottomEnd).padding(horizontal = 7.dp, vertical = 4.dp))
         } else {
-            // Neutral photographic placeholder; no cartoon emoji or invented landmark.
             Box(Modifier.fillMaxSize().background(
                 androidx.compose.ui.graphics.Brush.linearGradient(
                     listOf(accent.copy(alpha = .22f), Panel, Background)
@@ -2128,6 +2176,15 @@ private fun CountryArtwork(name: String, accent: Color, compact: Boolean = false
             ), contentAlignment = Alignment.Center) {
                 Text(name, color = SecondaryText, fontSize = if (compact) 9.sp else 12.sp,
                     fontWeight = FontWeight.SemiBold)
+            }
+        }
+        if (flag != null) {
+            Surface(modifier = Modifier.align(Alignment.TopStart).padding(5.dp),
+                color = Color.White, shape = RoundedCornerShape(4.dp),
+                shadowElevation = 3.dp) {
+                Image(bitmap = flag!!.asImageBitmap(), contentDescription = "پرچم $name",
+                    modifier = Modifier.width(if (compact) 27.dp else 34.dp).height(if (compact) 17.dp else 22.dp),
+                    contentScale = ContentScale.FillBounds)
             }
         }
     }
@@ -2221,7 +2278,7 @@ fun ArabicCountriesPage(channels: List<Channel>, onCountry: (String) -> Unit) {
                             Column(Modifier.fillMaxSize().padding(10.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally,
                                 verticalArrangement = Arrangement.SpaceEvenly) {
-                                Text(country.flag, fontSize = 30.sp)
+                                CountryArtwork(country.name, country.accent, compact = false)
                                 Text(country.name, color = Color.White, fontSize = 15.sp,
                                     fontWeight = FontWeight.ExtraBold)
                                 Text("$count شبکه", color = country.accent, fontSize = 11.sp,
