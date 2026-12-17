@@ -2361,23 +2361,35 @@ fun IranTvPage(channels: List<Channel>, onSelect: (Channel) -> Unit, onFavorite:
                onEdit: (Channel) -> Unit, onDelete: (Channel) -> Unit,
                onRefresh: () -> Unit, isRefreshing: Boolean, lastRefresh: String,
                onMultiView: () -> Unit = {}) {
-    var section by remember { mutableStateOf("همه") }
+    var mainSection by rememberSaveable { mutableStateOf("ماهواره") }
+    var satelliteGenre by rememberSaveable { mutableStateOf("همه") }
+    var broadcastSection by rememberSaveable { mutableStateOf("همه") }
+
     val iran = channels.filter { it.kind == "تلویزیون" && it.country == "ایران" }
-    fun isNational(c: Channel) = categoryForChannel(c) == "شبکه‌های سراسری"
-    fun isProvincial(c: Channel) = categoryForChannel(c) == "شبکه‌های استانی"
-    fun isSatellite(c: Channel): Boolean {
-        val v = (c.name + " " + c.groupTitle).lowercase()
-        return listOf("ماهواره", "satellite", "persiana", "gem ", "manoto", "ایران اینترنشنال",
-            "من و تو", "بی‌بی‌سی فارسی", "bbc persian", "voa").any { it in v } ||
-            (!isNational(c) && !isProvincial(c))
+    fun officialCategory(c: Channel) = categoryForChannel(c)
+    fun isBroadcast(c: Channel) = officialCategory(c) in listOf(
+        "شبکه‌های سراسری", "شبکه‌های استانی", "شبکه‌های برون‌مرزی"
+    )
+    val satellite = iran.filterNot(::isBroadcast)
+    val broadcast = iran.filter(::isBroadcast)
+
+    val satelliteGenres = listOf("همه", "خبری", "فیلم و سریال", "سرگرمی", "موسیقی", "ورزشی", "مستند و سفر", "کودک", "عمومی")
+    val satelliteFiltered = if (satelliteGenre == "همه") satellite else satellite.filter {
+        val category = officialCategory(it)
+        when (satelliteGenre) {
+            "عمومی" -> category in listOf("عمومی", "سایر شبکه‌های داخلی", "آموزشی", "سلامت", "دینی و فرهنگی")
+            else -> category == satelliteGenre
+        }
     }
-    val filtered = when(section) {
-        "سراسری" -> iran.filter(::isNational)
-        "استانی" -> iran.filter(::isProvincial)
-        "ماهواره" -> iran.filter(::isSatellite)
-        else -> iran
+    val broadcastFiltered = when (broadcastSection) {
+        "سراسری" -> broadcast.filter { officialCategory(it) == "شبکه‌های سراسری" }
+        "استانی" -> broadcast.filter { officialCategory(it) == "شبکه‌های استانی" }
+        "برون‌مرزی" -> broadcast.filter { officialCategory(it) == "شبکه‌های برون‌مرزی" }
+        else -> broadcast
     }
-    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    val filtered = if (mainSection == "ماهواره") satelliteFiltered else broadcastFiltered
+
+    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Text("تلویزیون ایران", color = TextMain, fontSize = 21.sp, fontWeight = FontWeight.ExtraBold)
@@ -2394,21 +2406,45 @@ fun IranTvPage(channels: List<Channel>, onSelect: (Channel) -> Unit, onFavorite:
             Spacer(Modifier.width(8.dp))
             Text("چندنمایی هم‌زمان شبکه‌ها")
         }
+
+        // Two primary groups: satellite channels and official IRIB channels.
         Row(Modifier.fillMaxWidth().background(Panel, RoundedCornerShape(15.dp)).padding(4.dp),
-            horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            listOf("همه", "سراسری", "استانی", "ماهواره").forEach { tab ->
-                val selected = section == tab
-                Surface(Modifier.weight(1f).clickable { section = tab },
-                    color = if (selected) Gold else Color.Transparent, shape = RoundedCornerShape(11.dp)) {
-                    Text(tab, color = if (selected) Background else SecondaryText,
-                        fontSize = 11.sp, fontWeight = FontWeight.Bold,
-                        modifier = Modifier.padding(vertical = 11.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+            horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+            listOf("ماهواره", "صدا و سیما").forEach { tab ->
+                val selected = mainSection == tab
+                Surface(Modifier.weight(1f).clickable {
+                    mainSection = tab
+                    if (tab == "ماهواره") satelliteGenre = "همه" else broadcastSection = "همه"
+                }, color = if (selected) Gold else Color.Transparent, shape = RoundedCornerShape(11.dp)) {
+                    Column(Modifier.padding(vertical = 10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(if (tab == "ماهواره") "🛰️" else "📺", fontSize = 18.sp)
+                        Text(tab, color = if (selected) Background else SecondaryText,
+                            fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    }
                 }
             }
         }
-        if (section == "سراسری") Text("شبکه‌های ملی صدا و سیما", color = Gold, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-        else if (section == "استانی") Text("همه شبکه‌های استانی در یک فهرست", color = Gold, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-        else if (section == "ماهواره") Text("شبکه‌های فارسی‌زبان و ماهواره‌ای", color = Gold, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+
+        val subcategories = if (mainSection == "ماهواره") satelliteGenres else listOf("همه", "سراسری", "استانی", "برون‌مرزی")
+        val selectedSubcategory = if (mainSection == "ماهواره") satelliteGenre else broadcastSection
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            subcategories.forEach { item ->
+                val selected = selectedSubcategory == item
+                Surface(Modifier.clickable {
+                    if (mainSection == "ماهواره") satelliteGenre = item else broadcastSection = item
+                }, color = if (selected) Gold.copy(alpha = 0.18f) else Panel,
+                    shape = RoundedCornerShape(20.dp),
+                    border = if (selected) androidx.compose.foundation.BorderStroke(1.dp, Gold) else null) {
+                    Text(item, color = if (selected) Gold else SecondaryText,
+                        fontSize = 11.sp, fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(horizontal = 13.dp, vertical = 9.dp))
+                }
+            }
+        }
+
+        Text(if (mainSection == "ماهواره") "شبکه‌های فارسی‌زبان و ماهواره‌ای" else "شبکه‌های رسمی صدا و سیما",
+            color = Gold, fontSize = 12.sp, fontWeight = FontWeight.Bold)
         Box(Modifier.weight(1f)) {
             ChannelList(filtered, onSelect = onSelect, onFavorite = onFavorite, onEdit = onEdit, onDelete = onDelete,
                 onRefresh = onRefresh, isRefreshing = isRefreshing, lastRefresh = lastRefresh, largeCards = true)
