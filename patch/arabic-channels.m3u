@@ -135,3 +135,7 @@ https://video.yementdy.tv/hls/yementoday.m3u8
 https://cdn-globecast.akamaized.net/live/eds/sudan_tv/hls_roku/index.m3u8
 #EXTINF:-1 tvg-id="DabangaTV.sd" tvg-logo="https://i.imgur.com/BH1N6TA.png" group-title="سودان / خبری",دبنقا
 https://hls.dabangasudan.org/hls/stream.m3u8
+#EXTINF:-1 tvg-id="NileDrama.eg" tvg-logo="https://www.niletc.tv/images/live/live.png" group-title="مصر / فیلم و سریال",Nile Drama
+http://185.9.2.18/chid_352/index.m3u8
+#EXTINF:-1 tvg-id="DMCDrama.eg" tvg-logo="https://dmc.com.eg/wp-content/themes/dmc/images/dmc-hd.png" group-title="مصر / فیلم و سریال",DMC Drama
+https://uvotv-aniview.global.ssl.fastly.net/10010/dvr/hls/dmcdrama/playlist.m3u8
