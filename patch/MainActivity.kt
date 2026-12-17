@@ -3915,26 +3915,63 @@ fun RadioChannelsPage(
             Text("آخرین بروزرسانی: $lastRefresh", color = MutedText, fontSize = 10.sp)
         }
         LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-            items(filtered, key = { it.url }) { channel ->
-                Card(colors = CardDefaults.cardColors(containerColor = Panel),
-                    shape = RoundedCornerShape(17.dp),
-                    border = androidx.compose.foundation.BorderStroke(1.dp, Gold.copy(alpha = 0.22f))) {
-                    Row(Modifier.fillMaxWidth().clickable { onSelect(channel) }.padding(12.dp),
-                        verticalAlignment = Alignment.CenterVertically) {
-                        ChannelLogo(channel.logoUrl, "رادیو", 48.dp)
-                        Spacer(Modifier.width(12.dp))
-                        Column(Modifier.weight(1f)) {
-                            Text(channel.name, color = TextMain, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                            Text(channel.groupTitle.ifBlank { "رادیو زنده" }, color = SecondaryText, fontSize = 10.sp)
-                        }
-                        IconButton(onClick = { onFavorite(channel) }) {
-                            Icon(if (channel.favorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
-                                null, tint = if (channel.favorite) Gold else MutedText)
-                        }
-                        IconButton(onClick = { onSelect(channel) }) {
-                            Icon(Icons.Default.PlayCircleFilled, null, tint = Gold, modifier = Modifier.size(32.dp))
+            items(filtered.chunked(if (ChannelDisplayGrid) 2 else 1), key = { it.first().url }) { rowChannels ->
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                    rowChannels.forEach { channel ->
+                        Card(
+                            modifier = Modifier.weight(1f).then(
+                                if (ChannelDisplayGrid) Modifier.height(166.dp) else Modifier
+                            ),
+                            colors = CardDefaults.cardColors(containerColor = Panel),
+                            shape = RoundedCornerShape(17.dp),
+                            border = androidx.compose.foundation.BorderStroke(1.dp, Gold.copy(alpha = 0.22f))
+                        ) {
+                            if (ChannelDisplayGrid) {
+                                Column(Modifier.fillMaxSize().padding(8.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.SpaceBetween) {
+                                    ChannelLogo(channel.logoUrl, "رادیو", 62.dp)
+                                    Text(channel.name, color = TextMain, fontWeight = FontWeight.Bold,
+                                        fontSize = 12.sp, maxLines = 2, textAlign = TextAlign.Center)
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly,
+                                        verticalAlignment = Alignment.CenterVertically) {
+                                        IconButton(onClick = { onFavorite(channel) }, modifier = Modifier.size(28.dp)) {
+                                            Icon(if (channel.favorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
+                                                null, tint = if (channel.favorite) Gold else MutedText,
+                                                modifier = Modifier.size(17.dp))
+                                        }
+                                        IconButton(onClick = { onEdit(channel) }, modifier = Modifier.size(28.dp)) {
+                                            Icon(Icons.Default.Edit, null, tint = SecondaryText, modifier = Modifier.size(17.dp))
+                                        }
+                                        IconButton(onClick = { onDelete(channel) }, modifier = Modifier.size(28.dp)) {
+                                            Icon(Icons.Default.Delete, null, tint = Color(0xFFE57373), modifier = Modifier.size(17.dp))
+                                        }
+                                        IconButton(onClick = { onSelect(channel) }, modifier = Modifier.size(28.dp)) {
+                                            Icon(Icons.Default.PlayCircleFilled, null, tint = Gold, modifier = Modifier.size(21.dp))
+                                        }
+                                    }
+                                }
+                            } else {
+                                Row(Modifier.fillMaxWidth().clickable { onSelect(channel) }.padding(12.dp),
+                                    verticalAlignment = Alignment.CenterVertically) {
+                                    ChannelLogo(channel.logoUrl, "رادیو", 48.dp)
+                                    Spacer(Modifier.width(12.dp))
+                                    Column(Modifier.weight(1f)) {
+                                        Text(channel.name, color = TextMain, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                                        Text(channel.groupTitle.ifBlank { "رادیو زنده" }, color = SecondaryText, fontSize = 10.sp)
+                                    }
+                                    IconButton(onClick = { onFavorite(channel) }) {
+                                        Icon(if (channel.favorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
+                                            null, tint = if (channel.favorite) Gold else MutedText)
+                                    }
+                                    IconButton(onClick = { onSelect(channel) }) {
+                                        Icon(Icons.Default.PlayCircleFilled, null, tint = Gold, modifier = Modifier.size(32.dp))
+                                    }
+                                }
+                            }
                         }
                     }
+                    if (ChannelDisplayGrid && rowChannels.size == 1) Spacer(Modifier.weight(1f))
                 }
             }
             if (filtered.isEmpty()) item { Text("ایستگاهی پیدا نشد؛ فهرست را بروزرسانی یا منبعی اضافه کنید.", color = SecondaryText) }
