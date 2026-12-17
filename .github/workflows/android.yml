@@ -221,7 +221,7 @@ jobs:
           from urllib.parse import urljoin
           path=pathlib.Path("patch/arabic-channels.m3u")
           existing=path.read_text(encoding="utf-8-sig")
-          existing_urls=set(re.findall(r"(?m)^(https?://\\S+)",existing,re.I))
+          existing_urls=set(re.findall(r"(?m)^(https?://\S+)",existing,re.I))
           existing_names={x.split(",",1)[-1].strip().casefold() for x in existing.splitlines() if x.startswith("#EXTINF")}
           countries=[
             ("مصر","eg"),("عربستان","sa"),("امارات","ae"),("قطر","qa"),
@@ -230,7 +230,7 @@ jobs:
             ("مراکش","ma"),("الجزایر","dz"),("تونس","tn"),("لیبی","ly"),
             ("یمن","ye"),("سودان","sd")
           ]
-          wanted=re.compile(r"\\b(drama|cinema|movie|movies|film|films|series|kids|kid|children|cartoon|comedy|entertainment|music|aflam|atfal|drame|ciné)\\b|دراما|سينما|أفلام|اطفال|أطفال|كوميديا|ترفيه|مسلسلات|موسيقى",re.I)
+          wanted=re.compile(r"\b(drama|cinema|movie|movies|film|films|series|kids|kid|children|cartoon|comedy|entertainment|music|aflam|atfal|drame|ciné)\b|دراما|سينما|أفلام|اطفال|أطفال|كوميديا|ترفيه|مسلسلات|موسيقى",re.I)
           headers={"User-Agent":"Mozilla/5.0 SALAR-TV-Arabic-Audit/1.0","Accept":"application/vnd.apple.mpegurl,application/x-mpegURL,*/*"}
           candidates=[]
           for country,code in countries:
@@ -282,7 +282,7 @@ jobs:
                       chunk=r.read(2048)
                   if not chunk: raise RuntimeError("empty media segment")
                   group=f"{country} / {category}"
-                  meta=re.sub(r'\\s+group-title="[^"]*"',"",meta,flags=re.I)
+                  meta=re.sub(r'\s+group-title="[^"]*"',"",meta,flags=re.I)
                   meta=meta.replace("#EXTINF:-1",f'#EXTINF:-1 group-title="{group}"',1)
                   return (meta,url),{"name":name,"country":country,"category":category,"ok":True,"detail":"manifest and media segment received"}
               except Exception as e:
@@ -294,7 +294,7 @@ jobs:
           report=[report for entry,report in checked]
           if good:
               with path.open("a",encoding="utf-8") as f:
-                  for meta,url in good: f.write(meta+"\\n"+url+"\\n")
+                  for meta,url in good: f.write(meta+"\n"+url+"\n")
           pathlib.Path("arabic-country-discovery-report.json").write_text(
               json.dumps({"checked_at_utc":time.strftime("%Y-%m-%dT%H:%M:%SZ",time.gmtime()),
                           "candidates":len(unique),"added":len(good),"results":report},
