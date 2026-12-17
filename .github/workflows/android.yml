@@ -737,7 +737,7 @@ jobs:
           from urllib.parse import urljoin, urlparse
 
           items=[]
-          for source in ("patch/channels.m3u","patch/turkey-candidates.m3u"):
+          for source in ("patch/channels.m3u","patch/turkey-candidates.m3u","patch/azerbaijan-candidates.m3u"):
               lines=pathlib.Path(source).read_text(encoding="utf-8-sig").splitlines()
               meta=None
               for line in lines:
