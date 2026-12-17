@@ -2077,25 +2077,23 @@ fun HomePage(channels: List<Channel>, onSelect: (Channel) -> Unit, onAdd: () -> 
 
 @Composable
 private fun CountryArtwork(name: String, accent: Color, compact: Boolean = false) {
-    val emblem = when (name) {
-        "ایران" -> "🏛️"
-        "ترکیه" -> "🕌"
-        "آذربایجان", "جمهوری آذربایجان" -> "🔥"
-        "عربی" -> "🌙"
-        "اسرائیل" -> "🏙️"
-        else -> "🌐"
+    // Real photographic country cards: national flag and landmark in the same scene.
+    val photoUrl = when (name) {
+        "ایران" -> "https://cdn1.img.spnfa.ir/img/457/34/4573413_170%3A0%3A2901%3A2048_1920x0_80_0_0_dad90b56d4c9928fa24b4dec1f31abdd.jpg"
+        "آذربایجان", "جمهوری آذربایجان" -> "https://caspiannews.com/media/caspian_news/all_original_photos/1742212963_1589055_1742212866_44354azerbaijan-flag-baku_I4tCtlW.jpg"
+        "ترکیه" -> "https://unn.ua/img/2025/03/01/1740839676-2148-large.webp"
+        else -> ""
     }
-    val landmark = when (name) {
-        "ایران" -> "برج آزادی"
-        "ترکیه" -> "ایاصوفیه"
-        "آذربایجان", "جمهوری آذربایجان" -> "برج‌های شعله"
-        else -> "شبکه‌های جهانی"
-    }
-    val flagColors = when (name) {
-        "ایران" -> listOf(Color(0xFF239B56), Color.White, Color(0xFFDA3A3A))
-        "ترکیه" -> listOf(Color(0xFFE32636), Color(0xFFE32636), Color(0xFFE32636))
-        "آذربایجان", "جمهوری آذربایجان" -> listOf(Color(0xFF20A7E8), Color(0xFFE84155), Color(0xFF36A66A))
-        else -> listOf(accent, Color(0xFF182A48), accent)
+    var bitmap by remember(photoUrl) { mutableStateOf<android.graphics.Bitmap?>(null) }
+    LaunchedEffect(photoUrl) {
+        bitmap = if (photoUrl.isNotBlank()) withContext(Dispatchers.IO) {
+            runCatching {
+                val connection = URL(photoUrl).openConnection()
+                connection.connectTimeout = 7000
+                connection.readTimeout = 7000
+                connection.getInputStream().use { BitmapFactory.decodeStream(it) }
+            }.getOrNull()
+        } else null
     }
     val artworkHeight = if (compact) 58.dp else 82.dp
     Box(
@@ -2104,24 +2102,32 @@ private fun CountryArtwork(name: String, accent: Color, compact: Boolean = false
             .border(1.dp, accent.copy(alpha = .65f), RoundedCornerShape(13.dp))
             .clip(RoundedCornerShape(13.dp))
     ) {
-        Column(Modifier.fillMaxSize()) {
-            flagColors.forEach { color -> Box(Modifier.fillMaxWidth().weight(1f).background(color.copy(alpha = .72f))) }
-        }
-        Box(Modifier.fillMaxSize().background(
-            androidx.compose.ui.graphics.Brush.horizontalGradient(
-                listOf(Color(0xFF061225).copy(alpha = .08f), Color(0xFF061225).copy(alpha = .82f))
-            )
-        ))
-        Row(Modifier.fillMaxSize().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween) {
-            Text(emblem, fontSize = if (compact) 29.sp else 43.sp)
-            Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.Center) {
-                if (name == "ترکیه") Text("☾ ★", color = Color.White, fontSize = if (compact) 12.sp else 16.sp,
-                    fontWeight = FontWeight.Black)
-                if (name == "آذربایجان" || name == "جمهوری آذربایجان") Text("☾ ★", color = Color.White,
-                    fontSize = if (compact) 12.sp else 16.sp, fontWeight = FontWeight.Black)
-                Text(landmark, color = Color.White, fontSize = if (compact) 8.sp else 11.sp,
-                    fontWeight = FontWeight.ExtraBold, maxLines = 1)
+        if (bitmap != null) {
+            Image(bitmap = bitmap!!.asImageBitmap(), contentDescription = "پرچم و نماد طبیعی $name",
+                modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+            Box(Modifier.fillMaxSize().background(
+                androidx.compose.ui.graphics.Brush.verticalGradient(
+                    listOf(Color.Transparent, Color(0xCC061225))
+                )
+            ))
+            val landmark = when (name) {
+                "ایران" -> "برج آزادی"
+                "ترکیه" -> "ایاصوفیه"
+                "آذربایجان", "جمهوری آذربایجان" -> "برج‌های شعله"
+                else -> name
+            }
+            Text(landmark, color = Color.White, fontSize = if (compact) 8.sp else 11.sp,
+                fontWeight = FontWeight.ExtraBold, maxLines = 1,
+                modifier = Modifier.align(Alignment.BottomEnd).padding(horizontal = 7.dp, vertical = 4.dp))
+        } else {
+            // Neutral photographic placeholder; no cartoon emoji or invented landmark.
+            Box(Modifier.fillMaxSize().background(
+                androidx.compose.ui.graphics.Brush.linearGradient(
+                    listOf(accent.copy(alpha = .22f), Panel, Background)
+                )
+            ), contentAlignment = Alignment.Center) {
+                Text(name, color = SecondaryText, fontSize = if (compact) 9.sp else 12.sp,
+                    fontWeight = FontWeight.SemiBold)
             }
         }
     }
