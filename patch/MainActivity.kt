@@ -123,7 +123,8 @@ data class Channel(
     val logoUrl: String = "",
     val groupTitle: String = "",
     val vpnRequired: Boolean = false,
-    val httpHeaders: Map<String, String> = emptyMap()
+    val httpHeaders: Map<String, String> = emptyMap(),
+    val collection: String = "کشور"
 )
 
 data class SubtitleChoice(val groupIndex: Int, val trackIndex: Int, val label: String)
@@ -283,7 +284,7 @@ fun SalarTvApp(isInPip: Boolean = false) {
                             val storedHeaders = o.optJSONObject("httpHeaders") ?: JSONObject()
                             val keys = storedHeaders.keys()
                             while (keys.hasNext()) { val key = keys.next(); put(key, storedHeaders.optString(key)) }
-                        }))
+                        }, o.optString("collection", "کشور")))
                 }
             }
         }
@@ -294,7 +295,8 @@ fun SalarTvApp(isInPip: Boolean = false) {
             arr.put(JSONObject().put("name", c.name).put("url", c.url)
                 .put("country", c.country).put("kind", c.kind).put("favorite", c.favorite)
                 .put("logoUrl", c.logoUrl).put("groupTitle", c.groupTitle)
-                .put("vpnRequired", c.vpnRequired).put("httpHeaders", JSONObject(c.httpHeaders)))
+                .put("vpnRequired", c.vpnRequired).put("httpHeaders", JSONObject(c.httpHeaders))
+                .put("collection", c.collection))
         }
         prefs.edit().putString("channels", arr.toString()).apply()
     }
@@ -1647,6 +1649,13 @@ fun SalarTvApp(isInPip: Boolean = false) {
                             onEdit = { editingChannel = it }, onDelete = { c -> channels.removeAll { it.url == c.url }; saveChannels() },
                             onRefresh = { refreshChannels("تلویزیون") }, isRefreshing = isRefreshingChannels, lastRefresh = lastChannelRefresh)
                     }
+                    "شبکه‌های شخصی" -> ChannelList(
+                        channels.filter { it.collection == "شخصی" },
+                        onSelect = { selectChannel(it) },
+                        onFavorite = { c -> toggleFavorite(channels, c, ::saveChannels) },
+                        onEdit = { editingChannel = it },
+                        onDelete = { c -> channels.removeAll { it.url == c.url }; saveChannels() }
+                    )
                     "رادیو" -> RadioChannelsPage(
                         channels = channels.filter { it.kind == "رادیو" },
                         onSelect = { selectChannel(it) },
@@ -1917,6 +1926,22 @@ fun HomePage(channels: List<Channel>, onSelect: (Channel) -> Unit, onAdd: () -> 
                         Text(item.first, color = TextMain, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                     }
                 }
+            }
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+        Card(Modifier.fillMaxWidth().clickable { onPage("شبکه‌های شخصی") },
+            colors = CardDefaults.cardColors(containerColor = Panel),
+            shape = RoundedCornerShape(16.dp),
+            border = androidx.compose.foundation.BorderStroke(1.dp, Gold.copy(alpha = .55f))) {
+            Row(Modifier.fillMaxWidth().padding(13.dp), verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Default.Person, null, tint = Gold, modifier = Modifier.size(25.dp))
+                Spacer(Modifier.width(10.dp))
+                Column(Modifier.weight(1f)) {
+                    Text("شبکه‌های شخصی", color = TextMain, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                    Text("مدیریت لینک‌ها و فهرست‌های اختصاصی شما", color = SecondaryText, fontSize = 10.sp)
+                }
+                Text(channels.count { it.collection == "شخصی" }.toString(), color = Gold, fontWeight = FontWeight.Bold)
+                Icon(Icons.Default.ChevronRight, null, tint = Gold)
             }
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
@@ -2488,6 +2513,7 @@ fun AddSourcesPage(selectedM3uName: String, onAdd: (Channel) -> Unit, onImport: 
     var country by remember { mutableStateOf("ایران") }
     var kind by remember { mutableStateOf("تلویزیون") }
     var vpnRequired by remember { mutableStateOf(false) }
+    var collection by remember { mutableStateOf("کشور") }
     var busy by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf("") }
     val scope = rememberCoroutineScope()
@@ -2515,7 +2541,7 @@ fun AddSourcesPage(selectedM3uName: String, onAdd: (Channel) -> Unit, onImport: 
                     else if (name.isNotBlank()) {
                         // Direct stream URLs (including .m3u8 media playlists) are saved as one channel.
                         // Playlist imports are handled only by the dedicated M3U mode below.
-                        onAdd(Channel(name.trim(), clean, country, kind, vpnRequired = vpnRequired))
+                        onAdd(Channel(name.trim(), clean, country, kind, vpnRequired = vpnRequired, collection = collection))
                         name = ""; url = ""; vpnRequired = false
                         status = "لینک مستقیم ذخیره شد؛ امکان پخش آن پس از افزودن بررسی می‌شود."
                     } else status = "برای لینک پخش مستقیم، نام شبکه را وارد کنید."
@@ -2556,7 +2582,7 @@ fun AddSourcesPage(selectedM3uName: String, onAdd: (Channel) -> Unit, onImport: 
                                     if (id.isBlank() || id == "null") continue
                                     val streamName = item.optString("name", "شبکه $id")
                                     val streamUrl = "$base/live/$u/$p/$id.ts"
-                                    imported.add(Channel(streamName, streamUrl, country, "تلویزیون", logoUrl = item.optString("stream_icon"), groupTitle = categoryNames[item.optString("category_id")].orEmpty().ifBlank { "سرور IPTV" }))
+                                    imported.add(Channel(streamName, streamUrl, country, "تلویزیون", logoUrl = item.optString("stream_icon"), groupTitle = categoryNames[item.optString("category_id")].orEmpty().ifBlank { "سرور IPTV" }, collection = collection))
                                 }
                                 if (imported.isEmpty()) error("فهرست شبکه زنده‌ای از سرور دریافت نشد.")
                                 imported
@@ -2572,6 +2598,12 @@ fun AddSourcesPage(selectedM3uName: String, onAdd: (Channel) -> Unit, onImport: 
                 Text("فایل M3U یا M3U8 را از حافظه گوشی انتخاب کنید.", color = SecondaryText)
                 OutlinedButton(onClick = onImport, modifier = Modifier.fillMaxWidth()) { Icon(Icons.Default.FileOpen, null); Spacer(Modifier.width(8.dp)); Text("انتخاب فایل M3U / M3U8") }
                 OutlinedTextField(value = selectedM3uName, onValueChange = {}, readOnly = true, label = { Text("فایل انتخاب‌شده و نتیجه واردکردن") }, placeholder = { Text("نام فایل و تعداد شبکه‌ها اینجا نمایش داده می‌شود") }, modifier = Modifier.fillMaxWidth(), singleLine = false)
+            }
+        }
+        Text("محل نمایش منبع", color = Gold)
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            listOf("شخصی", "SALAR TV", "کشور").forEach { target ->
+                FilterChip(selected = collection == target, onClick = { collection = target }, label = { Text(target) })
             }
         }
         if (mode != "xtream") {
