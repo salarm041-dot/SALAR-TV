@@ -7,6 +7,7 @@ on:
     branches:
       - main
       - feature/multiview-card-controls
+      - fix/direct-m3u8-save-isolated
 
 permissions:
   contents: write
@@ -130,6 +131,86 @@ jobs:
         with:
           name: SALAR-TV-World-Stream-Report
           path: world-stream-report.json
+          if-no-files-found: ignore
+
+      - name: Validate new Arabic drama streams before bundling
+        id: arabic_drama_check
+        run: |
+          python3 - <<'PY'
+          import urllib.request, urllib.error, json, pathlib, re, time
+          from urllib.parse import urljoin
+          p=pathlib.Path("patch/arabic-channels.m3u")
+          lines=p.read_text(encoding="utf-8-sig").splitlines()
+          targets={"NileDrama.eg","DMCDrama.eg"}
+          entries=[]; meta=None
+          for line in lines:
+              x=line.strip()
+              if x.startswith("#EXTINF"): meta=x
+              elif x.startswith(("http://","https://")) and meta:
+                  entries.append((meta,x)); meta=None
+          headers={"User-Agent":"Mozilla/5.0 SALAR-TV/1.0","Accept":"application/vnd.apple.mpegurl,application/x-mpegURL,*/*"}
+          def fetch(url, byte_range=None):
+              h=dict(headers)
+              if byte_range: h["Range"]=byte_range
+              req=urllib.request.Request(url,headers=h)
+              with urllib.request.urlopen(req,timeout=18) as r:
+                  return r.status,r.read(256*1024)
+          def probe(url):
+              status,data=fetch(url)
+              body=data.decode("utf-8","replace")
+              if status not in (200,206) or "#EXTM3U" not in body[:4096]:
+                  raise RuntimeError(f"manifest not valid (HTTP {status})")
+              rows=[x.strip() for x in body.splitlines() if x.strip()]
+              target=None
+              for i,row in enumerate(rows):
+                  if row.startswith("#EXT-X-STREAM-INF:"):
+                      target=next((x for x in rows[i+1:] if not x.startswith("#")),None)
+                      if target: break
+              child=urljoin(url,target) if target else url
+              if target:
+                  cs,cd=fetch(child)
+                  cb=cd.decode("utf-8","replace")
+                  if cs not in (200,206) or "#EXTM3U" not in cb[:4096]:
+                      raise RuntimeError(f"child playlist invalid (HTTP {cs})")
+                  rows=[x.strip() for x in cb.splitlines() if x.strip()]
+              segment=None
+              for i,row in enumerate(rows):
+                  if row.startswith("#EXTINF:"):
+                      segment=next((x for x in rows[i+1:] if not x.startswith("#")),None)
+                      if segment: break
+              if not segment:
+                  raise RuntimeError("no media segment in playlist")
+              ss,chunk=fetch(urljoin(child,segment),"bytes=0-2047")
+              if ss not in (200,206) or not chunk:
+                  raise RuntimeError(f"media segment unavailable (HTTP {ss})")
+              return {"ok":True,"detail":"HLS manifest and media segment received"}
+          results=[]; kept=[]
+          for meta,url in entries:
+              channel_id=next((x for x in targets if f'tvg-id="{x}"' in meta),None)
+              if channel_id:
+                  try:
+                      result=probe(url)
+                      results.append({"channel":channel_id,"url":url,**result})
+                      kept.append((meta,url))
+                  except Exception as e:
+                      results.append({"channel":channel_id,"url":url,"ok":False,"detail":type(e).__name__+": "+str(e)[:160]})
+              else:
+                  kept.append((meta,url))
+          out=["#EXTM3U"]
+          for meta,url in kept: out.extend((meta,url))
+          p.write_text("\n".join(out)+"\n",encoding="utf-8")
+          pathlib.Path("arabic-drama-stream-report.json").write_text(
+              json.dumps({"checked_at_utc":time.strftime("%Y-%m-%dT%H:%M:%SZ",time.gmtime()),"results":results},ensure_ascii=False,indent=2),encoding="utf-8")
+          for x in results: print(("PASS " if x["ok"] else "REMOVED ") + x["channel"]+" :: "+x["detail"])
+          print("Arabic drama candidate validation complete.")
+          PY
+
+      - name: Upload Arabic drama stream report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: SALAR-TV-Arabic-Drama-Stream-Report
+          path: arabic-drama-stream-report.json
           if-no-files-found: ignore
 
       - name: Apply corrected app source and recording module
