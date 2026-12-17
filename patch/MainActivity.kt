@@ -2074,6 +2074,7 @@ fun HomePage(channels: List<Channel>, onSelect: (Channel) -> Unit, onAdd: () -> 
         }
     }
 }
+}
 
 private data class CountryArtSpec(val iso: String, val landmark: String, val label: String)
 
