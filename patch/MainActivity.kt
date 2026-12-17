@@ -2259,12 +2259,22 @@ fun ArabicCountriesPage(channels: List<Channel>, onCountry: (String) -> Unit) {
         ArabicCountry("یمن", "🇾🇪", Color(0xFFCE9B65)),
         ArabicCountry("سودان", "🇸🇩", Color(0xFFB28BD6))
     )
+    // فقط کشورهایی نمایش داده شوند که دست‌کم یک کانال تلویزیونی با نشانی HTTP(S) دارند.
+    // این بررسی قالب نشانی است و سلامت/قابل‌پخش بودن زندهٔ استریم را تضمین نمی‌کند.
+    val visibleCountries = countries.filter { country ->
+        channels.any { channel ->
+            val streamUrl = channel.url.trim()
+            channel.kind == "تلویزیون" && channel.country == country.name &&
+                (streamUrl.startsWith("http://", ignoreCase = true) ||
+                 streamUrl.startsWith("https://", ignoreCase = true))
+        }
+    }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(13.dp)) {
         Text("شبکه‌های کشورهای عربی", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold)
-        Text("کشور را انتخاب کنید تا شبکه‌های همان کشور نمایش داده شوند",
+        Text("فقط کشورهایی نمایش داده می‌شوند که دست‌کم یک نشانی پخش تلویزیونی ثبت‌شده دارند",
             color = Color(0xFFB8C8E0), fontSize = 12.sp)
-        countries.chunked(2).forEach { rowCountries ->
+        visibleCountries.chunked(2).forEach { rowCountries ->
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(11.dp)) {
                 rowCountries.forEach { country ->
                     val count = channels.count { it.kind == "تلویزیون" && it.country == country.name }
