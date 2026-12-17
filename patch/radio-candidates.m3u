@@ -42,36 +42,104 @@ https://radio.gachsaran.org/gach
 #EXTINF:-1 group-title="رادیو فارسی ایران",رادیو سیمرغ
 https://stream.zeno.fm/jl8n7thgcdftv
 
-# شبکه‌های سراسری ایران‌صدا — جریان‌های زنده شناخته‌شده
-#EXTINF:-1 group-title="ایران / شبکه‌های سراسری رادیو",رادیو جوان
-http://s1.cdn1.iranseda.ir:1935/liveedge/radio-javan/playlist.m3u8
+# لینک‌های زیر در آزمون شبکه به دریافت قطعه HLS با پاسخ HTTP 200 رسیدند؛ پخش روی دستگاه نهایی هنوز باید کنترل شود.
 #EXTINF:-1 group-title="ایران / شبکه‌های سراسری رادیو",رادیو پیام
-http://s1.cdn1.iranseda.ir:1935/liveedge/radio-payam/playlist.m3u8
+https://s0cdn1.iranseda.ir/liveedge/radio-payam/playlist.m3u8
 #EXTINF:-1 group-title="ایران / شبکه‌های سراسری رادیو",رادیو فرهنگ
-http://s0.cdn1.iranseda.ir:1935/liveedge/radio-farhang/playlist.m3u8
+https://s6cdn3.iranseda.ir/liveedge/radio-farhang/playlist.m3u8
 #EXTINF:-1 group-title="ایران / شبکه‌های سراسری رادیو",رادیو ورزش
-http://s0.cdn1.iranseda.ir:1935/liveedge/radio-varzesh/playlist.m3u8
+https://s0cdn1.iranseda.ir/liveedge/radio-varzesh/playlist.m3u8
 #EXTINF:-1 group-title="ایران / شبکه‌های سراسری رادیو",رادیو ایران
-http://s1.cdn1.iranseda.ir:1935/liveedge/radio-iran/playlist.m3u8
+https://s0cdn1.iranseda.ir/liveedge/radio-iran/playlist.m3u8
 #EXTINF:-1 group-title="ایران / شبکه‌های سراسری رادیو",رادیو تهران
-http://s1.cdn1.iranseda.ir:1935/liveedge/radio-tehran/playlist.m3u8
+https://s3cdn1.iranseda.ir/liveedge/radio-tehran/playlist.m3u8
 #EXTINF:-1 group-title="ایران / شبکه‌های سراسری رادیو",رادیو اقتصاد
-http://s2.cdn1.iranseda.ir:1935/liveedge/radio-eghtesad/playlist.m3u8
+https://s0cdn1.iranseda.ir/liveedge/radio-eghtesad/playlist.m3u8
 #EXTINF:-1 group-title="ایران / شبکه‌های سراسری رادیو",رادیو سلامت
-http://cdn1.live.irib.ir:1935/e-radio/r-salamat.stream/playlist.m3u8
+https://s4cdn3.iranseda.ir/liveedge/radio-salamat/playlist.m3u8
 #EXTINF:-1 group-title="ایران / شبکه‌های سراسری رادیو",رادیو قرآن
-http://cdn1.live.irib.ir:1935/e-radio/r-quran.stream/playlist.m3u8
+https://s0cdn1.iranseda.ir/liveedge/radio-quran/playlist.m3u8
 #EXTINF:-1 group-title="ایران / شبکه‌های سراسری رادیو",رادیو معارف
-http://cdn1.live.irib.ir:1935/e-radio/r-maaref.stream/playlist.m3u8
+https://s2cdn3.iranseda.ir/liveedge/radio-maaref/playlist.m3u8
 #EXTINF:-1 group-title="ایران / شبکه‌های سراسری رادیو",رادیو گفت‌وگو
-http://cdn1.live.irib.ir:1935/e-radio/r-goftogoo.stream/playlist.m3u8
+https://s2cdn3.iranseda.ir/liveedge/radio-goftego/playlist.m3u8
 #EXTINF:-1 group-title="ایران / شبکه‌های سراسری رادیو",رادیو نمایش
-http://cdn1.live.irib.ir:1935/e-radio/r-namayesh.stream/playlist.m3u8
+https://s0cdn1.iranseda.ir/liveedge/radio-namayesh/playlist.m3u8
 #EXTINF:-1 group-title="ایران / شبکه‌های سراسری رادیو",رادیو صبا
-http://cdn1.live.irib.ir:1935/e-radio/r-saba.stream/playlist.m3u8
+https://s1cdn3.iranseda.ir/liveedge/radio-saba/playlist.m3u8
+#EXTINF:-1 group-title="ایران / شبکه‌های سراسری رادیو",رادیو آوا
+https://s0cdn1.iranseda.ir/liveedge/radio-avaa/playlist.m3u8
+#EXTINF:-1 group-title="ایران / شبکه‌های سراسری رادیو",رادیو تلاوت
+https://s0cdn1.iranseda.ir/liveedge/radio-talavat/playlist.m3u8
+#EXTINF:-1 group-title="ایران / شبکه‌های سراسری رادیو",رادیو ترتیل
+https://s3cdn1.iranseda.ir/liveedge/radio-tartil/playlist.m3u8
+#EXTINF:-1 group-title="ایران / شبکه‌های سراسری رادیو",رادیو برون‌مرزی
+https://s3cdn1.iranseda.ir/liveedge/radio-boroon-studio110/playlist.m3u8
+#EXTINF:-1 group-title="ایران / شبکه‌های سراسری رادیو",رادیو زیارت
+https://s0cdn1.iranseda.ir/liveedge/radio-ziarat/playlist.m3u8
 #EXTINF:-1 group-title="ایران / شبکه‌های استانی رادیو",رادیو آذربایجان شرقی (تبریز)
-http://altcdn.iranseda.ir:1935/channel-live/smil:r-tabriz/playlist.m3u8
-#EXTINF:-1 group-title="ایران / شبکه‌های استانی رادیو",رادیو باران (گیلان)
-http://cdn1.live.irib.ir:1935/e-radio/r-baran.stream/playlist.m3u8
-#EXTINF:-1 group-title="فارسی‌زبان خارج از ایران / موسیقی",رادیو جوان (جریان جایگزین HTTPS)
-https://radio.sr-api.ir/hls/stream.m3u8
+https://s1cdn3.iranseda.ir/liveedgeprovincial/radio-azarsharghi/playlist.m3u8
+#EXTINF:-1 group-title="ایران / شبکه‌های استانی رادیو",رادیو آبادان
+https://s4cdn3.iranseda.ir/liveedgeprovincial/radio-abadan/playlist.m3u8
+#EXTINF:-1 group-title="ایران / شبکه‌های استانی رادیو",رادیو اردبیل
+https://s1cdn3.iranseda.ir/liveedgeprovincial/radio-ardebil/playlist.m3u8
+#EXTINF:-1 group-title="ایران / شبکه‌های استانی رادیو",رادیو اصفهان
+https://s4cdn3.iranseda.ir/liveedgeprovincial/radio-esfahan/playlist.m3u8
+#EXTINF:-1 group-title="ایران / شبکه‌های استانی رادیو",رادیو البرز
+https://s2cdn3.iranseda.ir/liveedgeprovincial/radio-alborz/playlist.m3u8
+#EXTINF:-1 group-title="ایران / شبکه‌های استانی رادیو",رادیو ایلام
+https://s0cdn1.iranseda.ir/liveedgeprovincial/radio-ilam/playlist.m3u8
+#EXTINF:-1 group-title="ایران / شبکه‌های استانی رادیو",رادیو بوشهر
+https://s2cdn3.iranseda.ir/liveedgeprovincial/radio-booshehr/playlist.m3u8
+#EXTINF:-1 group-title="ایران / شبکه‌های استانی رادیو",رادیو خوزستان
+https://s1cdn3.iranseda.ir/liveedgeprovincial/radio-khoozestan/playlist.m3u8
+#EXTINF:-1 group-title="ایران / شبکه‌های استانی رادیو",رادیو زابل
+https://s0cdn1.iranseda.ir/liveedgeprovincial/radio-zabol/playlist.m3u8
+#EXTINF:-1 group-title="ایران / شبکه‌های استانی رادیو",رادیو زنجان
+https://s4cdn3.iranseda.ir/liveedgeprovincial/radio-zanjan/playlist.m3u8
+#EXTINF:-1 group-title="ایران / شبکه‌های استانی رادیو",رادیو سمنان
+https://s1cdn3.iranseda.ir/liveedgeprovincial/radio-semnan/playlist.m3u8
+#EXTINF:-1 group-title="ایران / شبکه‌های استانی رادیو",رادیو فارس
+https://s2cdn3.iranseda.ir/liveedgeprovincial/radio-fars/playlist.m3u8
+#EXTINF:-1 group-title="ایران / شبکه‌های استانی رادیو",رادیو قزوین
+https://s0cdn1.iranseda.ir/liveedgeprovincial/radio-qazvin/playlist.m3u8
+#EXTINF:-1 group-title="ایران / شبکه‌های استانی رادیو",رادیو قم
+https://s0cdn1.iranseda.ir/liveedgeprovincial/radio-qom/playlist.m3u8
+#EXTINF:-1 group-title="ایران / شبکه‌های استانی رادیو",رادیو کاشان
+https://s2cdn3.iranseda.ir/liveedgeprovincial/radio-kashan/playlist.m3u8
+#EXTINF:-1 group-title="ایران / شبکه‌های استانی رادیو",رادیو کردستان
+https://s2cdn3.iranseda.ir/liveedgeprovincial/radio-kordestan/playlist.m3u8
+#EXTINF:-1 group-title="ایران / شبکه‌های استانی رادیو",رادیو کرمان
+https://s2cdn3.iranseda.ir/liveedgeprovincial/radio-kerman/playlist.m3u8
+#EXTINF:-1 group-title="ایران / شبکه‌های استانی رادیو",رادیو کرمانشاه
+https://s0cdn1.iranseda.ir/liveedgeprovincial/radio-kermanshah/playlist.m3u8
+#EXTINF:-1 group-title="ایران / شبکه‌های استانی رادیو",رادیو کیش
+https://s2cdn3.iranseda.ir/liveedgeprovincial/radio-kish/playlist.m3u8
+#EXTINF:-1 group-title="ایران / شبکه‌های استانی رادیو",رادیو گلستان
+https://s4cdn3.iranseda.ir/liveedgeprovincial/radio-golestan/playlist.m3u8
+#EXTINF:-1 group-title="ایران / شبکه‌های استانی رادیو",رادیو گیلان
+https://s0cdn1.iranseda.ir/liveedgeprovincial/radio-gilan/playlist.m3u8
+#EXTINF:-1 group-title="ایران / شبکه‌های استانی رادیو",رادیو لرستان
+https://s0cdn1.iranseda.ir/liveedgeprovincial/radio-lorestan/playlist.m3u8
+#EXTINF:-1 group-title="ایران / شبکه‌های استانی رادیو",رادیو مازندران
+https://s0cdn1.iranseda.ir/liveedgeprovincial/radio-mazandaran/playlist.m3u8
+#EXTINF:-1 group-title="ایران / شبکه‌های استانی رادیو",رادیو مرکزی
+https://s1cdn3.iranseda.ir/liveedgeprovincial/radio-markazi/playlist.m3u8
+#EXTINF:-1 group-title="ایران / شبکه‌های استانی رادیو",رادیو مهاباد
+https://s0cdn1.iranseda.ir/liveedgeprovincial/radio-mahabad/playlist.m3u8
+#EXTINF:-1 group-title="ایران / شبکه‌های استانی رادیو",رادیو همدان
+https://s2cdn3.iranseda.ir/liveedgeprovincial/radio-hamedan/playlist.m3u8
+#EXTINF:-1 group-title="ایران / شبکه‌های استانی رادیو",رادیو یزد
+https://s1cdn3.iranseda.ir/liveedgeprovincial/radio-yazd/playlist.m3u8
+#EXTINF:-1 group-title="ایران / شبکه‌های استانی رادیو",رادیو آذربایجان غربی (ارومیه)
+https://s1cdn3.iranseda.ir/liveedgeprovincial/radio-azargharbi/playlist.m3u8
+#EXTINF:-1 group-title="ایران / شبکه‌های استانی رادیو",رادیو خلیج فارس (هرمزگان)
+https://s0cdn1.iranseda.ir/liveedgeprovincial/radio-hormozgan/playlist.m3u8
+#EXTINF:-1 group-title="ایران / شبکه‌های استانی رادیو",رادیو کهگیلویه و بویراحمد
+https://s0cdn1.iranseda.ir/liveedgeprovincial/radio-yasuj/playlist.m3u8
+#EXTINF:-1 group-title="ایران / شبکه‌های استانی رادیو",رادیو خراسان رضوی
+https://s0cdn1.iranseda.ir/liveedgeprovincial/radio-khorasanrazavi/playlist.m3u8
+#EXTINF:-1 group-title="ایران / شبکه‌های استانی رادیو",رادیو خراسان شمالی
+https://s0cdn1.iranseda.ir/liveedgeprovincial/radio-khorasanshomali/playlist.m3u8
+#EXTINF:-1 group-title="ایران / شبکه‌های استانی رادیو",رادیو سیستان و بلوچستان
+https://s0cdn1.iranseda.ir/liveedgeprovincial/radio-zahedan/playlist.m3u8
