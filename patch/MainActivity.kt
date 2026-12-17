@@ -57,6 +57,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -125,6 +127,36 @@ data class Channel(
     val vpnRequired: Boolean = false,
     val httpHeaders: Map<String, String> = emptyMap(),
     val collection: String = "کشور"
+)
+
+private val ChannelStateSaver = Saver<Channel?, String>(
+    save = { channel ->
+        channel?.let { c ->
+            JSONObject().put("name", c.name).put("url", c.url)
+                .put("country", c.country).put("kind", c.kind)
+                .put("favorite", c.favorite).put("logoUrl", c.logoUrl)
+                .put("groupTitle", c.groupTitle).put("vpnRequired", c.vpnRequired)
+                .put("httpHeaders", JSONObject(c.httpHeaders))
+                .put("collection", c.collection).toString()
+        } ?: ""
+    },
+    restore = { raw ->
+        if (raw.isBlank()) null else runCatching {
+            val o = JSONObject(raw)
+            Channel(
+                o.optString("name"), o.optString("url"),
+                o.optString("country", "سایر"), o.optString("kind", "تلویزیون"),
+                o.optBoolean("favorite"), o.optString("logoUrl"), o.optString("groupTitle"),
+                o.optBoolean("vpnRequired"),
+                buildMap {
+                    val headers = o.optJSONObject("httpHeaders") ?: JSONObject()
+                    val keys = headers.keys()
+                    while (keys.hasNext()) { val key = keys.next(); put(key, headers.optString(key)) }
+                },
+                o.optString("collection", "کشور")
+            )
+        }.getOrNull()
+    }
 )
 
 data class SubtitleChoice(val groupIndex: Int, val trackIndex: Int, val label: String)
@@ -369,7 +401,7 @@ fun SalarTvApp(isInPip: Boolean = false) {
     var isRefreshingChannels by remember { mutableStateOf(false) }
     var lastChannelRefresh by remember { mutableStateOf(prefs.getString("last_channel_refresh", "") ?: "") }
     val refreshScope = rememberCoroutineScope()
-    var selected by remember { mutableStateOf<Channel?>(null) }
+    var selected by rememberSaveable(stateSaver = ChannelStateSaver) { mutableStateOf<Channel?>(null) }
     val lockedChannelUrls = remember {
         mutableStateListOf<String>().apply {
             runCatching {
