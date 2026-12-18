@@ -237,65 +237,56 @@ private fun SalarTvLaunch(isInPip: Boolean, content: @Composable () -> Unit) {
             initialValue = 0f,
             targetValue = (2.0 * PI).toFloat(),
             animationSpec = infiniteRepeatable(
-                animation = tween(durationMillis = 4200),
+                animation = tween(durationMillis = 5200),
                 repeatMode = RepeatMode.Restart
             ),
             label = "wavePhase"
         )
-        Box(
+        BoxWithConstraints(
             modifier = Modifier
                 .fillMaxSize()
-                .background(Color(0xFF050505))
+                .background(Color(0xFF080B14))
         ) {
+            val waveHeight = maxHeight * 0.30f
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .align(Alignment.Center)
-                    .padding(bottom = 74.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center
+                    .align(Alignment.TopCenter)
+                    .padding(top = maxHeight * 0.13f),
+                horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Image(
                     painter = painterResource(id = R.drawable.ic_salar_tv),
                     contentDescription = "لوگوی اصلی SALAR TV",
                     contentScale = ContentScale.Fit,
-                    modifier = Modifier
-                        .size(176.dp)
-                        .padding(6.dp)
+                    modifier = Modifier.size(190.dp)
                 )
-                Spacer(modifier = Modifier.height(24.dp))
+                Spacer(modifier = Modifier.height(20.dp))
                 Text(
                     text = "سید سالار موسوی ملکی",
-                    color = Color(0xFFF5F1E8),
+                    color = Color(0xFFF3F1EC),
                     fontSize = 17.sp,
                     fontWeight = FontWeight.Medium,
                     textAlign = TextAlign.Center
-                )
-                Spacer(modifier = Modifier.height(12.dp))
-                Text(
-                    text = "ver : 1.0",
-                    color = Color(0xFFE2B85F),
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Medium
                 )
             }
             Canvas(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(112.dp)
+                    .height(waveHeight)
                     .align(Alignment.BottomCenter)
             ) {
                 val w = size.width
                 val h = size.height
                 val layers = listOf(
-                    Triple(Color(0xFF8C672D).copy(alpha = 0.30f), 0.40f, 0.18f),
-                    Triple(Color(0xFFD6AD62).copy(alpha = 0.48f), 0.30f, 0.52f),
-                    Triple(Color(0xFFF0D18A).copy(alpha = 0.72f), 0.20f, 0.83f)
+                    Triple(Color(0xFF8A6824).copy(alpha = 0.62f), 0.16f, 0.12f),
+                    Triple(Color(0xFFD59A00).copy(alpha = 0.82f), 0.22f, 0.48f),
+                    Triple(Color(0xFFFFB900), 0.27f, 0.84f)
                 )
                 layers.forEachIndexed { index, layer ->
                     val path = Path()
                     val amplitude = h * layer.second
-                    val baseline = h * (0.48f + index * 0.12f)
+                    val baseline = h * (0.25f + index * 0.17f)
                     val phase = wavePhase.value + layer.third * (2.0 * PI).toFloat()
                     path.moveTo(0f, h)
                     path.lineTo(0f, baseline + sin(phase.toDouble()).toFloat() * amplitude)
@@ -304,13 +295,23 @@ private fun SalarTvLaunch(isInPip: Boolean, content: @Composable () -> Unit) {
                         val angle = (x / w * 2.0 * PI).toFloat() + phase
                         val y = baseline + sin(angle.toDouble()).toFloat() * amplitude
                         path.lineTo(x, y)
-                        x += 8f
+                        x += 6f
                     }
                     path.lineTo(w, h)
                     path.close()
                     drawPath(path = path, color = layer.first)
                 }
             }
+            Text(
+                text = "ver : 1.0",
+                color = Color(0xFF29220F),
+                fontSize = 18.sp,
+                fontWeight = FontWeight.Medium,
+                textAlign = TextAlign.Center,
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = maxHeight * 0.105f)
+            )
         }
     } else {
         content()
