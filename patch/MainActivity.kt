@@ -861,18 +861,23 @@ fun SalarTvApp(isInPip: Boolean = false) {
                 if (page != "چندنمایی" && selected == null) {
                     TopAppBar(
                         title = {
-                            Column {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.Center,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Image(
+                                    painter = painterResource(id = R.drawable.ic_salar_tv),
+                                    contentDescription = "لوگوی اصلی SALAR TV",
+                                    contentScale = ContentScale.Fit,
+                                    modifier = Modifier.size(38.dp)
+                                )
+                                Spacer(Modifier.width(9.dp))
                                 Text("SALAR TV", color = Gold, fontWeight = FontWeight.Black, letterSpacing = 2.sp)
-                                Text("تلویزیون و رادیوی جهان", color = SecondaryText, fontSize = 10.sp)
                             }
                         },
-                        actions = {
-                            if (page == "تلویزیون" || page == "رادیو") {
-                                IconButton(onClick = { page = "افزودن منابع" }) {
-                                    Icon(Icons.Default.AddLink, "افزودن لینک و سرور", tint = Gold)
-                                }
-                            }
-                        },
+                        navigationIcon = {},
+                        actions = {},
                         colors = TopAppBarDefaults.topAppBarColors(containerColor = Background)
                     )
                 }
@@ -2071,6 +2076,37 @@ fun HomePage(channels: List<Channel>, onSelect: (Channel) -> Unit, onAdd: () -> 
                             Text(name, color = TextMain, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1)
                             Text("مشاهده شبکه‌ها  ›", color = accent, fontSize = 9.sp)
                         }
+                    }
+                }
+            }
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            Text("دسته‌بندی موضوعی", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.ExtraBold)
+            Text("دسته‌های برنامه", color = gold, fontSize = 10.sp)
+        }
+        val subjectCategories = listOf(
+            "خبری", "فیلم و سریال", "ورزشی", "مذهبی", "کودک",
+            "موسیقی", "سرگرمی", "مستند", "مد و فشن", "آموزشی"
+        )
+        subjectCategories.chunked(5).forEach { categoryRow ->
+            Row(
+                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                categoryRow.forEach { category ->
+                    Surface(
+                        onClick = { onPage("تلویزیون") },
+                        color = Panel,
+                        shape = RoundedCornerShape(13.dp),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, Gold.copy(alpha = .45f))
+                    ) {
+                        Text(
+                            category,
+                            modifier = Modifier.padding(horizontal = 13.dp, vertical = 11.dp),
+                            color = TextMain,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
                     }
                 }
             }
