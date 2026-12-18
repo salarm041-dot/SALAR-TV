@@ -2024,21 +2024,6 @@ fun HomePage(channels: List<Channel>, onSelect: (Channel) -> Unit, onAdd: () -> 
     val accents = listOf(Color(0xFF18A7FF), Color(0xFFFFC247), Color(0xFF5D8CFF), Color(0xFFFF9C3D),
         Color(0xFFFFC247), Color(0xFF28C9E8), Color(0xFF9BA9C5), Color(0xFFFF6E9A))
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(17.dp)) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(54.dp).background(
-                androidx.compose.ui.graphics.Brush.linearGradient(listOf(Gold.copy(alpha = .98f), Gold.copy(alpha = .42f), Background)),
-                RoundedCornerShape(16.dp)), contentAlignment = Alignment.Center) {
-                Icon(Icons.Default.LiveTv, null, tint = Background, modifier = Modifier.size(35.dp))
-            }
-            Spacer(Modifier.width(11.dp))
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("SALAR ", color = TextMain, fontSize = 24.sp, fontWeight = FontWeight.Black)
-                    Text("TV", color = gold, fontSize = 24.sp, fontWeight = FontWeight.Black)
-                }
-                Text("تلویزیون، رادیو و سرگرمی آنلاین", color = SecondaryText, fontSize = 11.sp)
-            }
-        }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             listOf("$tvCount شبکه تلویزیونی" to Icons.Default.Tv, "$radioCount ایستگاه رادیویی" to Icons.Default.Radio).forEach { item ->
                 Surface(Modifier.weight(1f), color = Panel, shape = RoundedCornerShape(14.dp),
