@@ -866,7 +866,13 @@ fun SalarTvApp(isInPip: Boolean = false) {
                                 Text("تلویزیون و رادیوی جهان", color = SecondaryText, fontSize = 10.sp)
                             }
                         },
-                        actions = {},
+                        actions = {
+                            if (page == "تلویزیون" || page == "رادیو") {
+                                IconButton(onClick = { page = "افزودن منابع" }) {
+                                    Icon(Icons.Default.AddLink, "افزودن لینک و سرور", tint = Gold)
+                                }
+                            }
+                        },
                         colors = TopAppBarDefaults.topAppBarColors(containerColor = Background)
                     )
                 }
@@ -1973,10 +1979,6 @@ fun HomePage(channels: List<Channel>, onSelect: (Channel) -> Unit, onAdd: () -> 
                     Text("TV", color = gold, fontSize = 24.sp, fontWeight = FontWeight.Black)
                 }
                 Text("تلویزیون، رادیو و سرگرمی آنلاین", color = SecondaryText, fontSize = 11.sp)
-            }
-            Surface(shape = RoundedCornerShape(14.dp), color = Color(0xFF101F36),
-                border = androidx.compose.foundation.BorderStroke(1.dp, gold.copy(alpha = 0.65f))) {
-                IconButton(onClick = onAdd) { Icon(Icons.Default.AddLink, "افزودن لینک و سرور", tint = gold) }
             }
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
