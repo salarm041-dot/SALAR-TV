@@ -1974,6 +1974,10 @@ fun HomePage(channels: List<Channel>, onSelect: (Channel) -> Unit, onAdd: () -> 
                 }
                 Text("تلویزیون، رادیو و سرگرمی آنلاین", color = SecondaryText, fontSize = 11.sp)
             }
+            Surface(shape = RoundedCornerShape(14.dp), color = Color(0xFF101F36),
+                border = androidx.compose.foundation.BorderStroke(1.dp, gold.copy(alpha = 0.65f))) {
+                IconButton(onClick = onAdd) { Icon(Icons.Default.AddLink, "افزودن لینک و سرور", tint = gold) }
+            }
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             listOf("$tvCount شبکه تلویزیونی" to Icons.Default.Tv, "$radioCount ایستگاه رادیویی" to Icons.Default.Radio).forEach { item ->
