@@ -5,6 +5,7 @@ import android.net.Uri
 import android.provider.OpenableColumns
 import android.graphics.BitmapFactory
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.Canvas
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.clip
@@ -36,6 +37,8 @@ import java.time.LocalDateTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import kotlin.math.PI
+import kotlin.math.sin
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -63,6 +66,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -223,73 +227,89 @@ private fun SalarTvLaunch(isInPip: Boolean, content: @Composable () -> Unit) {
             showSplash = false
         } else {
             showSplash = true
-            delay(2300)
+            delay(2600)
             showSplash = false
         }
     }
     if (showSplash) {
-        val splashMotion = rememberInfiniteTransition(label = "salarSplash")
-        val pulse = splashMotion.animateFloat(
-            initialValue = 0.86f,
-            targetValue = 1.12f,
+        val waveMotion = rememberInfiniteTransition(label = "salarSplashWaves")
+        val wavePhase = waveMotion.animateFloat(
+            initialValue = 0f,
+            targetValue = (2.0 * PI).toFloat(),
             animationSpec = infiniteRepeatable(
-                animation = tween(durationMillis = 780),
-                repeatMode = RepeatMode.Reverse
+                animation = tween(durationMillis = 4200),
+                repeatMode = RepeatMode.Restart
             ),
-            label = "logoPulse"
-        )
-        val tilt = splashMotion.animateFloat(
-            initialValue = -5f,
-            targetValue = 5f,
-            animationSpec = infiniteRepeatable(
-                animation = tween(durationMillis = 1500),
-                repeatMode = RepeatMode.Reverse
-            ),
-            label = "logoTilt"
+            label = "wavePhase"
         )
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(Color(0xFF050505)),
-            contentAlignment = Alignment.Center
+                .background(Color(0xFF050505))
         ) {
             Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .align(Alignment.Center)
+                    .padding(bottom = 74.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center
             ) {
                 Image(
                     painter = painterResource(id = R.drawable.ic_salar_tv),
-                    contentDescription = "لوگوی کامل SALAR TV",
+                    contentDescription = "لوگوی اصلی SALAR TV",
                     contentScale = ContentScale.Fit,
                     modifier = Modifier
-                        .size(148.dp)
-                        .padding(9.dp)
-                        .graphicsLayer {
-                            scaleX = pulse.value
-                            scaleY = pulse.value
-                            rotationZ = tilt.value
-                        }
+                        .size(176.dp)
+                        .padding(6.dp)
                 )
-                Spacer(modifier = Modifier.height(22.dp))
-                Text(
-                    text = "SALAR TV",
-                    color = Color(0xFFE2B85F),
-                    fontSize = 29.sp,
-                    fontWeight = FontWeight.Bold
-                )
-                Spacer(modifier = Modifier.height(10.dp))
+                Spacer(modifier = Modifier.height(24.dp))
                 Text(
                     text = "سید سالار موسوی ملکی",
                     color = Color(0xFFF5F1E8),
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.Medium
+                    fontSize = 17.sp,
+                    fontWeight = FontWeight.Medium,
+                    textAlign = TextAlign.Center
                 )
                 Spacer(modifier = Modifier.height(12.dp))
                 Text(
-                    text = "نسخه ۱٫۰",
-                    color = Color(0xFFB9A477),
-                    fontSize = 12.sp
+                    text = "ver : 1.0",
+                    color = Color(0xFFE2B85F),
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Medium
                 )
+            }
+            Canvas(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(112.dp)
+                    .align(Alignment.BottomCenter)
+            ) {
+                val w = size.width
+                val h = size.height
+                val layers = listOf(
+                    Triple(Color(0xFF8C672D).copy(alpha = 0.30f), 0.40f, 0.18f),
+                    Triple(Color(0xFFD6AD62).copy(alpha = 0.48f), 0.30f, 0.52f),
+                    Triple(Color(0xFFF0D18A).copy(alpha = 0.72f), 0.20f, 0.83f)
+                )
+                layers.forEachIndexed { index, layer ->
+                    val path = Path()
+                    val amplitude = h * layer.second
+                    val baseline = h * (0.48f + index * 0.12f)
+                    val phase = wavePhase.value + layer.third * (2.0 * PI).toFloat()
+                    path.moveTo(0f, h)
+                    path.lineTo(0f, baseline + sin(phase.toDouble()).toFloat() * amplitude)
+                    var x = 0f
+                    while (x <= w) {
+                        val angle = (x / w * 2.0 * PI).toFloat() + phase
+                        val y = baseline + sin(angle.toDouble()).toFloat() * amplitude
+                        path.lineTo(x, y)
+                        x += 8f
+                    }
+                    path.lineTo(w, h)
+                    path.close()
+                    drawPath(path = path, color = layer.first)
+                }
             }
         }
     } else {
