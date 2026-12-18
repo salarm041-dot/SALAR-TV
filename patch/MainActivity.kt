@@ -2010,102 +2010,123 @@ fun HomePage(channels: List<Channel>, onSelect: (Channel) -> Unit, onAdd: () -> 
     val radioCount = channels.count { it.kind == "رادیو" }
     val countries = dynamicCountries.distinctBy { it.first }
     val gold = Gold
-    val neonBlue = Gold
-    val quick = listOf(
-        Triple("تلویزیون", "پخش زنده شبکه‌ها", Icons.Default.LiveTv),
-        Triple("رادیو", "ایستگاه‌های رادیویی", Icons.Default.Radio),
-        Triple("شبکه‌های خارجی", "کشورهای جهان", Icons.Default.Public),
-        Triple("زمان‌بندی‌ها", "ضبط خودکار برنامه", Icons.Default.CalendarMonth),
-        Triple("زیارت آنلاین", "پخش حرم‌های مطهر", Icons.Default.AccountBalance),
-        Triple("افزودن منابع", "لینک و فهرست M3U", Icons.Default.AddCircle),
-        Triple("تنظیمات", "شخصی‌سازی برنامه", Icons.Default.Settings),
-        Triple("علاقه‌مندی‌ها", "شبکه‌های منتخب", Icons.Default.Favorite)
-    )
-    val accents = listOf(Color(0xFF18A7FF), Color(0xFFFFC247), Color(0xFF5D8CFF), Color(0xFFFF9C3D),
-        Color(0xFFFFC247), Color(0xFF28C9E8), Color(0xFF9BA9C5), Color(0xFFFF6E9A))
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(17.dp)) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf("$tvCount شبکه تلویزیونی" to Icons.Default.Tv, "$radioCount ایستگاه رادیویی" to Icons.Default.Radio).forEach { item ->
-                Surface(Modifier.weight(1f), color = Panel, shape = RoundedCornerShape(14.dp),
-                    border = androidx.compose.foundation.BorderStroke(1.dp, Gold.copy(alpha = .52f))) {
-                    Row(Modifier.padding(horizontal = 10.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Icon(item.second, null, tint = gold, modifier = Modifier.size(19.dp))
-                        Spacer(Modifier.width(7.dp))
-                        Text(item.first, color = TextMain, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+    val accents = listOf(Color(0xFFFFC247), Color(0xFF32C5E8), Color(0xFF6D9BFF),
+        Color(0xFFFF8B62), Color(0xFFB58BFF), Color(0xFF45CFA2))
+    Column(
+        Modifier.fillMaxSize()
+            .background(androidx.compose.ui.graphics.Brush.verticalGradient(
+                listOf(Color(0xFF101A2B), Color(0xFF080D17), Color(0xFF05080E))))
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 15.dp, vertical = 14.dp),
+        verticalArrangement = Arrangement.spacedBy(17.dp)
+    ) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Card(
+                Modifier.weight(1f).height(166.dp).clickable { onPage("تلویزیون") },
+                shape = RoundedCornerShape(24.dp),
+                colors = CardDefaults.cardColors(containerColor = Color(0xFF132B43)),
+                border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF39B9E8).copy(alpha = .8f))
+            ) {
+                Box(Modifier.fillMaxSize().background(
+                    androidx.compose.ui.graphics.Brush.linearGradient(
+                        listOf(Color(0xFF17466A), Color(0xFF10243A), Color(0xFF0A1423))))) {
+                    Box(Modifier.align(Alignment.TopEnd).size(118.dp).background(
+                        androidx.compose.ui.graphics.Brush.radialGradient(
+                            listOf(Color(0xFF42C9F5).copy(alpha = .28f), Color.Transparent)),
+                        RoundedCornerShape(bottomStart = 118.dp)))
+                    Column(Modifier.fillMaxSize().padding(13.dp),
+                        verticalArrangement = Arrangement.SpaceBetween,
+                        horizontalAlignment = Alignment.Start) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Default.LiveTv, null, tint = Color(0xFF70D9FF), modifier = Modifier.size(43.dp))
+                            Text("$tvCount شبکه", color = Color.White.copy(alpha = .9f), fontSize = 10.sp)
+                        }
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text("تلویزیون", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.ExtraBold)
+                            Text("پخش زنده شبکه‌های تلویزیونی", color = Color(0xFFC7E9F8), fontSize = 10.sp, maxLines = 1)
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text("ورود به تلویزیون", color = Color(0xFF70D9FF), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                Spacer(Modifier.width(4.dp))
+                                Icon(Icons.Default.ArrowBack, null, tint = Color(0xFF70D9FF), modifier = Modifier.size(14.dp))
+                            }
+                        }
+                    }
+                }
+            }
+            Card(
+                Modifier.weight(1f).height(166.dp).clickable { onPage("رادیو") },
+                shape = RoundedCornerShape(24.dp),
+                colors = CardDefaults.cardColors(containerColor = Color(0xFF302516)),
+                border = androidx.compose.foundation.BorderStroke(1.dp, gold.copy(alpha = .85f))
+            ) {
+                Box(Modifier.fillMaxSize().background(
+                    androidx.compose.ui.graphics.Brush.linearGradient(
+                        listOf(Color(0xFF5A421D), Color(0xFF302416), Color(0xFF17130E))))) {
+                    Box(Modifier.align(Alignment.TopEnd).size(118.dp).background(
+                        androidx.compose.ui.graphics.Brush.radialGradient(
+                            listOf(gold.copy(alpha = .3f), Color.Transparent)),
+                        RoundedCornerShape(bottomStart = 118.dp)))
+                    Column(Modifier.fillMaxSize().padding(13.dp),
+                        verticalArrangement = Arrangement.SpaceBetween,
+                        horizontalAlignment = Alignment.Start) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Default.Radio, null, tint = gold, modifier = Modifier.size(43.dp))
+                            Text("$radioCount ایستگاه", color = Color.White.copy(alpha = .9f), fontSize = 10.sp)
+                        }
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text("رادیو", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.ExtraBold)
+                            Text("شنیدن ایستگاه‌های رادیویی", color = Color(0xFFF0DDB8), fontSize = 10.sp, maxLines = 1)
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text("ورود به رادیو", color = gold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                Spacer(Modifier.width(4.dp))
+                                Icon(Icons.Default.ArrowBack, null, tint = gold, modifier = Modifier.size(14.dp))
+                            }
+                        }
                     }
                 }
             }
         }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+
         Card(
             Modifier.fillMaxWidth().clickable { onPage("شبکه‌های شخصی") },
-            colors = CardDefaults.cardColors(containerColor = Panel),
-            shape = RoundedCornerShape(16.dp),
-            border = androidx.compose.foundation.BorderStroke(1.dp, Gold.copy(alpha = .55f))
+            colors = CardDefaults.cardColors(containerColor = Color(0xFF151D2B)),
+            shape = RoundedCornerShape(20.dp),
+            border = androidx.compose.foundation.BorderStroke(1.dp, gold.copy(alpha = .58f))
         ) {
-            Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(Modifier.fillMaxWidth().padding(13.dp), verticalArrangement = Arrangement.spacedBy(11.dp)) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Default.Person, null, tint = Gold, modifier = Modifier.size(25.dp))
+                    Icon(Icons.Default.Person, null, tint = gold, modifier = Modifier.size(27.dp))
                     Spacer(Modifier.width(10.dp))
                     Column(Modifier.weight(1f)) {
                         Text("شبکه‌های شخصی", color = TextMain, fontWeight = FontWeight.Bold, fontSize = 14.sp)
                         Text("مدیریت شبکه‌ها و فهرست‌های اختصاصی", color = SecondaryText, fontSize = 10.sp)
                     }
-                    Text(channels.count { it.collection == "شخصی" }.toString(), color = Gold, fontWeight = FontWeight.Bold)
-                    Icon(Icons.Default.ChevronRight, null, tint = Gold)
+                    Text(channels.count { it.collection == "شخصی" }.toString(), color = gold, fontWeight = FontWeight.Bold)
+                    Icon(Icons.Default.ChevronLeft, null, tint = gold)
                 }
+                androidx.compose.material3.HorizontalDivider(color = gold.copy(alpha = .2f))
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.clickable { onAdd() }.padding(5.dp)) {
-                        Icon(Icons.Default.InsertDriveFile, "افزودن فایل", tint = Gold, modifier = Modifier.size(23.dp))
+                    Column(horizontalAlignment = Alignment.CenterHorizontally,
+                        modifier = Modifier.clickable { onAdd() }.padding(5.dp)) {
+                        Icon(Icons.Default.InsertDriveFile, "افزودن فایل", tint = gold, modifier = Modifier.size(23.dp))
                         Text("فایل", color = SecondaryText, fontSize = 10.sp)
                     }
-                    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.clickable { onAdd() }.padding(5.dp)) {
-                        Icon(Icons.Default.Link, "لینک M3U", tint = Gold, modifier = Modifier.size(23.dp))
+                    Column(horizontalAlignment = Alignment.CenterHorizontally,
+                        modifier = Modifier.clickable { onAdd() }.padding(5.dp)) {
+                        Icon(Icons.Default.Link, "لینک M3U", tint = gold, modifier = Modifier.size(23.dp))
                         Text("لینک M3U", color = SecondaryText, fontSize = 10.sp)
                     }
-                    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.clickable { onAdd() }.padding(5.dp)) {
-                        Icon(Icons.Default.Dns, "سرور", tint = Gold, modifier = Modifier.size(23.dp))
+                    Column(horizontalAlignment = Alignment.CenterHorizontally,
+                        modifier = Modifier.clickable { onAdd() }.padding(5.dp)) {
+                        Icon(Icons.Default.Dns, "سرور", tint = gold, modifier = Modifier.size(23.dp))
                         Text("سرور", color = SecondaryText, fontSize = 10.sp)
                     }
                 }
             }
         }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Text("دسترسی سریع", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.ExtraBold)
-            Text("۸ بخش اصلی", color = gold, fontSize = 10.sp)
-        }
-        quick.chunked(2).forEachIndexed { rowIndex, rowItems ->
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(11.dp)) {
-                rowItems.forEachIndexed { index, item ->
-                    val itemIndex = rowIndex * 2 + index
-                    val accent = accents[itemIndex]
-                    Card(Modifier.weight(1f).height(124.dp).clickable { onPage(if (item.first == "شبکه‌های خارجی") "تلویزیون" else item.first) },
-                        shape = RoundedCornerShape(22.dp),
-                        colors = CardDefaults.cardColors(containerColor = Panel),
-                        border = androidx.compose.foundation.BorderStroke(1.5.dp, accent.copy(alpha = .92f))) {
-                        Box(Modifier.fillMaxSize().background(
-                            androidx.compose.ui.graphics.Brush.linearGradient(listOf(accent.copy(alpha = .26f), Panel, Background)))) {
-                            Box(Modifier.align(Alignment.TopEnd).size(88.dp).background(
-                                androidx.compose.ui.graphics.Brush.radialGradient(listOf(accent.copy(alpha = .28f), Color.Transparent)),
-                                RoundedCornerShape(bottomStart = 88.dp)))
-                            Box(Modifier.fillMaxWidth().height(2.dp).align(Alignment.TopCenter).background(
-                                androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(Color.Transparent, accent.copy(alpha = .95f), Color.Transparent))))
-                            Column(Modifier.fillMaxSize().padding(11.dp), horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.SpaceBetween) {
-                                Box(Modifier.size(52.dp).background(
-                                    androidx.compose.ui.graphics.Brush.radialGradient(listOf(accent.copy(alpha = .42f), Color(0xFF10223D))),
-                                    RoundedCornerShape(16.dp)), contentAlignment = Alignment.Center) {
-                                    Icon(item.third, null, tint = accent, modifier = Modifier.size(34.dp))
-                                }
-                                Text(item.first, color = TextMain, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1)
-                                Text(item.second, color = SecondaryText, fontSize = 9.sp, maxLines = 1)
-                            }
-                        }
-                    }
-                }
-                if (rowItems.size == 1) Spacer(Modifier.weight(1f))
-            }
-        }
+
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Text("انتخاب کشور", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.ExtraBold)
             Text("برای دیدن همه، افقی بکشید  ↔", color = gold, fontSize = 10.sp)
@@ -2135,7 +2156,17 @@ fun HomePage(channels: List<Channel>, onSelect: (Channel) -> Unit, onAdd: () -> 
                     }
                 }
             }
+            Card(Modifier.width(116.dp).height(130.dp).clickable { onMoreDynamicCountries() },
+                shape = RoundedCornerShape(21.dp), colors = CardDefaults.cardColors(containerColor = Panel),
+                border = androidx.compose.foundation.BorderStroke(1.dp, gold.copy(alpha = .6f))) {
+                Column(Modifier.fillMaxSize().padding(9.dp), horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center) {
+                    Icon(Icons.Default.Add, null, tint = gold, modifier = Modifier.size(34.dp))
+                    Text("کشورهای بیشتر", color = TextMain, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                }
+            }
         }
+
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Text("دسته‌بندی موضوعی", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.ExtraBold)
             Text("دسته‌های برنامه", color = gold, fontSize = 10.sp)
@@ -2145,31 +2176,23 @@ fun HomePage(channels: List<Channel>, onSelect: (Channel) -> Unit, onAdd: () -> 
             "موسیقی", "سرگرمی", "مستند", "مد و فشن", "آموزشی"
         )
         subjectCategories.chunked(5).forEach { categoryRow ->
-            Row(
-                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 categoryRow.forEach { category ->
-                    Surface(
-                        onClick = { onPage("تلویزیون") },
-                        color = Panel,
+                    Surface(onClick = { onPage("تلویزیون") }, color = Panel,
                         shape = RoundedCornerShape(13.dp),
-                        border = androidx.compose.foundation.BorderStroke(1.dp, Gold.copy(alpha = .45f))
-                    ) {
-                        Text(
-                            category,
-                            modifier = Modifier.padding(horizontal = 13.dp, vertical = 11.dp),
-                            color = TextMain,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.SemiBold
-                        )
+                        border = androidx.compose.foundation.BorderStroke(1.dp, gold.copy(alpha = .45f))) {
+                        Text(category, modifier = Modifier.padding(horizontal = 13.dp, vertical = 11.dp),
+                            color = TextMain, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                     }
                 }
             }
         }
+
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Text("شبکه‌های منتخب", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-            Text("مشاهده تلویزیون  ←", color = gold, fontSize = 10.sp, modifier = Modifier.clickable { onPage("تلویزیون") })
+            Text("مشاهده تلویزیون  ←", color = gold, fontSize = 10.sp,
+                modifier = Modifier.clickable { onPage("تلویزیون") })
         }
         val featured = channels.filter { it.kind == "تلویزیون" && it.collection != "شخصی" && it.logoUrl.isNotBlank() }.take(8)
         if (featured.isNotEmpty()) {
@@ -2181,15 +2204,14 @@ fun HomePage(channels: List<Channel>, onSelect: (Channel) -> Unit, onAdd: () -> 
                         Column(Modifier.fillMaxWidth().padding(9.dp), horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(7.dp)) {
                             ChannelLogo(channel.logoUrl, channel.kind)
-                            Text(channel.name, color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold, maxLines = 2,
-                                textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                            Text(channel.name, color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold,
+                                maxLines = 2, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                         }
                     }
                 }
             }
         }
     }
-}
 }
 
 private data class CountryArtSpec(val iso: String, val landmark: String, val label: String)
