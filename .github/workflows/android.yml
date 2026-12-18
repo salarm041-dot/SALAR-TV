@@ -334,6 +334,7 @@ jobs:
               folder=root/f"mipmap-{density}"
               folder.mkdir(parents=True,exist_ok=True)
               source.resize((size,size),Image.Resampling.LANCZOS).save(folder/"ic_launcher.png",optimize=True)
+          (root/"mipmap").mkdir(parents=True,exist_ok=True)
           source.resize((256,256),Image.Resampling.LANCZOS).save(root/"mipmap"/"ic_launcher.png",optimize=True)
           foreground=Image.new("RGBA",(432,432),(0,0,0,0))
           art=source.resize((288,288),Image.Resampling.LANCZOS)
