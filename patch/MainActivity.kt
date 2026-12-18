@@ -1999,19 +1999,37 @@ fun HomePage(channels: List<Channel>, onSelect: (Channel) -> Unit, onAdd: () -> 
             }
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-        Card(Modifier.fillMaxWidth().clickable { onPage("شبکه‌های شخصی") },
+        Card(
+            Modifier.fillMaxWidth().clickable { onPage("شبکه‌های شخصی") },
             colors = CardDefaults.cardColors(containerColor = Panel),
             shape = RoundedCornerShape(16.dp),
-            border = androidx.compose.foundation.BorderStroke(1.dp, Gold.copy(alpha = .55f))) {
-            Row(Modifier.fillMaxWidth().padding(13.dp), verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Default.Person, null, tint = Gold, modifier = Modifier.size(25.dp))
-                Spacer(Modifier.width(10.dp))
-                Column(Modifier.weight(1f)) {
-                    Text("شبکه‌های شخصی", color = TextMain, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                    Text("مدیریت لینک‌ها و فهرست‌های اختصاصی شما", color = SecondaryText, fontSize = 10.sp)
+            border = androidx.compose.foundation.BorderStroke(1.dp, Gold.copy(alpha = .55f))
+        ) {
+            Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Default.Person, null, tint = Gold, modifier = Modifier.size(25.dp))
+                    Spacer(Modifier.width(10.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text("شبکه‌های شخصی", color = TextMain, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                        Text("مدیریت شبکه‌ها و فهرست‌های اختصاصی", color = SecondaryText, fontSize = 10.sp)
+                    }
+                    Text(channels.count { it.collection == "شخصی" }.toString(), color = Gold, fontWeight = FontWeight.Bold)
+                    Icon(Icons.Default.ChevronRight, null, tint = Gold)
                 }
-                Text(channels.count { it.collection == "شخصی" }.toString(), color = Gold, fontWeight = FontWeight.Bold)
-                Icon(Icons.Default.ChevronRight, null, tint = Gold)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.clickable { onAdd() }.padding(5.dp)) {
+                        Icon(Icons.Default.InsertDriveFile, "افزودن فایل", tint = Gold, modifier = Modifier.size(23.dp))
+                        Text("فایل", color = SecondaryText, fontSize = 10.sp)
+                    }
+                    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.clickable { onAdd() }.padding(5.dp)) {
+                        Icon(Icons.Default.Link, "لینک M3U", tint = Gold, modifier = Modifier.size(23.dp))
+                        Text("لینک M3U", color = SecondaryText, fontSize = 10.sp)
+                    }
+                    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.clickable { onAdd() }.padding(5.dp)) {
+                        Icon(Icons.Default.Dns, "سرور", tint = Gold, modifier = Modifier.size(23.dp))
+                        Text("سرور", color = SecondaryText, fontSize = 10.sp)
+                    }
+                }
             }
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
@@ -2115,7 +2133,7 @@ fun HomePage(channels: List<Channel>, onSelect: (Channel) -> Unit, onAdd: () -> 
             Text("شبکه‌های منتخب", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
             Text("مشاهده تلویزیون  ←", color = gold, fontSize = 10.sp, modifier = Modifier.clickable { onPage("تلویزیون") })
         }
-        val featured = channels.filter { it.kind == "تلویزیون" && it.logoUrl.isNotBlank() }.take(8)
+        val featured = channels.filter { it.kind == "تلویزیون" && it.collection != "شخصی" && it.logoUrl.isNotBlank() }.take(8)
         if (featured.isNotEmpty()) {
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
                 featured.forEach { channel ->
