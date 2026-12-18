@@ -789,7 +789,7 @@ fun SalarTvApp(isInPip: Boolean = false) {
             val parsed = parseM3u(content)
             require(parsed.isNotEmpty()) { "فایل انتخاب‌شده شبکه قابل‌شناسایی ندارد یا قالب M3U آن معتبر نیست." }
             val existing = channels.map { it.url }.toSet()
-            val fresh = parsed.filter { it.url !in existing }
+            val fresh = parsed.filter { it.url !in existing }.map { it.copy(collection = "شخصی") }
             channels.addAll(fresh)
             saveChannels()
             selectedM3uName = "$displayName • ${fresh.size} شبکه اضافه شد"
@@ -2795,7 +2795,7 @@ fun AddSourcesPage(selectedM3uName: String, onAdd: (Channel) -> Unit, onImport: 
     var country by remember { mutableStateOf("ایران") }
     var kind by remember { mutableStateOf("تلویزیون") }
     var vpnRequired by remember { mutableStateOf(false) }
-    var collection by remember { mutableStateOf("کشور") }
+    var collection by remember { mutableStateOf("شخصی") }
     var busy by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf("") }
     val scope = rememberCoroutineScope()
