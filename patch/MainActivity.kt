@@ -885,9 +885,8 @@ fun SalarTvApp(isInPip: Boolean = false) {
             bottomBar = {
                 if (page != "چندنمایی" && selected == null) {
                     NavigationBar(containerColor = Panel, contentColor = Gold) {
-                        listOf("خانه" to Icons.Default.Home, "تلویزیون" to Icons.Default.Tv,
-                            "رادیو" to Icons.Default.Radio, "علاقه‌مندی‌ها" to Icons.Default.Favorite,
-                            "بیشتر" to Icons.Default.MoreHoriz).forEach { (label, icon) ->
+                        listOf("تنظیمات" to Icons.Default.Settings, "جستجو" to Icons.Default.Search,
+                            "تلویزیون" to Icons.Default.Tv, "رادیو" to Icons.Default.Radio).forEach { (label, icon) ->
                             val shownLabel = navigationLabel(label, appLanguage)
                             NavigationBarItem(
                                 selected = page == label,
@@ -1577,6 +1576,10 @@ fun SalarTvApp(isInPip: Boolean = false) {
                             color = SecondaryText, fontSize = 12.sp)
                     }
                 } else when (page) {
+                    "جستجو" -> ChannelSearchPage(
+                        channels = channels,
+                        onSelect = { selectChannel(it) }
+                    )
                     "افزودن منابع" -> AddSourcesPage(
                         selectedM3uName = selectedM3uName,
                         onAdd = { c -> channels.add(c); saveChannels(); page = "خانه" },
@@ -1938,6 +1941,56 @@ fun ScheduledRecordingsPage(items: List<ScheduledRecording>, onAdd: () -> Unit, 
                         TextButton(onClick = { onCancel(item) }) {
                             Icon(Icons.Default.DeleteOutline, contentDescription = null, tint = MaterialTheme.colorScheme.error)
                             Text("لغو زمان‌بندی", color = MaterialTheme.colorScheme.error)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ChannelSearchPage(channels: List<Channel>, onSelect: (Channel) -> Unit) {
+    var query by remember { mutableStateOf("") }
+    val results = remember(channels, query) {
+        if (query.isBlank()) emptyList()
+        else channels.filter {
+            it.name.contains(query, ignoreCase = true) ||
+                it.country.contains(query, ignoreCase = true) ||
+                it.groupTitle.contains(query, ignoreCase = true)
+        }
+    }
+    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text("جستجوی شبکه‌ها", color = Gold, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+        OutlinedTextField(
+            value = query,
+            onValueChange = { query = it },
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = true,
+            leadingIcon = { Icon(Icons.Default.Search, null, tint = Gold) },
+            placeholder = { Text("نام شبکه، کشور یا دسته‌بندی") }
+        )
+        if (query.isBlank()) {
+            Text("برای جستجو، نام شبکه یا کشور را وارد کنید.", color = SecondaryText, fontSize = 12.sp)
+        } else if (results.isEmpty()) {
+            Text("نتیجه‌ای پیدا نشد.", color = SecondaryText)
+        } else {
+            LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                items(results, key = { it.url }) { channel ->
+                    Card(
+                        Modifier.fillMaxWidth().clickable { onSelect(channel) },
+                        colors = CardDefaults.cardColors(containerColor = Panel),
+                        shape = RoundedCornerShape(13.dp)
+                    ) {
+                        Row(Modifier.fillMaxWidth().padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                            ChannelLogo(channel.logoUrl, channel.kind, 44.dp)
+                            Spacer(Modifier.width(10.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text(channel.name, color = TextMain, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                Text(listOf(channel.country, channel.groupTitle).filter { it.isNotBlank() }.joinToString(" • "),
+                                    color = SecondaryText, fontSize = 10.sp, maxLines = 1)
+                            }
+                            Icon(Icons.Default.PlayCircle, null, tint = Gold)
                         }
                     }
                 }
