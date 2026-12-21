@@ -4134,6 +4134,8 @@ private fun categoryForChannel(channel: Channel): String {
     if ("رادیو فردا" in value || "radio farda" in value) return "شبکه‌های فارسی بین‌المللی"
     val group = channel.groupTitle.lowercase()
         .replace('ي', 'ی').replace('ك', 'ک')
+    // West Azerbaijan provincial stations must never be classified as Republic of Azerbaijan channels.
+    if (listOf("آذربایجان غربی", "مهاباد").any { it in value }) return "شبکه‌های استانی"
     // Official IRIB structure takes precedence over genre keywords:
     // national, provincial and international networks must not be mixed
     // into generic news/sports/entertainment sections.
@@ -4231,6 +4233,8 @@ private fun parseM3u(text: String): List<Channel> {
                 "فرانسه" in meta || "france" in meta || "fr/" in meta -> "فرانسه"
                 "آلمان" in meta || "germany" in meta || "de/" in meta -> "آلمان"
                 "ماهواره" in meta || "satellite" in meta || "خارج از ایران" in meta || "فارسی‌زبان خارج" in meta || "فارسی زبان خارج" in meta -> "ایران"
+                "آذربایجان غربی" in meta || "مهاباد" in meta ||
+                    "شبکه‌های استانی" in meta || "شبکه های استانی" in meta || "استانی" in group -> "ایران"
                 "azerbaijan" in meta || "azərbaycan" in meta || "آذربایجان" in meta || "az/" in meta -> "آذربایجان"
                 "turkey" in meta || "turkiye" in meta || "türkiye" in meta || "ترکیه" in meta || "tr/" in meta -> "ترکیه"
                 "صداوسیما" in meta || "صدا و سیما" in meta ||
