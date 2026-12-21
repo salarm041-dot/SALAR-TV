@@ -462,6 +462,7 @@ fun SalarTvApp(isInPip: Boolean = false) {
     }
     var showAdd by remember { mutableStateOf(false) }
     var showSchedule by remember { mutableStateOf(false) }
+    var scheduleTargetChannel by remember { mutableStateOf<Channel?>(null) }
     var recordingTargetUrl by remember { mutableStateOf(prefs.getString("active_recording_url", "").orEmpty()) }
     var radioRecordingDuration by remember { mutableIntStateOf(prefs.getInt("radio_recording_duration", 60).coerceIn(1, 360)) }
     fun toggleRecordingFor(channel: Channel) {
@@ -1117,7 +1118,7 @@ fun SalarTvApp(isInPip: Boolean = false) {
                                 recordingDurationMinutes = radioRecordingDuration,
                                 onRecordingDurationChange = { radioRecordingDuration = it; prefs.edit().putInt("radio_recording_duration", it).apply() },
                                 onRecordToggle = toggleRecording,
-                                onSchedule = { showSchedule = true },
+                                onSchedule = { scheduleTargetChannel = selected; showSchedule = true },
                                 onOpenRecordings = { page = "ضبط‌ها" }
                             )
                         } else {
@@ -1822,7 +1823,7 @@ fun SalarTvApp(isInPip: Boolean = false) {
                         onAddLink = { page = "افزودن لینک" },
                         onAddServer = { page = "افزودن سرور" },
                         onRecord = { c -> toggleRecordingFor(c) },
-                        onSchedule = { c -> selected = c; showSchedule = true },
+                        onSchedule = { c -> scheduleTargetChannel = c; showSchedule = true },
                         preferences = prefs
                     )
                     "علاقه‌مندی‌ها" -> ChannelList(
@@ -1933,13 +1934,14 @@ fun SalarTvApp(isInPip: Boolean = false) {
     }
 
     if (showSchedule) {
-        var title by remember { mutableStateOf(selected?.name ?: "") }
-        var streamUrl by remember { mutableStateOf(selected?.url ?: "") }
+        val scheduleChannel = scheduleTargetChannel ?: selected
+        var title by remember { mutableStateOf(scheduleChannel?.name ?: "") }
+        var streamUrl by remember { mutableStateOf(scheduleChannel?.url ?: "") }
         var dateTime by remember { mutableStateOf("") }
         var duration by remember { mutableStateOf("60") }
         var scheduleError by remember { mutableStateOf("") }
         AlertDialog(
-            onDismissRequest = { showSchedule = false },
+            onDismissRequest = { showSchedule = false; scheduleTargetChannel = null },
             title = { Text("زمان‌بندی ضبط", color = Gold) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1994,12 +1996,13 @@ fun SalarTvApp(isInPip: Boolean = false) {
                         schedules = (schedules + "\n$title | $dateTime | $minutes دقیقه").trim()
                         prefs.edit().putString("schedules", schedules).apply()
                         showSchedule = false
+                        scheduleTargetChannel = null
                     } catch (e: Exception) {
                         scheduleError = e.message ?: "اطلاعات زمان‌بندی معتبر نیست."
                     }
                 }) { Text("ذخیره", color = Gold) }
             },
-            dismissButton = { TextButton(onClick = { showSchedule = false }) { Text("انصراف") } }
+            dismissButton = { TextButton(onClick = { showSchedule = false; scheduleTargetChannel = null }) { Text("انصراف") } }
         )
     }
 }
