@@ -883,7 +883,7 @@ fun SalarTvApp(isInPip: Boolean = false) {
                 }
             },
             bottomBar = {
-                if (page != "چندنمایی" && selected == null) {
+                if (page != "خانه" && page != "چندنمایی" && selected == null) {
                     NavigationBar(containerColor = Panel, contentColor = Gold) {
                         listOf("تنظیمات" to Icons.Default.Settings, "جستجو" to Icons.Default.Search,
                             "تلویزیون" to Icons.Default.Tv, "رادیو" to Icons.Default.Radio).forEach { (label, icon) ->
@@ -1580,9 +1580,14 @@ fun SalarTvApp(isInPip: Boolean = false) {
                         channels = channels,
                         onSelect = { selectChannel(it) }
                     )
-                    "افزودن منابع" -> AddSourcesPage(
+                    page.takeIf { it == "افزودن منابع" || it == "افزودن لینک" || it == "افزودن سرور" || it == "افزودن فایل" } != null -> AddSourcesPage(
                         selectedM3uName = selectedM3uName,
-                        onAdd = { c -> channels.add(c); saveChannels(); page = "خانه" },
+                        initialMode = when (page) {
+                            "افزودن سرور" -> "xtream"
+                            "افزودن فایل" -> "file"
+                            else -> "url"
+                        },
+                        onAdd = { c -> channels.add(c); saveChannels(); page = "شبکه‌های شخصی" },
                         onImport = { m3uLauncher.launch(arrayOf("*/*")) }
                     )
                     "بیشتر" -> MorePage(
@@ -1722,13 +1727,29 @@ fun SalarTvApp(isInPip: Boolean = false) {
                             onEdit = { editingChannel = it }, onDelete = { c -> channels.removeAll { it.url == c.url }; saveChannels() },
                             onRefresh = { refreshChannels("تلویزیون") }, isRefreshing = isRefreshingChannels, lastRefresh = lastChannelRefresh)
                     }
-                    "شبکه‌های شخصی" -> ChannelList(
-                        channels.filter { it.collection == "شخصی" },
-                        onSelect = { selectChannel(it) },
-                        onFavorite = { c -> toggleFavorite(channels, c, ::saveChannels) },
-                        onEdit = { editingChannel = it },
-                        onDelete = { c -> channels.removeAll { it.url == c.url }; saveChannels() }
-                    )
+                    "شبکه‌های شخصی" -> Column(Modifier.fillMaxSize()) {
+                        Text("مدیریت کانال‌های شخصی", color = Gold, fontSize = 18.sp, fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(bottom = 10.dp))
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                            OutlinedButton(onClick = { page = "افزودن لینک" }, modifier = Modifier.weight(1f)) {
+                                Icon(Icons.Default.Link, null); Spacer(Modifier.width(4.dp)); Text("لینک")
+                            }
+                            OutlinedButton(onClick = { page = "افزودن سرور" }, modifier = Modifier.weight(1f)) {
+                                Icon(Icons.Default.Dns, null); Spacer(Modifier.width(4.dp)); Text("سرور")
+                            }
+                            OutlinedButton(onClick = { page = "افزودن فایل" }, modifier = Modifier.weight(1f)) {
+                                Icon(Icons.Default.FileOpen, null); Spacer(Modifier.width(4.dp)); Text("فایل M3U")
+                            }
+                        }
+                        Spacer(Modifier.height(8.dp))
+                        ChannelList(
+                            channels.filter { it.collection == "شخصی" },
+                            onSelect = { selectChannel(it) },
+                            onFavorite = { c -> toggleFavorite(channels, c, ::saveChannels) },
+                            onEdit = { editingChannel = it },
+                            onDelete = { c -> channels.removeAll { it.url == c.url }; saveChannels() }
+                        )
+                    }
                     "رادیو" -> RadioChannelsPage(
                         channels = channels.filter { it.kind == "رادیو" },
                         selectedChannel = selected,
@@ -2107,23 +2128,7 @@ fun HomePage(channels: List<Channel>, onSelect: (Channel) -> Unit, onAdd: () -> 
                     Icon(Icons.Default.ChevronLeft, null, tint = gold)
                 }
                 androidx.compose.material3.HorizontalDivider(color = gold.copy(alpha = .2f))
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally,
-                        modifier = Modifier.clickable { onAdd() }.padding(5.dp)) {
-                        Icon(Icons.Default.InsertDriveFile, "افزودن فایل", tint = gold, modifier = Modifier.size(23.dp))
-                        Text("فایل", color = SecondaryText, fontSize = 10.sp)
-                    }
-                    Column(horizontalAlignment = Alignment.CenterHorizontally,
-                        modifier = Modifier.clickable { onAdd() }.padding(5.dp)) {
-                        Icon(Icons.Default.Link, "لینک M3U", tint = gold, modifier = Modifier.size(23.dp))
-                        Text("لینک M3U", color = SecondaryText, fontSize = 10.sp)
-                    }
-                    Column(horizontalAlignment = Alignment.CenterHorizontally,
-                        modifier = Modifier.clickable { onAdd() }.padding(5.dp)) {
-                        Icon(Icons.Default.Dns, "سرور", tint = gold, modifier = Modifier.size(23.dp))
-                        Text("سرور", color = SecondaryText, fontSize = 10.sp)
-                    }
-                }
+
             }
         }
 
@@ -2792,8 +2797,8 @@ fun ChannelList(channels: List<Channel>, onSelect: (Channel) -> Unit, onFavorite
 }
 
 @Composable
-fun AddSourcesPage(selectedM3uName: String, onAdd: (Channel) -> Unit, onImport: () -> Unit) {
-    var mode by remember { mutableStateOf("url") }
+fun AddSourcesPage(selectedM3uName: String, initialMode: String = "url", onAdd: (Channel) -> Unit, onImport: () -> Unit) {
+    var mode by remember(initialMode) { mutableStateOf(initialMode) }
     var name by remember { mutableStateOf("") }
     var url by remember { mutableStateOf("") }
     var server by remember { mutableStateOf("") }
