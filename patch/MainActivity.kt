@@ -463,6 +463,7 @@ fun SalarTvApp(isInPip: Boolean = false) {
     var showAdd by remember { mutableStateOf(false) }
     var showSchedule by remember { mutableStateOf(false) }
     var recordingTargetUrl by remember { mutableStateOf(prefs.getString("active_recording_url", "").orEmpty()) }
+    var radioRecordingDuration by remember { mutableIntStateOf(prefs.getInt("radio_recording_duration", 60).coerceIn(1, 360)) }
     fun toggleRecordingFor(channel: Channel) {
         if (recordingTargetUrl == channel.url) {
             context.stopService(Intent(context, HlsRecorderService::class.java))
@@ -472,7 +473,7 @@ fun SalarTvApp(isInPip: Boolean = false) {
         } else {
             if (recordingTargetUrl.isNotBlank()) context.stopService(Intent(context, HlsRecorderService::class.java))
             val recordIntent = Intent(context, HlsRecorderService::class.java).apply {
-                putExtra("name", channel.name); putExtra("url", channel.url); putExtra("duration", 360)
+                putExtra("name", channel.name); putExtra("url", channel.url); putExtra("duration", radioRecordingDuration)
             }
             runCatching {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) context.startForegroundService(recordIntent)
@@ -1103,6 +1104,8 @@ fun SalarTvApp(isInPip: Boolean = false) {
                                 onStop = { player.stop(); selected = null },
                                 onFavorite = { toggleRadioFavorite(selected!!); selected = channels.firstOrNull { it.url == selected!!.url } ?: selected },
                                 isRecording = recordingActive,
+                                recordingDurationMinutes = radioRecordingDuration,
+                                onRecordingDurationChange = { radioRecordingDuration = it; prefs.edit().putInt("radio_recording_duration", it).apply() },
                                 onRecordToggle = toggleRecording,
                                 onSchedule = { showSchedule = true },
                                 onOpenRecordings = { page = "ضبط‌ها" }
@@ -4229,6 +4232,8 @@ fun RadioNowPlayingCard(
     onStop: () -> Unit,
     onFavorite: () -> Unit,
     isRecording: Boolean,
+    recordingDurationMinutes: Int,
+    onRecordingDurationChange: (Int) -> Unit,
     onRecordToggle: () -> Unit,
     onSchedule: () -> Unit,
     onOpenRecordings: () -> Unit
@@ -4321,6 +4326,21 @@ fun RadioNowPlayingCard(
                     Box(contentAlignment = Alignment.Center) {
                         Icon(if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
                             "پخش یا مکث", tint = Color(0xFF101722), modifier = Modifier.size(38.dp))
+                    }
+                }
+            }
+            var durationMenuExpanded by remember { mutableStateOf(false) }
+            Box {
+                TextButton(onClick = { durationMenuExpanded = true }, modifier = Modifier.align(Alignment.Center)) {
+                    Icon(Icons.Default.Timer, null, tint = Gold)
+                    Text("مدت ضبط: $recordingDurationMinutes دقیقه", color = Color.White, fontSize = 11.sp)
+                }
+                DropdownMenu(expanded = durationMenuExpanded, onDismissRequest = { durationMenuExpanded = false }) {
+                    listOf(15, 30, 60, 120, 180, 360).forEach { minutes ->
+                        DropdownMenuItem(
+                            text = { Text("$minutes دقیقه") },
+                            onClick = { onRecordingDurationChange(minutes); durationMenuExpanded = false }
+                        )
                     }
                 }
             }
