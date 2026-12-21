@@ -4242,10 +4242,16 @@ fun RadioNowPlayingCard(
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text("SALAR RADIO", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold,
                     modifier = Modifier.weight(1f))
-                Surface(color = Color(0xFF173B32), shape = RoundedCornerShape(30.dp)) {
-                    Text(if (isPlaying) "● در حال پخش" else "● متوقف / آماده",
-                        color = Color(0xFF7BE0B2), fontSize = 10.sp,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp))
+                Surface(
+                    color = if (isPlaying) Color(0xFF153522) else Color(0xFF3A1919),
+                    shape = RoundedCornerShape(30.dp)
+                ) {
+                    Text(
+                        if (isPlaying) "● در حال پخش" else "● متوقف شد",
+                        color = if (isPlaying) Color(0xFF35D07F) else Color(0xFFE05252),
+                        fontSize = 10.sp,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                    )
                 }
             }
             Box(
