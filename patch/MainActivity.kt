@@ -1036,6 +1036,27 @@ fun SalarTvApp(isInPip: Boolean = false) {
                         var playerMenuExpanded by remember(selected!!.url) { mutableStateOf(false) }
                         var showPlayerFullscreen by remember(selected!!.url) { mutableStateOf(false) }
                         var recordingActive by remember(selected!!.url) { mutableStateOf(false) }
+                        val toggleRecording: () -> Unit = {
+                            if (recordingActive) {
+                                context.stopService(Intent(context, HlsRecorderService::class.java))
+                                recordingActive = false
+                                android.widget.Toast.makeText(context, "درخواست توقف ضبط ارسال شد.", android.widget.Toast.LENGTH_SHORT).show()
+                            } else {
+                                val recordIntent = Intent(context, HlsRecorderService::class.java).apply {
+                                    putExtra("name", selected!!.name)
+                                    putExtra("url", selected!!.url)
+                                    putExtra("duration", 360)
+                                }
+                                runCatching {
+                                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) context.startForegroundService(recordIntent)
+                                    else context.startService(recordIntent)
+                                    recordingActive = true
+                                    android.widget.Toast.makeText(context, "ضبط شبکه آغاز شد.", android.widget.Toast.LENGTH_LONG).show()
+                                }.onFailure {
+                                    android.widget.Toast.makeText(context, "شروع ضبط ممکن نشد: " + (it.message ?: "خطای سرویس"), android.widget.Toast.LENGTH_LONG).show()
+                                }
+                            }
+                        }
                         var playerLandscape by remember(selected!!.url) { mutableStateOf(false) }
                         var showLiveSpeechTranslation by remember { mutableStateOf(prefs.getBoolean("live_speech_translation_enabled", true)) }
                         var liveSpeechSubtitle by remember(selected!!.url) { mutableStateOf("") }
@@ -1068,7 +1089,11 @@ fun SalarTvApp(isInPip: Boolean = false) {
                                 isPlaying = player.isPlaying,
                                 onToggle = { if (player.isPlaying) player.pause() else player.play() },
                                 onStop = { player.stop(); selected = null },
-                                onFavorite = { toggleFavorite(channels, selected!!, ::saveChannels) }
+                                onFavorite = { toggleRadioFavorite(selected!!) },
+                                isRecording = recordingActive,
+                                onRecordToggle = toggleRecording,
+                                onSchedule = { showSchedule = true },
+                                onOpenRecordings = { page = "ضبط‌ها" }
                             )
                         } else {
                         Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f)) {
@@ -1133,28 +1158,7 @@ fun SalarTvApp(isInPip: Boolean = false) {
                                         DropdownMenuItem(
                                             text = { Text(if (recordingActive) "توقف ضبط شبکه" else "شروع ضبط شبکه") },
                                             leadingIcon = { Icon(if (recordingActive) Icons.Default.Stop else Icons.Default.FiberManualRecord, null) },
-                                            onClick = {
-                                                if (recordingActive) {
-                                                    context.stopService(Intent(context, HlsRecorderService::class.java))
-                                                    recordingActive = false
-                                                    android.widget.Toast.makeText(context, "درخواست توقف ضبط ارسال شد.", android.widget.Toast.LENGTH_SHORT).show()
-                                                } else {
-                                                    val recordIntent = Intent(context, HlsRecorderService::class.java).apply {
-                                                        putExtra("name", selected!!.name)
-                                                        putExtra("url", selected!!.url)
-                                                        putExtra("duration", 360)
-                                                    }
-                                                    runCatching {
-                                                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) context.startForegroundService(recordIntent)
-                                                        else context.startService(recordIntent)
-                                                        recordingActive = true
-                                                        android.widget.Toast.makeText(context, "ضبط شبکه آغاز شد.", android.widget.Toast.LENGTH_LONG).show()
-                                                    }.onFailure {
-                                                        android.widget.Toast.makeText(context, "شروع ضبط ممکن نشد: " + (it.message ?: "خطای سرویس"), android.widget.Toast.LENGTH_LONG).show()
-                                                    }
-                                                }
-                                                playerMenuExpanded = false
-                                            }
+                                            onClick = { toggleRecording(); playerMenuExpanded = false }
                                         )
                                         DropdownMenuItem(
                                             text = { Text("زمان‌بندی ضبط همین شبکه") },
@@ -4202,7 +4206,11 @@ fun RadioNowPlayingCard(
     isPlaying: Boolean,
     onToggle: () -> Unit,
     onStop: () -> Unit,
-    onFavorite: () -> Unit
+    onFavorite: () -> Unit,
+    isRecording: Boolean,
+    onRecordToggle: () -> Unit,
+    onSchedule: () -> Unit,
+    onOpenRecordings: () -> Unit
 ) {
     val transition = rememberInfiniteTransition(label = "radio_equalizer")
     val b1 by transition.animateFloat(0.18f, 0.92f, infiniteRepeatable(tween(430), RepeatMode.Reverse), label = "bar1")
@@ -4270,8 +4278,8 @@ fun RadioNowPlayingCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 IconButton(onClick = onFavorite) {
-                    Icon(if (channel.favorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
-                        "علاقه‌مندی", tint = if (channel.favorite) Gold else Color.White)
+                    Icon(if (channel.radioFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
+                        "علاقه‌مندی", tint = if (channel.radioFavorite) Gold else Color.White)
                 }
                 IconButton(onClick = onStop) {
                     Icon(Icons.Default.StopCircle, "توقف", tint = Color.White, modifier = Modifier.size(28.dp))
@@ -4287,6 +4295,22 @@ fun RadioNowPlayingCard(
                         Icon(if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
                             "پخش یا مکث", tint = Color(0xFF101722), modifier = Modifier.size(38.dp))
                     }
+                }
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly,
+                verticalAlignment = Alignment.CenterVertically) {
+                TextButton(onClick = onRecordToggle) {
+                    Icon(if (isRecording) Icons.Default.Stop else Icons.Default.FiberManualRecord, null,
+                        tint = if (isRecording) Color(0xFFE05252) else Gold)
+                    Text(if (isRecording) "توقف ضبط" else "ضبط", color = Color.White, fontSize = 11.sp)
+                }
+                TextButton(onClick = onSchedule) {
+                    Icon(Icons.Default.CalendarMonth, null, tint = Gold)
+                    Text("زمان‌بندی", color = Color.White, fontSize = 11.sp)
+                }
+                TextButton(onClick = onOpenRecordings) {
+                    Icon(Icons.Default.FolderOpen, null, tint = Gold)
+                    Text("ضبط‌ها", color = Color.White, fontSize = 11.sp)
                 }
             }
         }
