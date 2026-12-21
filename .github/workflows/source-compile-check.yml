@@ -1,0 +1,89 @@
+name: SALAR TV Source Compile Check (No APK)
+
+on:
+  push:
+    branches:
+      - review/radio-streams-no-apk
+    paths:
+      - 'patch/**'
+      - '.github/workflows/source-compile-check.yml'
+      - 'SALAR_TV_Source_Download.zip'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: salar-source-compile-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  compile-only:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout review source
+        uses: actions/checkout@v4
+
+      - name: Extract Android project
+        run: |
+          mkdir project
+          unzip -q SALAR_TV_Source_Download.zip -d project
+          SETTINGS=$(find project -name settings.gradle.kts -print -quit)
+          test -n "$SETTINGS"
+          echo "PROJECT_DIR=$(dirname "$SETTINGS")" >> "$GITHUB_ENV"
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Apply reviewed Kotlin sources
+        run: |
+          install -D patch/MainActivity.kt "$PROJECT_DIR/app/src/main/java/com/salar/tv/MainActivity.kt"
+          install -D patch/LiveAudioTranslation.kt "$PROJECT_DIR/app/src/main/java/com/salar/tv/LiveAudioTranslation.kt"
+          install -D patch/HebrewWhisperEngine.kt "$PROJECT_DIR/app/src/main/java/com/salar/tv/HebrewWhisperEngine.kt"
+          install -D patch/HlsRecorderService.kt "$PROJECT_DIR/app/src/main/java/com/salar/tv/HlsRecorderService.kt"
+          install -D patch/RecordingAlarmReceiver.kt "$PROJECT_DIR/app/src/main/java/com/salar/tv/RecordingAlarmReceiver.kt"
+          install -D patch/RecordingBootReceiver.kt "$PROJECT_DIR/app/src/main/java/com/salar/tv/RecordingBootReceiver.kt"
+
+      - name: Configure compile-time dependencies
+        run: |
+          python3 - "$PROJECT_DIR/app/build.gradle.kts" <<'PY'
+          import re, sys
+          from pathlib import Path
+          p = Path(sys.argv[1])
+          source = p.read_text()
+          match = re.search(r'(?m)^dependencies\\s*\\{', source)
+          if not match:
+              raise SystemExit("dependencies block not found")
+          additions = [
+              '    implementation("com.google.mlkit:translate:17.0.3")',
+              '    implementation("com.google.mlkit:language-id:17.0.6")',
+              '    implementation("dev.ffmpegkit-maintained:whisper-android:1.0.0")',
+          ]
+          pos = match.end()
+          for dep in additions:
+              coordinate = dep.split('"')[1]
+              if coordinate not in source:
+                  source = source[:pos] + "\\n" + dep + source[pos:]
+                  pos += len(dep) + 1
+          source, count = re.subn(r'minSdk\\s*=\\s*(\\d+)', lambda m: 'minSdk = ' + str(max(23, int(m.group(1)))), source, count=1)
+          if count != 1:
+              raise SystemExit("minSdk declaration not found")
+          p.write_text(source)
+          PY
+
+      - name: Compile Kotlin only (no APK task)
+        run: gradle -p "$PROJECT_DIR" :app:compileDebugKotlin --no-daemon
