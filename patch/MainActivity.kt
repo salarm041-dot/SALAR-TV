@@ -463,28 +463,41 @@ fun SalarTvApp(isInPip: Boolean = false) {
     var showAdd by remember { mutableStateOf(false) }
     var showSchedule by remember { mutableStateOf(false) }
     var scheduleTargetChannel by remember { mutableStateOf<Channel?>(null) }
-    var recordingTargetUrl by remember { mutableStateOf(prefs.getString("active_recording_url", "").orEmpty()) }
+    var recordingUrls by remember {
+        mutableStateOf(prefs.getStringSet("active_recording_urls", emptySet()).orEmpty().toSet())
+    }
     var radioRecordingDuration by remember { mutableIntStateOf(prefs.getInt("radio_recording_duration", 60).coerceIn(1, 360)) }
     fun toggleRecordingFor(channel: Channel) {
-        if (recordingTargetUrl == channel.url) {
-            context.stopService(Intent(context, HlsRecorderService::class.java))
-            recordingTargetUrl = ""
-            prefs.edit().remove("active_recording_url").apply()
-            android.widget.Toast.makeText(context, "درخواست توقف ضبط ارسال شد.", android.widget.Toast.LENGTH_SHORT).show()
+        val next = recordingUrls.toMutableSet()
+        if (channel.url in next) {
+            val stopIntent = Intent(context, HlsRecorderService::class.java).apply {
+                action = HlsRecorderService.ACTION_STOP_RECORDING
+                putExtra("recording_id", channel.url)
+            }
+            runCatching {
+                context.startService(stopIntent)
+                next.remove(channel.url)
+                recordingUrls = next.toSet()
+                prefs.edit().putStringSet("active_recording_urls", HashSet(next)).apply()
+                android.widget.Toast.makeText(context, "درخواست توقف ضبط ارسال شد.", android.widget.Toast.LENGTH_SHORT).show()
+            }.onFailure {
+                android.widget.Toast.makeText(context, "توقف ضبط ممکن نشد: " + (it.message ?: "خطای سرویس"), android.widget.Toast.LENGTH_LONG).show()
+            }
         } else {
-            if (recordingTargetUrl.isNotBlank()) {
-                context.stopService(Intent(context, HlsRecorderService::class.java))
-                recordingTargetUrl = ""
-                prefs.edit().remove("active_recording_url").apply()
+            if (next.size >= 2) {
+                android.widget.Toast.makeText(context, "حداکثر دو شبکه را می‌توان هم‌زمان ضبط کرد.", android.widget.Toast.LENGTH_LONG).show()
+                return
             }
             val recordIntent = Intent(context, HlsRecorderService::class.java).apply {
-                putExtra("name", channel.name); putExtra("url", channel.url); putExtra("duration", radioRecordingDuration)
+                putExtra("name", channel.name); putExtra("url", channel.url)
+                putExtra("recording_id", channel.url); putExtra("duration", radioRecordingDuration)
             }
             runCatching {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) context.startForegroundService(recordIntent)
                 else context.startService(recordIntent)
-                recordingTargetUrl = channel.url
-                prefs.edit().putString("active_recording_url", channel.url).apply()
+                next.add(channel.url)
+                recordingUrls = next.toSet()
+                prefs.edit().putStringSet("active_recording_urls", HashSet(next)).apply()
                 android.widget.Toast.makeText(context, "ضبط شبکه آغاز شد.", android.widget.Toast.LENGTH_LONG).show()
             }.onFailure {
                 android.widget.Toast.makeText(context, "شروع ضبط ممکن نشد: " + (it.message ?: "خطای سرویس"), android.widget.Toast.LENGTH_LONG).show()
@@ -1079,7 +1092,7 @@ fun SalarTvApp(isInPip: Boolean = false) {
                     } else if (!useExternalPlayer || selected!!.kind == "رادیو") {
                         var playerMenuExpanded by remember(selected!!.url) { mutableStateOf(false) }
                         var showPlayerFullscreen by remember(selected!!.url) { mutableStateOf(false) }
-                        val recordingActive = recordingTargetUrl == selected!!.url
+                        val recordingActive = selected!!.url in recordingUrls
                         val toggleRecording: () -> Unit = { toggleRecordingFor(selected!!) }
                         var playerLandscape by remember(selected!!.url) { mutableStateOf(false) }
                         var showLiveSpeechTranslation by remember { mutableStateOf(prefs.getBoolean("live_speech_translation_enabled", true)) }
