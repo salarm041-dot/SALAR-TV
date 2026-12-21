@@ -4134,6 +4134,9 @@ private fun categoryForChannel(channel: Channel): String {
     if ("رادیو فردا" in value || "radio farda" in value) return "شبکه‌های فارسی بین‌المللی"
     val group = channel.groupTitle.lowercase()
         .replace('ي', 'ی').replace('ك', 'ک')
+    // Xəzər TV in the Republic of Azerbaijan is always general, never news.
+    if (channel.country in listOf("آذربایجان", "جمهوری آذربایجان") &&
+        listOf("خزر", "xəzər", "xezer", "xazar", "khazar").any { it in value }) return "عمومی"
     // West Azerbaijan provincial stations must never be classified as Republic of Azerbaijan channels.
     if (listOf("آذربایجان غربی", "مهاباد").any { it in value }) return "شبکه‌های استانی"
     // Official IRIB structure takes precedence over genre keywords:
@@ -4142,9 +4145,6 @@ private fun categoryForChannel(channel: Channel): String {
     if (listOf("شبکه‌های استانی", "شبکه های استانی", "استانی").any { it in group }) return "شبکه‌های استانی"
     if (listOf("شبکه‌های سراسری", "شبکه های سراسری", "سراسری").any { it in group }) return "شبکه‌های سراسری"
     if (listOf("برون‌مرزی", "برون مرزی", "بین‌الملل", "بین الملل").any { it in group }) return "شبکه‌های برون‌مرزی"
-    // Xəzər TV is a general-entertainment channel in the Republic of Azerbaijan, not a news channel.
-    if (channel.country in listOf("آذربایجان", "جمهوری آذربایجان") &&
-        listOf("خزر", "xəzər", "xezer", "xazar", "khazar").any { it in value }) return "عمومی"
     val nationalNames = listOf(
         "شبکه یک", "شبکه ۱", "شبکه دو", "شبکه ۲", "شبکه سه", "شبکه ۳",
         "شبکه چهار", "شبکه ۴", "شبکه پنج", "شبکه ۵", "شبکه خبر",
