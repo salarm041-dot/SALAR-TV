@@ -4605,8 +4605,8 @@ fun RadioChannelsPage(
                                     }
                                     DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
                                         DropdownMenuItem(
-                                            text = { Text(if (channel.favorite) "حذف از منتخب‌ها" else "افزودن به منتخب‌ها") },
-                                            leadingIcon = { Icon(if (channel.favorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder, null) },
+                                            text = { Text(if (channel.radioFavorite) "حذف از منتخب‌های رادیو" else "افزودن به منتخب‌های رادیو") },
+                                            leadingIcon = { Icon(if (channel.radioFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder, null) },
                                             onClick = { menuExpanded = false; onFavorite(channel) }
                                         )
                                         DropdownMenuItem(
