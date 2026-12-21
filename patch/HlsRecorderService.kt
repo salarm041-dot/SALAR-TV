@@ -34,12 +34,14 @@ class HlsRecorderService : Service() {
         val name = intent?.getStringExtra("name") ?: "SALAR TV"
         val streamUrl = intent?.getStringExtra("url") ?: return START_NOT_STICKY
         val recordingId = intent.getStringExtra("recording_id") ?: streamUrl
-        if (recordingFlags.containsKey(recordingId)) return START_NOT_STICKY
         val durationMinutes = intent.getIntExtra("duration", 60).coerceIn(1, 360)
-        createChannel()
-        startForeground(4102, notification("در حال آماده‌سازی ضبط: $name"))
         val recording = AtomicBoolean(true)
-        synchronized(lock) { recordingFlags[recordingId] = recording }
+        synchronized(lock) {
+            if (recordingFlags.containsKey(recordingId)) return START_NOT_STICKY
+            createChannel()
+            startForeground(4102, notification("در حال آماده‌سازی ضبط: $name"))
+            recordingFlags[recordingId] = recording
+        }
         val worker = Thread {
             val folder = getExternalFilesDir(android.os.Environment.DIRECTORY_MOVIES) ?: filesDir
             val safeName = name.replace(Regex("[^\\p{L}\\p{N}_-]"), "_").take(40)
