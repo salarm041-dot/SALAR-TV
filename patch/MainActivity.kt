@@ -4028,6 +4028,8 @@ private fun provinceForChannel(channel: Channel): String {
 private fun categoryForChannel(channel: Channel): String {
     if (channel.kind == "رادیو") return "رادیو"
     val value = (channel.name + " " + channel.country + " " + channel.groupTitle).lowercase()
+    // Radio Farda's television stream belongs with Persian-language international TV.
+    if ("رادیو فردا" in value || "radio farda" in value) return "شبکه‌های فارسی بین‌المللی"
     val group = channel.groupTitle.lowercase()
         .replace('ي', 'ی').replace('ك', 'ک')
     // Official IRIB structure takes precedence over genre keywords:
@@ -4302,13 +4304,8 @@ fun RadioChannelsPage(
             else -> "بین‌المللی"
         }
     }
-    // Radio Farda and Radio Javan are video/music channels, not audio radio stations.
-    val radioStations = channels.filterNot { channel ->
-        val name = channel.name.lowercase()
-        name.contains("رادیو فردا") || name.contains("رادیو جوان") ||
-            name.contains("radio farda") || name.contains("radio javan")
-    }
-    val filtered = radioStations.filter { (selectedCategory == "همه" || categoryOf(it) == selectedCategory) &&
+    // Keep every audio station, including Radio Farda; television streams are handled by TV categories.
+    val filtered = channels.filter { (selectedCategory == "همه" || categoryOf(it) == selectedCategory) &&
         (it.name.contains(query, true) || it.groupTitle.contains(query, true) || it.country.contains(query, true)) }
     val active = selectedChannel?.takeIf { it.kind == "رادیو" }
     Column(Modifier.fillMaxSize().background(Color(0xFF090A0C)).padding(12.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
