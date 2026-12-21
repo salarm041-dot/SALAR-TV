@@ -122,12 +122,14 @@ class HlsRecorderService : Service() {
                     .putExtra("recording_id", recordingId))
                 val noMoreRecordings = synchronized(lock) {
                     recordingFlags.remove(recordingId)
-                    recordingFlags.isEmpty()
+                    val empty = recordingFlags.isEmpty()
+                    if (empty) {
+                        stopForeground(STOP_FOREGROUND_DETACH)
+                        stopSelf()
+                    }
+                    empty
                 }
-                if (noMoreRecordings) {
-                    stopForeground(STOP_FOREGROUND_DETACH)
-                    stopSelf()
-                } else {
+                if (!noMoreRecordings) {
                     updateNotification("ضبط‌های دیگر همچنان در حال اجرا هستند: " + recordingFlags.size)
                 }
             }
