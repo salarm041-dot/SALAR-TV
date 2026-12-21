@@ -4395,9 +4395,28 @@ fun RadioChannelsPage(
                                 Text(channel.name, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                                 Text(channel.groupTitle.ifBlank { channel.country.ifBlank { "رادیو زنده" } }, color = SecondaryText, fontSize = 10.sp, maxLines = 1)
                             }
-                            IconButton(onClick = { onFavorite(channel) }) {
-                                Icon(if (channel.favorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
-                                    null, tint = if (channel.favorite) Color.Red else MutedText)
+                            Box {
+                                var menuExpanded by remember(channel.url) { mutableStateOf(false) }
+                                IconButton(onClick = { menuExpanded = true }) {
+                                    Icon(Icons.Default.MoreVert, "مدیریت شبکه", tint = cyan)
+                                }
+                                DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
+                                    DropdownMenuItem(
+                                        text = { Text(if (channel.favorite) "حذف از منتخب‌ها" else "افزودن به منتخب‌ها") },
+                                        leadingIcon = { Icon(if (channel.favorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder, null) },
+                                        onClick = { menuExpanded = false; onFavorite(channel) }
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text("ویرایش شبکه") },
+                                        leadingIcon = { Icon(Icons.Default.Edit, null) },
+                                        onClick = { menuExpanded = false; onEdit(channel) }
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text("حذف شبکه") },
+                                        leadingIcon = { Icon(Icons.Default.Delete, null) },
+                                        onClick = { menuExpanded = false; onDelete(channel) }
+                                    )
+                                }
                             }
                             Icon(Icons.Default.PlayCircleFilled, null, tint = cyan, modifier = Modifier.size(24.dp))
                         }
@@ -4419,12 +4438,37 @@ fun RadioChannelsPage(
                                 maxLines = 1, textAlign = TextAlign.Center)
                             Text(channel.groupTitle.ifBlank { channel.country.ifBlank { "رادیو زنده" } },
                                 color = SecondaryText, fontSize = 9.sp, maxLines = 1, textAlign = TextAlign.Center)
-                            Row(verticalAlignment = Alignment.CenterVertically) {
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween) {
                                 IconButton(onClick = { onFavorite(channel) }, modifier = Modifier.size(32.dp)) {
                                     Icon(if (channel.favorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
-                                        null, tint = if (channel.favorite) Color.Red else MutedText, modifier = Modifier.size(17.dp))
+                                        "افزودن به منتخب‌ها", tint = if (channel.favorite) Color.Red else MutedText,
+                                        modifier = Modifier.size(17.dp))
                                 }
                                 Icon(Icons.Default.PlayCircleFilled, null, tint = cyan, modifier = Modifier.size(22.dp))
+                                Box {
+                                    var menuExpanded by remember(channel.url) { mutableStateOf(false) }
+                                    IconButton(onClick = { menuExpanded = true }, modifier = Modifier.size(32.dp)) {
+                                        Icon(Icons.Default.MoreVert, "مدیریت شبکه", tint = cyan)
+                                    }
+                                    DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
+                                        DropdownMenuItem(
+                                            text = { Text(if (channel.favorite) "حذف از منتخب‌ها" else "افزودن به منتخب‌ها") },
+                                            leadingIcon = { Icon(if (channel.favorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder, null) },
+                                            onClick = { menuExpanded = false; onFavorite(channel) }
+                                        )
+                                        DropdownMenuItem(
+                                            text = { Text("ویرایش شبکه") },
+                                            leadingIcon = { Icon(Icons.Default.Edit, null) },
+                                            onClick = { menuExpanded = false; onEdit(channel) }
+                                        )
+                                        DropdownMenuItem(
+                                            text = { Text("حذف شبکه") },
+                                            leadingIcon = { Icon(Icons.Default.Delete, null) },
+                                            onClick = { menuExpanded = false; onDelete(channel) }
+                                        )
+                                    }
+                                }
                             }
                         }
                     }
