@@ -4157,7 +4157,11 @@ private fun parseM3u(text: String): List<Channel> {
                 "israel" in meta || "اسرائیل" in meta || "il/" in meta -> "اسرائیل"
                 else -> "سایر"
             }
-            kind = if ("radio" in meta || "رادیو" in meta) "رادیو" else "تلویزیون"
+            // A station branded "Radio Farda TV" is a television stream, not an audio radio entry.
+            // Explicit TV markers take precedence over the word "radio" in the station name.
+            val isTelevision = listOf(" tv", "tv ", "تلویزیون", "video").any { it in " ${title.lowercase()} " } ||
+                "tvg-id=\\"radiofarda tv" in lower || "radiofardatv" in lower
+            kind = if (!isTelevision && ("radio" in meta || "رادیو" in meta)) "رادیو" else "تلویزیون"
         } else if (line.startsWith("#EXTVLCOPT:", true)) {
             val option = line.substringAfter(":", "")
             val optionName = option.substringBefore("=").trim().lowercase(Locale.ROOT)
