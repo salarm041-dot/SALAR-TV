@@ -5,3 +5,5 @@ Validation refresh after playlist update.
 Retry validation trigger: verify workflow dispatch on radio-only-validation.
 
 Validation trigger refresh: 2026-12-12 after corrected playlist commit 5538de105c5b616801ac8d1cbf0da3cc003bb086.
+
+Validation trigger refresh: 2026-12-21; test Iran International, Radio Farda audio, and Sarcheshmeh.
