@@ -38,6 +38,10 @@ class HlsRecorderService : Service() {
         val recording = AtomicBoolean(true)
         synchronized(lock) {
             if (recordingFlags.containsKey(recordingId)) return START_NOT_STICKY
+            if (recordingFlags.size >= 2) {
+                updateNotification("حداکثر دو ضبط هم‌زمان مجاز است.")
+                return START_NOT_STICKY
+            }
             createChannel()
             startForeground(4102, notification("در حال آماده‌سازی ضبط: $name"))
             recordingFlags[recordingId] = recording
