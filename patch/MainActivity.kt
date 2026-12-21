@@ -174,7 +174,7 @@ private val ChannelStateSaver = Saver<Channel?, String>(
 data class SubtitleChoice(val groupIndex: Int, val trackIndex: Int, val label: String)
 data class VideoQualityChoice(val groupIndex: Int, val trackIndex: Int, val label: String)
 
-data class ScheduledRecording(val name: String, val url: String, val startMillis: Long, val durationMinutes: Int) {
+data class ScheduledRecording(val name: String, val url: String, val startMillis: Long, val durationMinutes: Int, val storage: String = "external") {
     val requestCode: Int get() = (name + url + startMillis).hashCode()
 }
 
@@ -528,7 +528,7 @@ fun SalarTvApp(isInPip: Boolean = false) {
                 for (i in 0 until stored.length()) {
                     val item = stored.getJSONObject(i)
                     add(ScheduledRecording(item.optString("name"), item.optString("url"),
-                        item.optLong("startMillis"), item.optInt("durationMinutes", 60)))
+                        item.optLong("startMillis"), item.optInt("durationMinutes", 60), item.optString("storage", "external")))
                 }
             }
         }
@@ -537,7 +537,7 @@ fun SalarTvApp(isInPip: Boolean = false) {
         val stored = JSONArray()
         scheduledRecordings.forEach { item ->
             stored.put(JSONObject().put("name", item.name).put("url", item.url)
-                .put("startMillis", item.startMillis).put("durationMinutes", item.durationMinutes))
+                .put("startMillis", item.startMillis).put("durationMinutes", item.durationMinutes).put("storage", item.storage))
         }
         prefs.edit().putString("scheduled_recordings", stored.toString()).apply()
     }
@@ -1957,6 +1957,8 @@ fun SalarTvApp(isInPip: Boolean = false) {
         var streamUrl by remember { mutableStateOf(scheduleChannel?.url ?: "") }
         var dateTime by remember { mutableStateOf("") }
         var duration by remember { mutableStateOf("60") }
+        var scheduleStorage by remember { mutableStateOf(radioRecordingStorage) }
+        var scheduleStorageMenuExpanded by remember { mutableStateOf(false) }
         var scheduleError by remember { mutableStateOf("") }
         AlertDialog(
             onDismissRequest = { showSchedule = false; scheduleTargetChannel = null },
@@ -1973,6 +1975,16 @@ fun SalarTvApp(isInPip: Boolean = false) {
                     OutlinedTextField(duration, { duration = it.filter(Char::isDigit).take(3) },
                         label = { Text("مدت ضبط به دقیقه (۱ تا ۳۶۰)") }, singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
+                    Box {
+                        TextButton(onClick = { scheduleStorageMenuExpanded = true }) {
+                            Icon(Icons.Default.Storage, null, tint = Gold)
+                            Text(if (scheduleStorage == "internal") "محل ذخیره: حافظه داخلی" else "محل ذخیره: حافظه خارجی برنامه", color = TextMain)
+                        }
+                        DropdownMenu(expanded = scheduleStorageMenuExpanded, onDismissRequest = { scheduleStorageMenuExpanded = false }) {
+                            DropdownMenuItem(text = { Text("حافظه داخلی برنامه") }, onClick = { scheduleStorage = "internal"; scheduleStorageMenuExpanded = false })
+                            DropdownMenuItem(text = { Text("حافظه خارجی برنامه") }, onClick = { scheduleStorage = "external"; scheduleStorageMenuExpanded = false })
+                        }
+                    }
                     if (scheduleError.isNotBlank()) Text(scheduleError, color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
                     Text("ضبط شبکه‌های HLS و رادیوهای دارای جریان مستقیم HTTP/HTTPS پشتیبانی می‌شود؛ اتصال اینترنت پایدار لازم است.",
                         color = MutedText, fontSize = 11.sp)
@@ -1988,7 +2000,7 @@ fun SalarTvApp(isInPip: Boolean = false) {
                         require(streamUrl.trim().startsWith("https://") || streamUrl.trim().startsWith("http://")) { "لینک معتبر HTTP یا HTTPS وارد کنید." }
                         require(startMillis > System.currentTimeMillis()) { "زمان شروع باید در آینده باشد." }
                         val requestCode = (title + streamUrl + startMillis).hashCode()
-                        val newItem = ScheduledRecording(title.trim(), streamUrl.trim(), startMillis, minutes)
+                        val newItem = ScheduledRecording(title.trim(), streamUrl.trim(), startMillis, minutes, scheduleStorage)
                         require(scheduledRecordings.none { it.requestCode == newItem.requestCode }) {
                             "این ضبط قبلاً زمان‌بندی شده است."
                         }
@@ -1996,6 +2008,8 @@ fun SalarTvApp(isInPip: Boolean = false) {
                             putExtra("name", title.trim())
                             putExtra("url", streamUrl.trim())
                             putExtra("duration", minutes)
+                            putExtra("storage", scheduleStorage)
+                            putExtra("recording_id", streamUrl.trim())
                         }
                         val pending = PendingIntent.getBroadcast(context, requestCode, alarmIntent,
                             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
@@ -2045,6 +2059,7 @@ fun ScheduledRecordingsPage(items: List<ScheduledRecording>, onAdd: () -> Unit, 
                             .format(java.util.Date(item.startMillis)) + "  •  " + item.durationMinutes + " دقیقه",
                             color = SecondaryText, fontSize = 12.sp)
                         Text(item.url, color = MutedText, fontSize = 10.sp, maxLines = 1)
+                        Text(if (item.storage == "internal") "محل ذخیره: حافظه داخلی برنامه" else "محل ذخیره: حافظه خارجی برنامه", color = MutedText, fontSize = 10.sp)
                         TextButton(onClick = { onCancel(item) }) {
                             Icon(Icons.Default.DeleteOutline, contentDescription = null, tint = MaterialTheme.colorScheme.error)
                             Text("لغو زمان‌بندی", color = MaterialTheme.colorScheme.error)
