@@ -46,6 +46,8 @@ class HlsRecorderService : Service() {
             startForeground(4102, notification("در حال آماده‌سازی ضبط: $name"))
             recordingFlags[recordingId] = recording
         }
+        sendBroadcast(Intent(ACTION_RECORDING_STARTED).setPackage(packageName)
+            .putExtra("recording_id", recordingId))
         val worker = Thread {
             val folder = getExternalFilesDir(android.os.Environment.DIRECTORY_MOVIES) ?: filesDir
             val safeName = name.replace(Regex("[^\\p{L}\\p{N}_-]"), "_").take(40)
@@ -161,6 +163,7 @@ class HlsRecorderService : Service() {
 
     companion object {
         const val ACTION_STOP_RECORDING = "com.salar.tv.action.STOP_RECORDING"
+        const val ACTION_RECORDING_STARTED = "com.salar.tv.action.RECORDING_STARTED"
         const val ACTION_RECORDING_FINISHED = "com.salar.tv.action.RECORDING_FINISHED"
     }
 
