@@ -2133,46 +2133,6 @@ fun HomePage(channels: List<Channel>, onSelect: (Channel) -> Unit, onAdd: () -> 
         }
 
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Text("انتخاب کشور", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.ExtraBold)
-            Text("برای دیدن همه، افقی بکشید  ↔", color = gold, fontSize = 10.sp)
-        }
-        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(11.dp)) {
-            countries.forEachIndexed { index, pair ->
-                val (name, flag) = pair
-                val accent = when(name) {
-                    "ایران" -> Color(0xFF31D69A)
-                    "ترکیه" -> Color(0xFFFF6375)
-                    "آذربایجان", "جمهوری آذربایجان" -> Color(0xFF35C9F4)
-                    "اسرائیل" -> Color(0xFF77A9FF)
-                    else -> accents[index % accents.size]
-                }
-                Card(Modifier.width(116.dp).height(130.dp).clickable { onDynamicCountry(name) },
-                    shape = RoundedCornerShape(21.dp),
-                    colors = CardDefaults.cardColors(containerColor = Panel),
-                    border = androidx.compose.foundation.BorderStroke(1.5.dp, accent)) {
-                    Box(Modifier.fillMaxSize().background(
-                        androidx.compose.ui.graphics.Brush.verticalGradient(listOf(accent.copy(alpha = .28f), Panel, Background)))) {
-                        Column(Modifier.fillMaxSize().padding(9.dp), horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.SpaceEvenly) {
-                            CountryArtwork(name = name, accent = accent, compact = true)
-                            Text(name, color = TextMain, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1)
-                            Text("مشاهده شبکه‌ها  ›", color = accent, fontSize = 9.sp)
-                        }
-                    }
-                }
-            }
-            Card(Modifier.width(116.dp).height(130.dp).clickable { onMoreDynamicCountries() },
-                shape = RoundedCornerShape(21.dp), colors = CardDefaults.cardColors(containerColor = Panel),
-                border = androidx.compose.foundation.BorderStroke(1.dp, gold.copy(alpha = .6f))) {
-                Column(Modifier.fillMaxSize().padding(9.dp), horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center) {
-                    Icon(Icons.Default.Add, null, tint = gold, modifier = Modifier.size(34.dp))
-                    Text("کشورهای بیشتر", color = TextMain, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                }
-            }
-        }
-
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Text("دسته‌بندی موضوعی", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.ExtraBold)
             Text("دسته‌های برنامه", color = gold, fontSize = 10.sp)
         }
@@ -2194,25 +2154,50 @@ fun HomePage(channels: List<Channel>, onSelect: (Channel) -> Unit, onAdd: () -> 
             }
         }
 
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Text("شبکه‌های منتخب", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-            Text("مشاهده تلویزیون  ←", color = gold, fontSize = 10.sp,
-                modifier = Modifier.clickable { onPage("تلویزیون") })
-        }
-        val featured = channels.filter { it.kind == "تلویزیون" && it.collection != "شخصی" && it.logoUrl.isNotBlank() }.take(8)
-        if (featured.isNotEmpty()) {
-            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-                featured.forEach { channel ->
-                    Card(Modifier.width(94.dp).clickable { onSelect(channel) }, shape = RoundedCornerShape(15.dp),
-                        colors = CardDefaults.cardColors(containerColor = Color(0xFF101D32)),
-                        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF1C75C9))) {
-                        Column(Modifier.fillMaxWidth().padding(9.dp), horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                            ChannelLogo(channel.logoUrl, channel.kind)
-                            Text(channel.name, color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold,
-                                maxLines = 2, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+        val featured = channels.filter { it.kind == "تلویزیون" && it.favorite && it.collection != "شخصی" }
+        Card(
+            Modifier.fillMaxWidth(),
+            colors = CardDefaults.cardColors(containerColor = Color(0xFF151D2B)),
+            shape = RoundedCornerShape(20.dp),
+            border = androidx.compose.foundation.BorderStroke(1.dp, gold.copy(alpha = .58f))
+        ) {
+            Column(Modifier.fillMaxWidth().padding(13.dp), verticalArrangement = Arrangement.spacedBy(11.dp)) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Default.Star, null, tint = gold, modifier = Modifier.size(25.dp))
+                    Spacer(Modifier.width(9.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text("شبکه‌های منتخب", color = TextMain, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                        Text("شبکه‌هایی که شما به علاقه‌مندی‌ها اضافه کرده‌اید", color = SecondaryText, fontSize = 10.sp)
+                    }
+                    Text(featured.size.toString(), color = gold, fontWeight = FontWeight.Bold)
+                    Icon(Icons.Default.ChevronLeft, null, tint = gold,
+                        modifier = Modifier.clickable { onPage("علاقه‌مندی‌ها") })
+                }
+                androidx.compose.material3.HorizontalDivider(color = gold.copy(alpha = .2f))
+                if (featured.isNotEmpty()) {
+                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                        featured.forEach { channel ->
+                            Card(Modifier.width(94.dp).clickable { onSelect(channel) },
+                                shape = RoundedCornerShape(15.dp),
+                                colors = CardDefaults.cardColors(containerColor = Color(0xFF101D32)),
+                                border = androidx.compose.foundation.BorderStroke(1.dp, gold.copy(alpha = .45f))) {
+                                Column(Modifier.fillMaxWidth().padding(9.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                                    ChannelLogo(channel.logoUrl, channel.kind)
+                                    Text(channel.name, color = Color.White, fontSize = 10.sp,
+                                        fontWeight = FontWeight.Bold, maxLines = 2,
+                                        textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                                }
+                            }
                         }
                     }
+                } else {
+                    Text("هنوز شبکه‌ای انتخاب نکرده‌اید. با زدن علامت ستاره کنار هر شبکه، آن را به این بخش اضافه کنید.",
+                        color = SecondaryText, fontSize = 11.sp, lineHeight = 18.sp)
+                    Text("انتخاب شبکه‌ها  ←", color = gold, fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold, modifier = Modifier.clickable { onPage("تلویزیون") })
                 }
             }
         }
