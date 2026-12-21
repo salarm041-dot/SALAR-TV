@@ -4390,7 +4390,7 @@ fun RadioChannelsPage(
                         }
                     }
                 }
-                if (filtered.isEmpty()) item { item { Text("ایستگاهی با این فیلتر پیدا نشد.", color = SecondaryText) } }
+                if (filtered.isEmpty()) item { Text("ایستگاهی با این فیلتر پیدا نشد.", color = SecondaryText) }
             }
         }
     }
