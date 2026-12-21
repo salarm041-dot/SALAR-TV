@@ -128,8 +128,6 @@ class HlsRecorderService : Service() {
             } finally {
                 recording.set(false)
                 workers.remove(recordingId)
-                sendBroadcast(Intent(ACTION_RECORDING_FINISHED).setPackage(packageName)
-                    .putExtra("recording_id", recordingId))
                 val noMoreRecordings = synchronized(lock) {
                     recordingFlags.remove(recordingId)
                     val empty = recordingFlags.isEmpty()
@@ -139,6 +137,8 @@ class HlsRecorderService : Service() {
                     }
                     empty
                 }
+                sendBroadcast(Intent(ACTION_RECORDING_FINISHED).setPackage(packageName)
+                    .putExtra("recording_id", recordingId))
                 if (!noMoreRecordings) {
                     updateNotification("ضبط‌های دیگر همچنان در حال اجرا هستند: " + recordingFlags.size)
                 }
