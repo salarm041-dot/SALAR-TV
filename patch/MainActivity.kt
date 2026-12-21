@@ -469,13 +469,18 @@ fun SalarTvApp(isInPip: Boolean = false) {
     DisposableEffect(context) {
         val receiver = object : android.content.BroadcastReceiver() {
             override fun onReceive(context: android.content.Context?, intent: Intent?) {
-                val finishedUrl = intent?.getStringExtra("recording_id") ?: return
-                val remaining = recordingUrls.toMutableSet().apply { remove(finishedUrl) }.toSet()
-                recordingUrls = remaining
-                prefs.edit().putStringSet("active_recording_urls", HashSet(remaining)).apply()
+                val recordingId = intent?.getStringExtra("recording_id") ?: return
+                val updated = recordingUrls.toMutableSet()
+                if (intent.action == HlsRecorderService.ACTION_RECORDING_STARTED) updated.add(recordingId)
+                else if (intent.action == HlsRecorderService.ACTION_RECORDING_FINISHED) updated.remove(recordingId)
+                recordingUrls = updated.toSet()
+                prefs.edit().putStringSet("active_recording_urls", HashSet(updated)).apply()
             }
         }
-        val filter = android.content.IntentFilter(HlsRecorderService.ACTION_RECORDING_FINISHED)
+        val filter = android.content.IntentFilter().apply {
+            addAction(HlsRecorderService.ACTION_RECORDING_STARTED)
+            addAction(HlsRecorderService.ACTION_RECORDING_FINISHED)
+        }
         if (Build.VERSION.SDK_INT >= 33) context.registerReceiver(receiver, filter, android.content.Context.RECEIVER_NOT_EXPORTED)
         else context.registerReceiver(receiver, filter)
         onDispose { runCatching { context.unregisterReceiver(receiver) } }
@@ -490,9 +495,6 @@ fun SalarTvApp(isInPip: Boolean = false) {
             }
             runCatching {
                 context.startService(stopIntent)
-                next.remove(channel.url)
-                recordingUrls = next.toSet()
-                prefs.edit().putStringSet("active_recording_urls", HashSet(next)).apply()
                 android.widget.Toast.makeText(context, "درخواست توقف ضبط ارسال شد.", android.widget.Toast.LENGTH_SHORT).show()
             }.onFailure {
                 android.widget.Toast.makeText(context, "توقف ضبط ممکن نشد: " + (it.message ?: "خطای سرویس"), android.widget.Toast.LENGTH_LONG).show()
@@ -509,10 +511,7 @@ fun SalarTvApp(isInPip: Boolean = false) {
             runCatching {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) context.startForegroundService(recordIntent)
                 else context.startService(recordIntent)
-                next.add(channel.url)
-                recordingUrls = next.toSet()
-                prefs.edit().putStringSet("active_recording_urls", HashSet(next)).apply()
-                android.widget.Toast.makeText(context, "ضبط شبکه آغاز شد.", android.widget.Toast.LENGTH_LONG).show()
+                android.widget.Toast.makeText(context, "درخواست آغاز ضبط ارسال شد.", android.widget.Toast.LENGTH_LONG).show()
             }.onFailure {
                 android.widget.Toast.makeText(context, "شروع ضبط ممکن نشد: " + (it.message ?: "خطای سرویس"), android.widget.Toast.LENGTH_LONG).show()
             }
