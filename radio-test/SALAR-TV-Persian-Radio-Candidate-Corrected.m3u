@@ -1,4 +1,8 @@
 #EXTM3U
+#EXTINF:-1 group-title="رادیو فارسی خارج از ایران / بین‌المللی",رادیو سرچشمه (نشانی فعلی HTTP؛ صرفاً جهت آزمون)
+http://sarcheshmeh.icdndhcp.com:18452/stream
+#EXTINF:-1 group-title="رادیو فارسی خارج از ایران / بین‌المللی",رادیو فردا
+https://stream.radiojar.com/cp13r2cpn3quv
 # Persian radio: official IranSeda streams are included only after HLS media-segment validation.
 # Pending replacement sources (old entries removed): رادیو تبریز، اردبیل، آذربایجان غربی، زنجان، سلامت، صبا، آوا
 #EXTINF:-1 group-title="رادیو فارسی خارج از ایران / بین‌المللی",رادیو همراه
@@ -8,7 +12,7 @@ https://stream.zeno.fm/gxdq0awu30duv
 #EXTINF:-1 group-title="رادیو فارسی خارج از ایران / بین‌المللی",رادیو شادی
 https://streamdb6web.securenetsystems.net/cirrusencore/SHADI
 #EXTINF:-1 group-title="رادیو فارسی خارج از ایران / بین‌المللی",رادیو ایران اینترنشنال
-https://stream.radiojar.com/iintl_c
+https://radio.iraninternational.app/iintl_c
 #EXTINF:-1 group-title="رادیو فارسی ایران",رادیو نواهنگ
 https://navairan.com/;stream.nsv
 #EXTINF:-1 group-title="رادیو فارسی ایران",رادیو گو
