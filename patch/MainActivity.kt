@@ -970,7 +970,7 @@ fun SalarTvApp(isInPip: Boolean = false) {
                             }
                         }
                     }
-                    if (selected!!.kind != "وب") {
+                    if (selected!!.kind != "وب" && selected!!.kind != "رادیو") {
                         Text("انتخاب پخش‌کننده", color = Gold, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             FilterChip(selected = !useExternalPlayer, onClick = { useExternalPlayer = false; if (rememberPlayerChoice) prefs.edit().putBoolean("external_player_default", false).apply() },
@@ -1055,7 +1055,7 @@ fun SalarTvApp(isInPip: Boolean = false) {
                         )
                         Text("صفحهٔ پخش رسمی درون برنامه باز می‌شود؛ دکمهٔ تمام‌صفحهٔ ویدئو نیز پشتیبانی می‌شود. دسترسی نهایی به وضعیت پخش منبع و اینترنت بستگی دارد.",
                             color = SecondaryText, fontSize = 11.sp)
-                    } else if (!useExternalPlayer) {
+                    } else if (!useExternalPlayer || selected!!.kind == "رادیو") {
                         var playerMenuExpanded by remember(selected!!.url) { mutableStateOf(false) }
                         var showPlayerFullscreen by remember(selected!!.url) { mutableStateOf(false) }
                         val recordingActive = recordingTargetUrl == selected!!.url
@@ -1787,7 +1787,10 @@ fun SalarTvApp(isInPip: Boolean = false) {
                         onTogglePlay = { if (player.isPlaying) player.pause() else player.play() },
                         onStop = { player.stop(); selected = null },
                         onSelect = { selectChannel(it) },
-                        onFavorite = { c -> toggleRadioFavorite(c) },
+                        onFavorite = { c ->
+                            toggleRadioFavorite(c)
+                            if (selected?.url == c.url) selected = channels.firstOrNull { it.url == c.url } ?: selected
+                        },
                         onEdit = { editingChannel = it },
                         onDelete = { c -> channels.removeAll { it.url == c.url }; saveChannels() },
                         onRefresh = { refreshChannels("رادیو") },
