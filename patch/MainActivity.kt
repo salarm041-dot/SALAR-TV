@@ -462,6 +462,29 @@ fun SalarTvApp(isInPip: Boolean = false) {
     }
     var showAdd by remember { mutableStateOf(false) }
     var showSchedule by remember { mutableStateOf(false) }
+    var recordingTargetUrl by remember { mutableStateOf(prefs.getString("active_recording_url", "").orEmpty()) }
+    fun toggleRecordingFor(channel: Channel) {
+        if (recordingTargetUrl == channel.url) {
+            context.stopService(Intent(context, HlsRecorderService::class.java))
+            recordingTargetUrl = ""
+            prefs.edit().remove("active_recording_url").apply()
+            android.widget.Toast.makeText(context, "درخواست توقف ضبط ارسال شد.", android.widget.Toast.LENGTH_SHORT).show()
+        } else {
+            if (recordingTargetUrl.isNotBlank()) context.stopService(Intent(context, HlsRecorderService::class.java))
+            val recordIntent = Intent(context, HlsRecorderService::class.java).apply {
+                putExtra("name", channel.name); putExtra("url", channel.url); putExtra("duration", 360)
+            }
+            runCatching {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) context.startForegroundService(recordIntent)
+                else context.startService(recordIntent)
+                recordingTargetUrl = channel.url
+                prefs.edit().putString("active_recording_url", channel.url).apply()
+                android.widget.Toast.makeText(context, "ضبط شبکه آغاز شد.", android.widget.Toast.LENGTH_LONG).show()
+            }.onFailure {
+                android.widget.Toast.makeText(context, "شروع ضبط ممکن نشد: " + (it.message ?: "خطای سرویس"), android.widget.Toast.LENGTH_LONG).show()
+            }
+        }
+    }
     var editingChannel by remember { mutableStateOf<Channel?>(null) }
     val scheduledRecordings = remember {
         mutableStateListOf<ScheduledRecording>().apply {
@@ -1035,28 +1058,8 @@ fun SalarTvApp(isInPip: Boolean = false) {
                     } else if (!useExternalPlayer) {
                         var playerMenuExpanded by remember(selected!!.url) { mutableStateOf(false) }
                         var showPlayerFullscreen by remember(selected!!.url) { mutableStateOf(false) }
-                        var recordingActive by remember(selected!!.url) { mutableStateOf(false) }
-                        val toggleRecording: () -> Unit = {
-                            if (recordingActive) {
-                                context.stopService(Intent(context, HlsRecorderService::class.java))
-                                recordingActive = false
-                                android.widget.Toast.makeText(context, "درخواست توقف ضبط ارسال شد.", android.widget.Toast.LENGTH_SHORT).show()
-                            } else {
-                                val recordIntent = Intent(context, HlsRecorderService::class.java).apply {
-                                    putExtra("name", selected!!.name)
-                                    putExtra("url", selected!!.url)
-                                    putExtra("duration", 360)
-                                }
-                                runCatching {
-                                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) context.startForegroundService(recordIntent)
-                                    else context.startService(recordIntent)
-                                    recordingActive = true
-                                    android.widget.Toast.makeText(context, "ضبط شبکه آغاز شد.", android.widget.Toast.LENGTH_LONG).show()
-                                }.onFailure {
-                                    android.widget.Toast.makeText(context, "شروع ضبط ممکن نشد: " + (it.message ?: "خطای سرویس"), android.widget.Toast.LENGTH_LONG).show()
-                                }
-                            }
-                        }
+                        val recordingActive = recordingTargetUrl == selected!!.url
+                        val toggleRecording: () -> Unit = { toggleRecordingFor(selected!!) }
                         var playerLandscape by remember(selected!!.url) { mutableStateOf(false) }
                         var showLiveSpeechTranslation by remember { mutableStateOf(prefs.getBoolean("live_speech_translation_enabled", true)) }
                         var liveSpeechSubtitle by remember(selected!!.url) { mutableStateOf("") }
@@ -1792,6 +1795,8 @@ fun SalarTvApp(isInPip: Boolean = false) {
                         lastRefresh = lastChannelRefresh,
                         onAddLink = { page = "افزودن لینک" },
                         onAddServer = { page = "افزودن سرور" },
+                        onRecord = { c -> toggleRecordingFor(c) },
+                        onSchedule = { c -> selected = c; showSchedule = true },
                         preferences = prefs
                     )
                     "علاقه‌مندی‌ها" -> ChannelList(channels.filter { if (it.kind == "رادیو") it.radioFavorite else it.favorite }, onSelect = { selectChannel(it) },
@@ -4324,13 +4329,14 @@ fun RadioChannelsPage(
     onFavorite: (Channel) -> Unit, onEdit: (Channel) -> Unit, onDelete: (Channel) -> Unit,
     onRefresh: () -> Unit, isRefreshing: Boolean, lastRefresh: String,
     onAddLink: () -> Unit, onAddServer: () -> Unit,
+    onRecord: (Channel) -> Unit, onSchedule: (Channel) -> Unit,
     preferences: android.content.SharedPreferences
 ) {
     var query by remember { mutableStateOf("") }
     var addMenuExpanded by remember { mutableStateOf(false) }
     var selectedCategory by remember { mutableStateOf("همه") }
     var radioDisplayMode by remember { mutableStateOf(preferences.getString("radio_display_mode", "لیستی") ?: "لیستی") }
-    var radioOrder by remember { mutableStateOf(preferences.getString("radio_order", "").orEmpty().split("\\n").filter { it.isNotBlank() }) }
+    var radioOrder by remember { mutableStateOf(preferences.getString("radio_order", "").orEmpty().split("\n").filter { it.isNotBlank() }) }
     val dragThreshold = with(LocalDensity.current) { 42.dp.toPx() }
     val orderedChannels = channels.sortedBy { channel -> radioOrder.indexOf(channel.url).let { if (it < 0) Int.MAX_VALUE else it } }
     fun moveRadioChannel(url: String, direction: Int) {
@@ -4341,7 +4347,7 @@ fun RadioChannelsPage(
             val item = current.removeAt(from)
             current.add(to, item)
             radioOrder = current.map { it.url }
-            preferences.edit().putString("radio_order", radioOrder.joinToString("\\n")).apply()
+            preferences.edit().putString("radio_order", radioOrder.joinToString("\n")).apply()
         }
     }
     val cyan = Color(0xFFD8B56B); val blue = Color(0xFF74664B); val purple = Color(0xFF9A865C)
@@ -4485,6 +4491,46 @@ fun RadioChannelsPage(
                                         text = { Text(if (channel.radioFavorite) "حذف از منتخب‌های رادیو" else "افزودن به منتخب‌های رادیو") },
                                         leadingIcon = { Icon(if (channel.radioFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder, null) },
                                         onClick = { menuExpanded = false; onFavorite(channel) }
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text("ضبط / توقف ضبط این شبکه") },
+                                        leadingIcon = { Icon(Icons.Default.FiberManualRecord, null) },
+                                        onClick = { menuExpanded = false; onRecord(channel) }
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text("زمان‌بندی ضبط") },
+                                        leadingIcon = { Icon(Icons.Default.CalendarMonth, null) },
+                                        onClick = { menuExpanded = false; onSchedule(channel) }
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text("انتقال به بالا") },
+                                        leadingIcon = { Icon(Icons.Default.ArrowUpward, null) },
+                                        onClick = { menuExpanded = false; moveRadioChannel(channel.url, -1) }
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text("انتقال به پایین") },
+                                        leadingIcon = { Icon(Icons.Default.ArrowDownward, null) },
+                                        onClick = { menuExpanded = false; moveRadioChannel(channel.url, 1) }
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text("ضبط / توقف ضبط این شبکه") },
+                                        leadingIcon = { Icon(Icons.Default.FiberManualRecord, null) },
+                                        onClick = { menuExpanded = false; onRecord(channel) }
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text("زمان‌بندی ضبط") },
+                                        leadingIcon = { Icon(Icons.Default.CalendarMonth, null) },
+                                        onClick = { menuExpanded = false; onSchedule(channel) }
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text("انتقال به بالا") },
+                                        leadingIcon = { Icon(Icons.Default.ArrowUpward, null) },
+                                        onClick = { menuExpanded = false; moveRadioChannel(channel.url, -1) }
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text("انتقال به پایین") },
+                                        leadingIcon = { Icon(Icons.Default.ArrowDownward, null) },
+                                        onClick = { menuExpanded = false; moveRadioChannel(channel.url, 1) }
                                     )
                                     DropdownMenuItem(
                                         text = { Text("ویرایش شبکه") },
