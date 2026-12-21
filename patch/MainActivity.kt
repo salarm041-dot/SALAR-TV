@@ -486,6 +486,7 @@ fun SalarTvApp(isInPip: Boolean = false) {
         onDispose { runCatching { context.unregisterReceiver(receiver) } }
     }
     var radioRecordingDuration by remember { mutableIntStateOf(prefs.getInt("radio_recording_duration", 60).coerceIn(1, 360)) }
+    var radioRecordingStorage by remember { mutableStateOf(prefs.getString("radio_recording_storage", "external") ?: "external") }
     fun toggleRecordingFor(channel: Channel) {
         val next = recordingUrls.toMutableSet()
         if (channel.url in next) {
@@ -507,6 +508,7 @@ fun SalarTvApp(isInPip: Boolean = false) {
             val recordIntent = Intent(context, HlsRecorderService::class.java).apply {
                 putExtra("name", channel.name); putExtra("url", channel.url)
                 putExtra("recording_id", channel.url); putExtra("duration", radioRecordingDuration)
+                putExtra("storage", radioRecordingStorage)
             }
             runCatching {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) context.startForegroundService(recordIntent)
@@ -1143,6 +1145,8 @@ fun SalarTvApp(isInPip: Boolean = false) {
                                 isRecording = recordingActive,
                                 recordingDurationMinutes = radioRecordingDuration,
                                 onRecordingDurationChange = { radioRecordingDuration = it; prefs.edit().putInt("radio_recording_duration", it).apply() },
+                                recordingStorage = radioRecordingStorage,
+                                onRecordingStorageChange = { radioRecordingStorage = it; prefs.edit().putString("radio_recording_storage", it).apply() },
                                 onRecordToggle = toggleRecording,
                                 onSchedule = { scheduleTargetChannel = selected; showSchedule = true },
                                 onOpenRecordings = { page = "ضبط‌ها" }
@@ -4258,6 +4262,8 @@ fun RadioNowPlayingCard(
     isRecording: Boolean,
     recordingDurationMinutes: Int,
     onRecordingDurationChange: (Int) -> Unit,
+    recordingStorage: String,
+    onRecordingStorageChange: (String) -> Unit,
     onRecordToggle: () -> Unit,
     onSchedule: () -> Unit,
     onOpenRecordings: () -> Unit
@@ -4366,6 +4372,19 @@ fun RadioNowPlayingCard(
                             onClick = { onRecordingDurationChange(minutes); durationMenuExpanded = false }
                         )
                     }
+                }
+            }
+            var storageMenuExpanded by remember { mutableStateOf(false) }
+            Box {
+                TextButton(onClick = { storageMenuExpanded = true }, modifier = Modifier.align(Alignment.Center)) {
+                    Icon(Icons.Default.Storage, null, tint = Gold)
+                    Text(if (recordingStorage == "internal") "حافظه داخلی" else "حافظه برنامه خارجی", color = Color.White, fontSize = 11.sp)
+                }
+                DropdownMenu(expanded = storageMenuExpanded, onDismissRequest = { storageMenuExpanded = false }) {
+                    DropdownMenuItem(text = { Text("حافظه داخلی برنامه") },
+                        onClick = { onRecordingStorageChange("internal"); storageMenuExpanded = false })
+                    DropdownMenuItem(text = { Text("حافظه خارجی برنامه") },
+                        onClick = { onRecordingStorageChange("external"); storageMenuExpanded = false })
                 }
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly,
