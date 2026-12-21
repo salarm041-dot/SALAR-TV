@@ -165,7 +165,7 @@ private val ChannelStateSaver = Saver<Channel?, String>(
                     val keys = headers.keys()
                     while (keys.hasNext()) { val key = keys.next(); put(key, headers.optString(key)) }
                 },
-                o.optString("collection", "کشور"), o.optBoolean("radioFavorite", false)
+                o.optString("collection", "کشور"), o.optBoolean("radioFavorite", o.optString("kind") == "رادیو" && o.optBoolean("favorite"))
             )
         }.getOrNull()
     }
@@ -345,7 +345,7 @@ fun SalarTvApp(isInPip: Boolean = false) {
                             val storedHeaders = o.optJSONObject("httpHeaders") ?: JSONObject()
                             val keys = storedHeaders.keys()
                             while (keys.hasNext()) { val key = keys.next(); put(key, storedHeaders.optString(key)) }
-                        }, o.optString("collection", "کشور"), o.optBoolean("radioFavorite", false)))
+                        }, o.optString("collection", "کشور"), o.optBoolean("radioFavorite", o.optString("kind") == "رادیو" && o.optBoolean("favorite"))))
                 }
             }
         }
@@ -1795,9 +1795,10 @@ fun SalarTvApp(isInPip: Boolean = false) {
                         }
                         Spacer(Modifier.height(8.dp))
                         ChannelList(
-                            channels.filter { it.collection == "شخصی" },
+                            channels.filter { it.collection == "شخصی" }
+                                .map { if (it.kind == "رادیو") it.copy(favorite = it.radioFavorite) else it },
                             onSelect = { selectChannel(it) },
-                            onFavorite = { c -> toggleFavorite(channels, c, ::saveChannels) },
+                            onFavorite = { c -> if (c.kind == "رادیو") toggleRadioFavorite(c) else toggleFavorite(channels, c, ::saveChannels) },
                             onEdit = { editingChannel = it },
                             onDelete = { c -> channels.removeAll { it.url == c.url }; saveChannels() }
                         )
