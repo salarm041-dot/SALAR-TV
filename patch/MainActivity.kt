@@ -350,11 +350,6 @@ fun SalarTvApp(isInPip: Boolean = false) {
             }
         }
     }
-    fun toggleRadioFavorite(channel: Channel) {
-        val i = channels.indexOfFirst { it.url == channel.url && it.kind == "رادیو" }
-        if (i >= 0) channels[i] = channels[i].copy(radioFavorite = !channels[i].radioFavorite)
-        saveChannels()
-    }
     fun saveChannels() {
         val arr = JSONArray()
         channels.forEach { c ->
@@ -365,6 +360,11 @@ fun SalarTvApp(isInPip: Boolean = false) {
                 .put("collection", c.collection).put("radioFavorite", c.radioFavorite))
         }
         prefs.edit().putString("channels", arr.toString()).apply()
+    }
+    fun toggleRadioFavorite(channel: Channel) {
+        val i = channels.indexOfFirst { it.url == channel.url && it.kind == "رادیو" }
+        if (i >= 0) channels[i] = channels[i].copy(radioFavorite = !channels[i].radioFavorite)
+        saveChannels()
     }
 
     // Enable Persian subtitle translation once for existing installs as well as new installs.
@@ -1092,7 +1092,7 @@ fun SalarTvApp(isInPip: Boolean = false) {
                                 isPlaying = player.isPlaying,
                                 onToggle = { if (player.isPlaying) player.pause() else player.play() },
                                 onStop = { player.stop(); selected = null },
-                                onFavorite = { toggleRadioFavorite(selected!!) },
+                                onFavorite = { toggleRadioFavorite(selected!!); selected = channels.firstOrNull { it.url == selected!!.url } ?: selected },
                                 isRecording = recordingActive,
                                 onRecordToggle = toggleRecording,
                                 onSchedule = { showSchedule = true },
@@ -1799,9 +1799,13 @@ fun SalarTvApp(isInPip: Boolean = false) {
                         onSchedule = { c -> selected = c; showSchedule = true },
                         preferences = prefs
                     )
-                    "علاقه‌مندی‌ها" -> ChannelList(channels.filter { if (it.kind == "رادیو") it.radioFavorite else it.favorite }, onSelect = { selectChannel(it) },
-                        onFavorite = { c -> toggleFavorite(channels, c, ::saveChannels) },
-                        onEdit = { editingChannel = it }, onDelete = { c -> channels.removeAll { it.url == c.url }; saveChannels() })
+                    "علاقه‌مندی‌ها" -> ChannelList(
+                        channels.filter { if (it.kind == "رادیو") it.radioFavorite else it.favorite }
+                            .map { if (it.kind == "رادیو") it.copy(favorite = it.radioFavorite) else it },
+                        onSelect = { selectChannel(it) },
+                        onFavorite = { c -> if (c.kind == "رادیو") toggleRadioFavorite(c) else toggleFavorite(channels, c, ::saveChannels) },
+                        onEdit = { editingChannel = it }, onDelete = { c -> channels.removeAll { it.url == c.url }; saveChannels() }
+                    )
                     else -> if (page.startsWith("عربی:") || page.startsWith("جهان:")) {
                         val group = if (page.startsWith("عربی:")) page.removePrefix("عربی:") else page.removePrefix("جهان:")
                         ChannelList(channels.filter { it.kind == "تلویزیون" && it.country == group },
