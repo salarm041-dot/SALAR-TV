@@ -466,6 +466,20 @@ fun SalarTvApp(isInPip: Boolean = false) {
     var recordingUrls by remember {
         mutableStateOf(prefs.getStringSet("active_recording_urls", emptySet()).orEmpty().toSet())
     }
+    DisposableEffect(context) {
+        val receiver = object : android.content.BroadcastReceiver() {
+            override fun onReceive(context: android.content.Context?, intent: Intent?) {
+                val finishedUrl = intent?.getStringExtra("recording_id") ?: return
+                val remaining = recordingUrls.toMutableSet().apply { remove(finishedUrl) }.toSet()
+                recordingUrls = remaining
+                prefs.edit().putStringSet("active_recording_urls", HashSet(remaining)).apply()
+            }
+        }
+        val filter = android.content.IntentFilter(HlsRecorderService.ACTION_RECORDING_FINISHED)
+        if (Build.VERSION.SDK_INT >= 33) context.registerReceiver(receiver, filter, android.content.Context.RECEIVER_NOT_EXPORTED)
+        else context.registerReceiver(receiver, filter)
+        onDispose { runCatching { context.unregisterReceiver(receiver) } }
+    }
     var radioRecordingDuration by remember { mutableIntStateOf(prefs.getInt("radio_recording_duration", 60).coerceIn(1, 360)) }
     fun toggleRecordingFor(channel: Channel) {
         val next = recordingUrls.toMutableSet()
