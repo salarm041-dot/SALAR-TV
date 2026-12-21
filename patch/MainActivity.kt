@@ -1746,9 +1746,12 @@ fun SalarTvApp(isInPip: Boolean = false) {
                         }
                     )
                     "ضبط‌ها" -> RecordingsPage(
-                        files = (context.getExternalFilesDir(android.os.Environment.DIRECTORY_MOVIES)
-                            ?: context.filesDir).listFiles()?.filter { it.isFile && it.extension.lowercase() in setOf("ts", "mp4", "m4v", "mkv", "mp3", "aac", "ogg", "wav", "m4a", "audio") }
-                            ?.sortedByDescending { it.lastModified() } ?: emptyList(),
+                        files = (
+                            (context.getExternalFilesDir(android.os.Environment.DIRECTORY_MOVIES)?.listFiles()?.toList() ?: emptyList()) +
+                                (context.filesDir.listFiles()?.toList() ?: emptyList())
+                            ).distinctBy { it.absolutePath }
+                            .filter { it.isFile && it.extension.lowercase() in setOf("ts", "mp4", "m4v", "mkv", "mp3", "aac", "ogg", "wav", "m4a", "audio") }
+                            .sortedByDescending { it.lastModified() },
                         onPlay = { file ->
                             useExternalPlayer = false
                             selected = Channel(file.nameWithoutExtension, Uri.fromFile(file).toString(), "ضبط‌شده", "تلویزیون")
