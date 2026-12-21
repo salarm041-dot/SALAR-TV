@@ -47,6 +47,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.horizontalScroll
@@ -68,6 +69,7 @@ import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.platform.LocalConfiguration
@@ -4304,6 +4306,20 @@ fun RadioChannelsPage(
     var addMenuExpanded by remember { mutableStateOf(false) }
     var selectedCategory by remember { mutableStateOf("همه") }
     var radioDisplayMode by remember { mutableStateOf(preferences.getString("radio_display_mode", "لیستی") ?: "لیستی") }
+    var radioOrder by remember { mutableStateOf(preferences.getString("radio_order", "").orEmpty().split("\\n").filter { it.isNotBlank() }) }
+    val dragThreshold = with(LocalDensity.current) { 42.dp.toPx() }
+    val orderedChannels = channels.sortedBy { channel -> radioOrder.indexOf(channel.url).let { if (it < 0) Int.MAX_VALUE else it } }
+    fun moveRadioChannel(url: String, direction: Int) {
+        val current = orderedChannels.toMutableList()
+        val from = current.indexOfFirst { it.url == url }
+        val to = (from + direction).coerceIn(0, current.lastIndex)
+        if (from >= 0 && to != from) {
+            val item = current.removeAt(from)
+            current.add(to, item)
+            radioOrder = current.map { it.url }
+            preferences.edit().putString("radio_order", radioOrder.joinToString("\\n")).apply()
+        }
+    }
     val cyan = Color(0xFFD8B56B); val blue = Color(0xFF74664B); val purple = Color(0xFF9A865C)
     val categories = listOf("همه", "سراسری", "استانی", "بین‌المللی")
     fun categoryOf(c: Channel): String {
@@ -4321,7 +4337,7 @@ fun RadioChannelsPage(
         }
     }
     // Keep every audio station, including Radio Farda; television streams are handled by TV categories.
-    val filtered = channels.filter { (selectedCategory == "همه" || categoryOf(it) == selectedCategory) &&
+    val filtered = orderedChannels.filter { (selectedCategory == "همه" || categoryOf(it) == selectedCategory) &&
         (it.name.contains(query, true) || it.groupTitle.contains(query, true) || it.country.contains(query, true)) }
     val active = selectedChannel?.takeIf { it.kind == "رادیو" }
     Column(Modifier.fillMaxSize().background(Color(0xFF090A0C)).padding(12.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
@@ -4413,7 +4429,19 @@ fun RadioChannelsPage(
         if (radioDisplayMode == "لیستی") {
             LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                 items(filtered, key = { it.url }) { channel ->
-                    Card(Modifier.fillMaxWidth().clickable { onSelect(channel) }, shape = RoundedCornerShape(13.dp),
+                    Card(Modifier.fillMaxWidth().pointerInput(channel.url, radioDisplayMode) {
+                        var accumulated = 0f
+                        detectDragGesturesAfterLongPress(
+                            onDrag = { change, amount ->
+                                change.consume()
+                                accumulated += amount.y
+                                if (kotlin.math.abs(accumulated) >= dragThreshold) {
+                                    moveRadioChannel(channel.url, if (accumulated > 0) 1 else -1)
+                                    accumulated = 0f
+                                }
+                            }
+                        )
+                    }.clickable { onSelect(channel) }, shape = RoundedCornerShape(13.dp),
                         colors = CardDefaults.cardColors(containerColor = if (active?.url == channel.url) Color(0xFF2A241A) else Color(0xFF141414)),
                         border = androidx.compose.foundation.BorderStroke(1.dp, if (active?.url == channel.url) cyan.copy(alpha = 0.8f) else blue.copy(alpha = 0.25f))) {
                         Row(Modifier.fillMaxWidth().padding(horizontal = 9.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -4456,7 +4484,23 @@ fun RadioChannelsPage(
             LazyVerticalGrid(columns = GridCells.Fixed(2), modifier = Modifier.weight(1f),
                 horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 gridItems(filtered, key = { it.url }) { channel ->
-                    Card(Modifier.fillMaxWidth().clickable { onSelect(channel) }, shape = RoundedCornerShape(14.dp),
+                    Card(Modifier.fillMaxWidth().pointerInput(channel.url, radioDisplayMode) {
+                        var accumulatedX = 0f
+                        var accumulatedY = 0f
+                        detectDragGesturesAfterLongPress(
+                            onDrag = { change, amount ->
+                                change.consume()
+                                accumulatedX += amount.x
+                                accumulatedY += amount.y
+                                val dominant = if (kotlin.math.abs(accumulatedX) > kotlin.math.abs(accumulatedY)) accumulatedX else accumulatedY
+                                if (kotlin.math.abs(dominant) >= dragThreshold) {
+                                    moveRadioChannel(channel.url, if (dominant > 0) 1 else -1)
+                                    accumulatedX = 0f
+                                    accumulatedY = 0f
+                                }
+                            }
+                        )
+                    }.clickable { onSelect(channel) }, shape = RoundedCornerShape(14.dp),
                         colors = CardDefaults.cardColors(containerColor = if (active?.url == channel.url) Color(0xFF2A241A) else Color(0xFF141414)),
                         border = androidx.compose.foundation.BorderStroke(1.dp, if (active?.url == channel.url) cyan.copy(alpha = 0.8f) else blue.copy(alpha = 0.25f))) {
                         Column(Modifier.fillMaxWidth().padding(10.dp), horizontalAlignment = Alignment.CenterHorizontally,
