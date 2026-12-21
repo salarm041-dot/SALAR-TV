@@ -4523,26 +4523,6 @@ fun RadioChannelsPage(
                                         onClick = { menuExpanded = false; moveRadioChannel(channel.url, 1) }
                                     )
                                     DropdownMenuItem(
-                                        text = { Text("ضبط / توقف ضبط این شبکه") },
-                                        leadingIcon = { Icon(Icons.Default.FiberManualRecord, null) },
-                                        onClick = { menuExpanded = false; onRecord(channel) }
-                                    )
-                                    DropdownMenuItem(
-                                        text = { Text("زمان‌بندی ضبط") },
-                                        leadingIcon = { Icon(Icons.Default.CalendarMonth, null) },
-                                        onClick = { menuExpanded = false; onSchedule(channel) }
-                                    )
-                                    DropdownMenuItem(
-                                        text = { Text("انتقال به بالا") },
-                                        leadingIcon = { Icon(Icons.Default.ArrowUpward, null) },
-                                        onClick = { menuExpanded = false; moveRadioChannel(channel.url, -1) }
-                                    )
-                                    DropdownMenuItem(
-                                        text = { Text("انتقال به پایین") },
-                                        leadingIcon = { Icon(Icons.Default.ArrowDownward, null) },
-                                        onClick = { menuExpanded = false; moveRadioChannel(channel.url, 1) }
-                                    )
-                                    DropdownMenuItem(
                                         text = { Text("ویرایش شبکه") },
                                         leadingIcon = { Icon(Icons.Default.Edit, null) },
                                         onClick = { menuExpanded = false; onEdit(channel) }
@@ -4608,6 +4588,26 @@ fun RadioChannelsPage(
                                             text = { Text(if (channel.radioFavorite) "حذف از منتخب‌های رادیو" else "افزودن به منتخب‌های رادیو") },
                                             leadingIcon = { Icon(if (channel.radioFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder, null) },
                                             onClick = { menuExpanded = false; onFavorite(channel) }
+                                        )
+                                        DropdownMenuItem(
+                                            text = { Text("ضبط / توقف ضبط این شبکه") },
+                                            leadingIcon = { Icon(Icons.Default.FiberManualRecord, null) },
+                                            onClick = { menuExpanded = false; onRecord(channel) }
+                                        )
+                                        DropdownMenuItem(
+                                            text = { Text("زمان‌بندی ضبط") },
+                                            leadingIcon = { Icon(Icons.Default.CalendarMonth, null) },
+                                            onClick = { menuExpanded = false; onSchedule(channel) }
+                                        )
+                                        DropdownMenuItem(
+                                            text = { Text("انتقال به بالا") },
+                                            leadingIcon = { Icon(Icons.Default.ArrowUpward, null) },
+                                            onClick = { menuExpanded = false; moveRadioChannel(channel.url, -1) }
+                                        )
+                                        DropdownMenuItem(
+                                            text = { Text("انتقال به پایین") },
+                                            leadingIcon = { Icon(Icons.Default.ArrowDownward, null) },
+                                            onClick = { menuExpanded = false; moveRadioChannel(channel.url, 1) }
                                         )
                                         DropdownMenuItem(
                                             text = { Text("ویرایش شبکه") },
