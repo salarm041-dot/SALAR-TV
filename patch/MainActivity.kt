@@ -507,7 +507,8 @@ fun SalarTvApp(isInPip: Boolean = false) {
             }
             val recordIntent = Intent(context, HlsRecorderService::class.java).apply {
                 putExtra("name", channel.name); putExtra("url", channel.url)
-                putExtra("recording_id", channel.url); putExtra("duration", radioRecordingDuration)
+                putExtra("recording_id", channel.url)
+                putExtra("duration", if (channel.kind == "رادیو") radioRecordingDuration else 360)
                 putExtra("storage", radioRecordingStorage)
             }
             runCatching {
