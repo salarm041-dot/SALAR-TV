@@ -65,7 +65,7 @@ jobs:
           from pathlib import Path
           p = Path(sys.argv[1])
           source = p.read_text()
-          match = re.search(r'(?m)^dependencies\\s*\\{', source)
+          match = re.search(r'(?m)^dependencies\s*\{', source)
           if not match:
               raise SystemExit("dependencies block not found")
           additions = [
@@ -77,9 +77,9 @@ jobs:
           for dep in additions:
               coordinate = dep.split('"')[1]
               if coordinate not in source:
-                  source = source[:pos] + "\\n" + dep + source[pos:]
+                  source = source[:pos] + "\n" + dep + source[pos:]
                   pos += len(dep) + 1
-          source, count = re.subn(r'minSdk\\s*=\\s*(\\d+)', lambda m: 'minSdk = ' + str(max(23, int(m.group(1)))), source, count=1)
+          source, count = re.subn(r'minSdk\s*=\s*(\d+)', lambda m: 'minSdk = ' + str(max(23, int(m.group(1)))), source, count=1)
           if count != 1:
               raise SystemExit("minSdk declaration not found")
           p.write_text(source)
