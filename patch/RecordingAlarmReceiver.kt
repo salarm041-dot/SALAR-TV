@@ -12,6 +12,8 @@ class RecordingAlarmReceiver : BroadcastReceiver() {
             putExtra("name", intent.getStringExtra("name") ?: "SALAR TV")
             putExtra("url", url)
             putExtra("duration", intent.getIntExtra("duration", 60))
+            putExtra("storage", intent.getStringExtra("storage") ?: "external")
+            putExtra("recording_id", intent.getStringExtra("recording_id") ?: url)
         }
         ContextCompat.startForegroundService(context, service)
     }
