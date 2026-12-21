@@ -17,17 +17,27 @@ import java.util.concurrent.atomic.AtomicBoolean
 
 class HlsRecorderService : Service() {
     private val lock = Any()
-    private val recordingFlags = ConcurrentHashMap<Int, AtomicBoolean>()
-    private val workers = ConcurrentHashMap<Int, Thread>()
+    private val recordingFlags = ConcurrentHashMap<String, AtomicBoolean>()
+    private val workers = ConcurrentHashMap<String, Thread>()
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (intent?.action == ACTION_STOP_RECORDING) {
+            val recordingId = intent.getStringExtra("recording_id")
+            if (!recordingId.isNullOrBlank()) {
+                recordingFlags[recordingId]?.set(false)
+                workers[recordingId]?.interrupt()
+            }
+            return START_NOT_STICKY
+        }
         val name = intent?.getStringExtra("name") ?: "SALAR TV"
         val streamUrl = intent?.getStringExtra("url") ?: return START_NOT_STICKY
+        val recordingId = intent.getStringExtra("recording_id") ?: streamUrl
+        if (recordingFlags.containsKey(recordingId)) return START_NOT_STICKY
         val durationMinutes = intent.getIntExtra("duration", 60).coerceIn(1, 360)
         createChannel()
         startForeground(4102, notification("در حال آماده‌سازی ضبط: $name"))
         val recording = AtomicBoolean(true)
-        synchronized(lock) { recordingFlags[startId] = recording }
+        synchronized(lock) { recordingFlags[recordingId] = recording }
         val worker = Thread {
             val folder = getExternalFilesDir(android.os.Environment.DIRECTORY_MOVIES) ?: filesDir
             val safeName = name.replace(Regex("[^\\p{L}\\p{N}_-]"), "_").take(40)
@@ -105,20 +115,21 @@ class HlsRecorderService : Service() {
                 updateNotification("خطا در ضبط $name: " + (e.message ?: "اتصال ناموفق"))
             } finally {
                 recording.set(false)
-                workers.remove(startId)
+                workers.remove(recordingId)
                 val noMoreRecordings = synchronized(lock) {
-                    recordingFlags.remove(startId)
+                    recordingFlags.remove(recordingId)
                     recordingFlags.isEmpty()
                 }
                 if (noMoreRecordings) {
-                    if (stopSelfResult(startId)) stopForeground(STOP_FOREGROUND_DETACH)
+                    stopForeground(STOP_FOREGROUND_DETACH)
+                    stopSelf()
                 } else {
                     updateNotification("ضبط‌های دیگر همچنان در حال اجرا هستند: " + recordingFlags.size)
                 }
             }
         }.also {
-            it.name = "SalarTvRecorder-$startId"
-            synchronized(lock) { workers[startId] = it }
+            it.name = "SalarTvRecorder-$recordingId"
+            synchronized(lock) { workers[recordingId] = it }
             it.start()
         }
         return START_NOT_STICKY
@@ -135,6 +146,10 @@ class HlsRecorderService : Service() {
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
+
+    companion object {
+        const val ACTION_STOP_RECORDING = "com.salar.tv.action.STOP_RECORDING"
+    }
 
     private fun openConnection(address: String): HttpURLConnection {
         val connection = URL(address).openConnection() as HttpURLConnection
