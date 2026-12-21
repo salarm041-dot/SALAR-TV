@@ -1648,7 +1648,7 @@ fun SalarTvApp(isInPip: Boolean = false) {
                         channels = channels,
                         onSelect = { selectChannel(it) }
                     )
-                    page.takeIf { it == "افزودن منابع" || it == "افزودن لینک" || it == "افزودن سرور" || it == "افزودن فایل" } != null -> AddSourcesPage(
+                    "افزودن منابع", "افزودن لینک", "افزودن سرور", "افزودن فایل" -> AddSourcesPage(
                         selectedM3uName = selectedM3uName,
                         initialMode = when (page) {
                             "افزودن سرور" -> "xtream"
@@ -4262,7 +4262,7 @@ private fun parseM3u(text: String): List<Channel> {
             // A station branded "Radio Farda TV" is a television stream, not an audio radio entry.
             // Explicit TV markers take precedence over the word "radio" in the station name.
             val isTelevision = listOf(" tv", "tv ", "تلویزیون", "video").any { it in " ${title.lowercase()} " } ||
-                "tvg-id=\\"radiofarda tv" in lower || "radiofardatv" in lower
+                "radiofarda tv" in lower || "radiofardatv" in lower
             kind = if (!isTelevision && ("radio" in meta || "رادیو" in meta)) "رادیو" else "تلویزیون"
         } else if (line.startsWith("#EXTVLCOPT:", true)) {
             val option = line.substringAfter(":", "")
