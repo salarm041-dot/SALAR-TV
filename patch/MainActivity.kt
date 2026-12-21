@@ -768,6 +768,15 @@ fun SalarTvApp(isInPip: Boolean = false) {
             )
             .build()
     }
+    var playerIsPlaying by remember { mutableStateOf(player.isPlaying) }
+    DisposableEffect(player) {
+        val playbackStateListener = object : Player.Listener {
+            override fun onIsPlayingChanged(isPlaying: Boolean) { playerIsPlaying = isPlaying }
+            override fun onPlaybackStateChanged(playbackState: Int) { playerIsPlaying = player.isPlaying }
+        }
+        player.addListener(playbackStateListener)
+        onDispose { player.removeListener(playbackStateListener) }
+    }
     LaunchedEffect(trackSelector, weakInternetMode) {
         // Cap adaptive HLS selection in weak-network mode. This only helps when
         // the stream actually publishes multiple renditions; it cannot invent one.
@@ -1089,7 +1098,7 @@ fun SalarTvApp(isInPip: Boolean = false) {
                         if (selected!!.kind == "رادیو") {
                             RadioNowPlayingCard(
                                 channel = selected!!,
-                                isPlaying = player.isPlaying,
+                                isPlaying = playerIsPlaying,
                                 onToggle = { if (player.isPlaying) player.pause() else player.play() },
                                 onStop = { player.stop(); selected = null },
                                 onFavorite = { toggleRadioFavorite(selected!!); selected = channels.firstOrNull { it.url == selected!!.url } ?: selected },
@@ -1783,7 +1792,7 @@ fun SalarTvApp(isInPip: Boolean = false) {
                     "رادیو" -> RadioChannelsPage(
                         channels = channels.filter { it.kind == "رادیو" },
                         selectedChannel = selected,
-                        isPlaying = selected?.kind == "رادیو" && player.isPlaying,
+                        isPlaying = selected?.kind == "رادیو" && playerIsPlaying,
                         onTogglePlay = { if (player.isPlaying) player.pause() else player.play() },
                         onStop = { player.stop(); selected = null },
                         onSelect = { selectChannel(it) },
