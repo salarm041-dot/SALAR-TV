@@ -643,9 +643,15 @@ fun SalarTvApp(isInPip: Boolean = false) {
                                         logoUrl = latest.logoUrl,
                                         groupTitle = latest.groupTitle,
                                         favorite = current.favorite,
+                                        radioFavorite = current.radioFavorite,
                                         vpnRequired = latest.vpnRequired,
                                         httpHeaders = latest.httpHeaders.ifEmpty { current.httpHeaders }
                                     )
+                                    if (requestedKind == "رادیو" && current.url != latest.url) {
+                                        val storedOrder = prefs.getString("radio_order", "").orEmpty().split("\n")
+                                            .map { if (it == current.url) latest.url else it }
+                                        prefs.edit().putString("radio_order", storedOrder.joinToString("\n")).apply()
+                                    }
                                     updated++
                                 }
                             }
@@ -4383,6 +4389,9 @@ fun RadioChannelsPage(
     var selectedCategory by remember { mutableStateOf("همه") }
     var radioDisplayMode by remember { mutableStateOf(preferences.getString("radio_display_mode", "لیستی") ?: "لیستی") }
     var radioOrder by remember { mutableStateOf(preferences.getString("radio_order", "").orEmpty().split("\n").filter { it.isNotBlank() }) }
+    LaunchedEffect(channels.map { it.url }) {
+        radioOrder = preferences.getString("radio_order", "").orEmpty().split("\n").filter { it.isNotBlank() }
+    }
     val dragThreshold = with(LocalDensity.current) { 42.dp.toPx() }
     val orderedChannels = channels.sortedBy { channel -> radioOrder.indexOf(channel.url).let { if (it < 0) Int.MAX_VALUE else it } }
     fun moveRadioChannel(url: String, direction: Int) {
