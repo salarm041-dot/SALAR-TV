@@ -1051,6 +1051,15 @@ fun SalarTvApp(isInPip: Boolean = false) {
                         var menuDubbingEnabled by remember { mutableStateOf(prefs.getBoolean("live_dubbing_enabled", true)) }
                         var menuSubtitleEnabled by remember { mutableStateOf(prefs.getBoolean("live_subtitle_enabled", true)) }
                         var menuDubbingVoice by remember { mutableStateOf(if (prefs.getString("live_dubbing_voice", "زیر") == "بم" || prefs.getString("live_dubbing_voice", "") == "مرد") "بم" else "زیر") }
+                        if (selected!!.kind == "رادیو") {
+                            RadioNowPlayingCard(
+                                channel = selected!!,
+                                isPlaying = player.isPlaying,
+                                onToggle = { if (player.isPlaying) player.pause() else player.play() },
+                                onStop = { player.stop(); selected = null },
+                                onFavorite = { toggleFavorite(channels, selected!!, ::saveChannels) }
+                            )
+                        } else {
                         Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f)) {
                             AndroidView(
                                 factory = { ctx -> PlayerView(ctx).apply {
@@ -1214,6 +1223,8 @@ fun SalarTvApp(isInPip: Boolean = false) {
                                 }
                             }
                         }
+                        }
+                        if (selected!!.kind != "رادیو") {
                         Row(
                             Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -1255,6 +1266,7 @@ fun SalarTvApp(isInPip: Boolean = false) {
                                 selected = null
                                 page = "چندنمایی"
                             }
+                        }
                         }
                         if (showSubtitleTranslation) {
                             LiveSubtitleTranslationOverlay(
@@ -4163,6 +4175,103 @@ private fun parseM3u(text: String): List<Channel> {
     return result.distinctBy { it.url }
 }
 
+
+@Composable
+fun RadioNowPlayingCard(
+    channel: Channel,
+    isPlaying: Boolean,
+    onToggle: () -> Unit,
+    onStop: () -> Unit,
+    onFavorite: () -> Unit
+) {
+    val transition = rememberInfiniteTransition(label = "radio_equalizer")
+    val b1 by transition.animateFloat(0.18f, 0.92f, infiniteRepeatable(tween(430), RepeatMode.Reverse), label = "bar1")
+    val b2 by transition.animateFloat(0.35f, 0.78f, infiniteRepeatable(tween(610), RepeatMode.Reverse), label = "bar2")
+    val b3 by transition.animateFloat(0.12f, 1.00f, infiniteRepeatable(tween(520), RepeatMode.Reverse), label = "bar3")
+    val b4 by transition.animateFloat(0.28f, 0.83f, infiniteRepeatable(tween(700), RepeatMode.Reverse), label = "bar4")
+    val b5 by transition.animateFloat(0.20f, 0.96f, infiniteRepeatable(tween(480), RepeatMode.Reverse), label = "bar5")
+    val levels = listOf(b1, b2, b3, b4, b5, b3, b2, b4, b1, b5, b2, b3, b4)
+    Card(
+        Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(26.dp),
+        colors = CardDefaults.cardColors(containerColor = Color(0xFF111B2B)),
+        border = androidx.compose.foundation.BorderStroke(1.dp, Gold.copy(alpha = 0.65f))
+    ) {
+        Column(
+            Modifier.fillMaxWidth().background(
+                androidx.compose.ui.graphics.Brush.verticalGradient(
+                    listOf(Color(0xFF1B2A40), Color(0xFF101722), Color(0xFF0B111B))
+                )
+            ).padding(horizontal = 18.dp, vertical = 20.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text("SALAR RADIO", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold,
+                    modifier = Modifier.weight(1f))
+                Surface(color = Color(0xFF173B32), shape = RoundedCornerShape(30.dp)) {
+                    Text(if (isPlaying) "● در حال پخش" else "● متوقف / آماده",
+                        color = Color(0xFF7BE0B2), fontSize = 10.sp,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp))
+                }
+            }
+            Box(
+                Modifier.size(142.dp).background(Color(0xFF202D40), CircleShape)
+                    .border(1.dp, Gold.copy(alpha = 0.55f), CircleShape),
+                contentAlignment = Alignment.Center
+            ) {
+                Box(Modifier.size(122.dp).background(Color(0xFF152236), CircleShape),
+                    contentAlignment = Alignment.Center) {
+                    ChannelLogo(channel.logoUrl, "رادیو", 104.dp)
+                }
+            }
+            Text(channel.name, color = Color.White, fontSize = 20.sp,
+                fontWeight = FontWeight.ExtraBold, maxLines = 1, textAlign = TextAlign.Center)
+            Text(channel.groupTitle.ifBlank { channel.country.ifBlank { "رادیو زنده" } },
+                color = Color(0xFFB8C6D8), fontSize = 11.sp, maxLines = 1)
+            Canvas(Modifier.fillMaxWidth().height(42.dp)) {
+                val barWidth = size.width / (levels.size * 1.8f)
+                levels.forEachIndexed { index, level ->
+                    val h = if (isPlaying) size.height * level else size.height * 0.12f
+                    val x = index * (barWidth * 1.8f) + barWidth * 0.4f
+                    drawRoundRect(
+                        color = Color(0xFFD8B56B).copy(alpha = 0.72f),
+                        topLeft = androidx.compose.ui.geometry.Offset(x, (size.height - h) / 2f),
+                        size = androidx.compose.ui.geometry.Size(barWidth, h),
+                        cornerRadius = androidx.compose.ui.geometry.CornerRadius(barWidth, barWidth)
+                    )
+                }
+            }
+            Text(if (isPlaying) "پخش زنده صوتی" else "برای شنیدن ایستگاه، پخش را بزنید",
+                color = Color(0xFF9EADBF), fontSize = 10.sp)
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                IconButton(onClick = onFavorite) {
+                    Icon(if (channel.favorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
+                        "علاقه‌مندی", tint = if (channel.favorite) Gold else Color.White)
+                }
+                IconButton(onClick = onStop) {
+                    Icon(Icons.Default.StopCircle, "توقف", tint = Color.White, modifier = Modifier.size(28.dp))
+                }
+                Surface(
+                    onClick = onToggle,
+                    shape = CircleShape,
+                    color = Color(0xFFB18A43),
+                    border = androidx.compose.foundation.BorderStroke(2.dp, Color(0xFFF0D18B)),
+                    modifier = Modifier.padding(horizontal = 14.dp).size(66.dp)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
+                            "پخش یا مکث", tint = Color(0xFF101722), modifier = Modifier.size(38.dp))
+                    }
+                }
+            }
+        }
+    }
+}
 
 @Composable
 fun RadioChannelsPage(
