@@ -1844,13 +1844,29 @@ fun SalarTvApp(isInPip: Boolean = false) {
                         onSchedule = { c -> scheduleTargetChannel = c; showSchedule = true },
                         preferences = prefs
                     )
-                    "علاقه‌مندی‌ها" -> ChannelList(
-                        channels.filter { if (it.kind == "رادیو") it.radioFavorite else it.favorite }
-                            .map { if (it.kind == "رادیو") it.copy(favorite = it.radioFavorite) else it },
-                        onSelect = { selectChannel(it) },
-                        onFavorite = { c -> if (c.kind == "رادیو") toggleRadioFavorite(c) else toggleFavorite(channels, c, ::saveChannels) },
-                        onEdit = { editingChannel = it }, onDelete = { c -> channels.removeAll { it.url == c.url }; saveChannels() }
-                    )
+                    "علاقه‌مندی‌ها" -> {
+                        var favoritesKind by remember { mutableStateOf("تلویزیون") }
+                        val favoriteChannels = channels.filter {
+                            if (favoritesKind == "رادیو") it.kind == "رادیو" && it.radioFavorite
+                            else it.kind != "رادیو" && it.favorite
+                        }.map { if (it.kind == "رادیو") it.copy(favorite = it.radioFavorite) else it }
+                        Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                            Text("شبکه‌های منتخب", color = Gold, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                FilterChip(selected = favoritesKind == "تلویزیون", onClick = { favoritesKind = "تلویزیون" },
+                                    label = { Text("منتخب‌های تلویزیون") }, leadingIcon = { Icon(Icons.Default.Tv, null) })
+                                FilterChip(selected = favoritesKind == "رادیو", onClick = { favoritesKind = "رادیو" },
+                                    label = { Text("منتخب‌های رادیو") }, leadingIcon = { Icon(Icons.Default.Radio, null) })
+                            }
+                            ChannelList(
+                                favoriteChannels,
+                                onSelect = { selectChannel(it) },
+                                onFavorite = { c -> if (c.kind == "رادیو") toggleRadioFavorite(c) else toggleFavorite(channels, c, ::saveChannels) },
+                                onEdit = { editingChannel = it },
+                                onDelete = { c -> channels.removeAll { it.url == c.url }; saveChannels() }
+                            )
+                        }
+                    }
                     else -> if (page.startsWith("عربی:") || page.startsWith("جهان:")) {
                         val group = if (page.startsWith("عربی:")) page.removePrefix("عربی:") else page.removePrefix("جهان:")
                         ChannelList(channels.filter { it.kind == "تلویزیون" && it.country == group },
@@ -4447,14 +4463,22 @@ fun RadioChannelsPage(
     val dragThreshold = with(LocalDensity.current) { 42.dp.toPx() }
     val orderedChannels = channels.sortedBy { channel -> radioOrder.indexOf(channel.url).let { if (it < 0) Int.MAX_VALUE else it } }
     fun moveRadioChannel(url: String, direction: Int) {
-        val current = orderedChannels.toMutableList()
+        // Read the latest persisted order for every drag step; pointerInput can outlive
+        // a recomposition, so a captured orderedChannels list would otherwise go stale.
+        val latestOrder = preferences.getString("radio_order", "").orEmpty()
+            .split("\n").filter { it.isNotBlank() }
+        val current = channels.sortedBy { channel ->
+            latestOrder.indexOf(channel.url).let { if (it < 0) Int.MAX_VALUE else it }
+        }.toMutableList()
         val from = current.indexOfFirst { it.url == url }
+        if (from < 0 || current.isEmpty()) return
         val to = (from + direction).coerceIn(0, current.lastIndex)
-        if (from >= 0 && to != from) {
+        if (to != from) {
             val item = current.removeAt(from)
             current.add(to, item)
-            radioOrder = current.map { it.url }
-            preferences.edit().putString("radio_order", radioOrder.joinToString("\n")).apply()
+            val updatedOrder = current.map { it.url }
+            radioOrder = updatedOrder
+            preferences.edit().putString("radio_order", updatedOrder.joinToString("\n")).apply()
         }
     }
     val cyan = Color(0xFFD8B56B); val blue = Color(0xFF74664B); val purple = Color(0xFF9A865C)
