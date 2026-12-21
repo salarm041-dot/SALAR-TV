@@ -2154,50 +2154,96 @@ fun HomePage(channels: List<Channel>, onSelect: (Channel) -> Unit, onAdd: () -> 
             }
         }
 
-        val featured = channels.filter { it.kind == "تلویزیون" && it.favorite && it.collection != "شخصی" }
+        val featuredTv = channels.filter { it.kind == "تلویزیون" && it.favorite && it.collection != "شخصی" }
+        val featuredRadio = channels.filter { it.kind == "رادیو" && it.favorite && it.collection != "شخصی" }
         Card(
             Modifier.fillMaxWidth(),
             colors = CardDefaults.cardColors(containerColor = Color(0xFF151D2B)),
             shape = RoundedCornerShape(20.dp),
             border = androidx.compose.foundation.BorderStroke(1.dp, gold.copy(alpha = .58f))
         ) {
-            Column(Modifier.fillMaxWidth().padding(13.dp), verticalArrangement = Arrangement.spacedBy(11.dp)) {
+            Column(Modifier.fillMaxWidth().padding(13.dp), verticalArrangement = Arrangement.spacedBy(13.dp)) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Default.Star, null, tint = gold, modifier = Modifier.size(25.dp))
                     Spacer(Modifier.width(9.dp))
                     Column(Modifier.weight(1f)) {
                         Text("شبکه‌های منتخب", color = TextMain, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                        Text("شبکه‌هایی که شما به علاقه‌مندی‌ها اضافه کرده‌اید", color = SecondaryText, fontSize = 10.sp)
+                        Text("فهرست جداگانه شبکه‌های تلویزیونی و رادیویی موردعلاقه شما", color = SecondaryText, fontSize = 10.sp)
                     }
-                    Text(featured.size.toString(), color = gold, fontWeight = FontWeight.Bold)
-                    Icon(Icons.Default.ChevronLeft, null, tint = gold,
-                        modifier = Modifier.clickable { onPage("علاقه‌مندی‌ها") })
+                    Text((featuredTv.size + featuredRadio.size).toString(), color = gold, fontWeight = FontWeight.Bold)
                 }
                 androidx.compose.material3.HorizontalDivider(color = gold.copy(alpha = .2f))
-                if (featured.isNotEmpty()) {
-                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-                        featured.forEach { channel ->
-                            Card(Modifier.width(94.dp).clickable { onSelect(channel) },
-                                shape = RoundedCornerShape(15.dp),
-                                colors = CardDefaults.cardColors(containerColor = Color(0xFF101D32)),
-                                border = androidx.compose.foundation.BorderStroke(1.dp, gold.copy(alpha = .45f))) {
-                                Column(Modifier.fillMaxWidth().padding(9.dp),
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                    verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                                    ChannelLogo(channel.logoUrl, channel.kind)
-                                    Text(channel.name, color = Color.White, fontSize = 10.sp,
-                                        fontWeight = FontWeight.Bold, maxLines = 2,
-                                        textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+
+                Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Default.Tv, null, tint = gold, modifier = Modifier.size(19.dp))
+                        Spacer(Modifier.width(7.dp))
+                        Text("شبکه‌های تلویزیونی", color = TextMain, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                        Spacer(Modifier.weight(1f))
+                        Text(featuredTv.size.toString(), color = gold, fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                        Text("  ›", color = gold, modifier = Modifier.clickable { onPage("تلویزیون") })
+                    }
+                    if (featuredTv.isNotEmpty()) {
+                        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                            featuredTv.forEach { channel ->
+                                Card(Modifier.width(94.dp).clickable { onSelect(channel) },
+                                    shape = RoundedCornerShape(15.dp),
+                                    colors = CardDefaults.cardColors(containerColor = Color(0xFF101D32)),
+                                    border = androidx.compose.foundation.BorderStroke(1.dp, gold.copy(alpha = .45f))) {
+                                    Column(Modifier.fillMaxWidth().padding(9.dp),
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                                        ChannelLogo(channel.logoUrl, channel.kind)
+                                        Text(channel.name, color = Color.White, fontSize = 10.sp,
+                                            fontWeight = FontWeight.Bold, maxLines = 2,
+                                            textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                                    }
                                 }
                             }
                         }
+                    } else {
+                        Text("هنوز شبکه تلویزیونی انتخاب نکرده‌اید. با زدن ستاره کنار شبکه، آن را به این بخش اضافه کنید.",
+                            color = SecondaryText, fontSize = 10.sp, lineHeight = 17.sp,
+                            modifier = Modifier.clickable { onPage("تلویزیون") })
                     }
-                } else {
-                    Text("هنوز شبکه‌ای انتخاب نکرده‌اید. با زدن علامت ستاره کنار هر شبکه، آن را به این بخش اضافه کنید.",
-                        color = SecondaryText, fontSize = 11.sp, lineHeight = 18.sp)
-                    Text("انتخاب شبکه‌ها  ←", color = gold, fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold, modifier = Modifier.clickable { onPage("تلویزیون") })
+                }
+
+                androidx.compose.material3.HorizontalDivider(color = gold.copy(alpha = .16f))
+
+                Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Default.Radio, null, tint = gold, modifier = Modifier.size(19.dp))
+                        Spacer(Modifier.width(7.dp))
+                        Text("شبکه‌های رادیویی", color = TextMain, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                        Spacer(Modifier.weight(1f))
+                        Text(featuredRadio.size.toString(), color = gold, fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                        Text("  ›", color = gold, modifier = Modifier.clickable { onPage("رادیو") })
+                    }
+                    if (featuredRadio.isNotEmpty()) {
+                        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                            featuredRadio.forEach { channel ->
+                                Card(Modifier.width(94.dp).clickable { onSelect(channel) },
+                                    shape = RoundedCornerShape(15.dp),
+                                    colors = CardDefaults.cardColors(containerColor = Color(0xFF101D32)),
+                                    border = androidx.compose.foundation.BorderStroke(1.dp, gold.copy(alpha = .45f))) {
+                                    Column(Modifier.fillMaxWidth().padding(9.dp),
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                                        ChannelLogo(channel.logoUrl, channel.kind)
+                                        Text(channel.name, color = Color.White, fontSize = 10.sp,
+                                            fontWeight = FontWeight.Bold, maxLines = 2,
+                                            textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                                    }
+                                }
+                            }
+                        }
+                    } else {
+                        Text("هنوز شبکه رادیویی انتخاب نکرده‌اید. با زدن ستاره کنار رادیو، آن را به این بخش اضافه کنید.",
+                            color = SecondaryText, fontSize = 10.sp, lineHeight = 17.sp,
+                            modifier = Modifier.clickable { onPage("رادیو") })
+                    }
                 }
             }
         }
