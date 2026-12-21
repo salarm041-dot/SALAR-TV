@@ -1421,23 +1421,7 @@ fun SalarTvApp(isInPip: Boolean = false) {
                                                     text = { Text(if (recordingActive) "توقف ضبط شبکه" else "شروع ضبط شبکه") },
                                                     leadingIcon = { Icon(if (recordingActive) Icons.Default.Stop else Icons.Default.FiberManualRecord, null) },
                                                     onClick = {
-                                                        if (recordingActive) {
-                                                            context.stopService(Intent(context, HlsRecorderService::class.java))
-                                                            recordingActive = false
-                                                        } else {
-                                                            val intent = Intent(context, HlsRecorderService::class.java).apply {
-                                                                putExtra("name", selected!!.name)
-                                                                putExtra("url", selected!!.url)
-                                                                putExtra("duration", 360)
-                                                            }
-                                                            runCatching {
-                                                                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) context.startForegroundService(intent)
-                                                                else context.startService(intent)
-                                                                recordingActive = true
-                                                            }.onFailure {
-                                                                android.widget.Toast.makeText(context, "شروع ضبط ممکن نشد: " + (it.message ?: "خطا"), android.widget.Toast.LENGTH_LONG).show()
-                                                            }
-                                                        }
+                                                        toggleRecording()
                                                         playerMenuExpanded = false
                                                     }
                                                 )
