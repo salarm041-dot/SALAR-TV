@@ -1777,7 +1777,9 @@ fun SalarTvApp(isInPip: Boolean = false) {
                         onDelete = { c -> channels.removeAll { it.url == c.url }; saveChannels() },
                         onRefresh = { refreshChannels("رادیو") },
                         isRefreshing = isRefreshingChannels,
-                        lastRefresh = lastChannelRefresh
+                        lastRefresh = lastChannelRefresh,
+                        onAddLink = { page = "افزودن لینک" },
+                        onAddServer = { page = "افزودن سرور" }
                     )
                     "علاقه‌مندی‌ها" -> ChannelList(channels.filter { it.favorite }, onSelect = { selectChannel(it) },
                         onFavorite = { c -> toggleFavorite(channels, c, ::saveChannels) },
@@ -4287,9 +4289,11 @@ fun RadioChannelsPage(
     channels: List<Channel>, selectedChannel: Channel?, isPlaying: Boolean,
     onTogglePlay: () -> Unit, onStop: () -> Unit, onSelect: (Channel) -> Unit,
     onFavorite: (Channel) -> Unit, onEdit: (Channel) -> Unit, onDelete: (Channel) -> Unit,
-    onRefresh: () -> Unit, isRefreshing: Boolean, lastRefresh: String
+    onRefresh: () -> Unit, isRefreshing: Boolean, lastRefresh: String,
+    onAddLink: () -> Unit, onAddServer: () -> Unit
 ) {
     var query by remember { mutableStateOf("") }
+    var addMenuExpanded by remember { mutableStateOf(false) }
     var selectedCategory by remember { mutableStateOf("همه") }
     var radioDisplayMode by rememberSaveable { mutableStateOf("لیستی") }
     val cyan = Color(0xFFD8B56B); val blue = Color(0xFF74664B); val purple = Color(0xFF9A865C)
@@ -4314,8 +4318,28 @@ fun RadioChannelsPage(
     val active = selectedChannel?.takeIf { it.kind == "رادیو" }
     Column(Modifier.fillMaxSize().background(Color(0xFF090A0C)).padding(12.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) { Text("SALAR TV  •  رادیو زنده", color = cyan, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold); Text("پخش زنده ایستگاه‌های رادیویی", color = SecondaryText, fontSize = 10.sp) }
-            IconButton(onClick = onRefresh, enabled = !isRefreshing) { if (isRefreshing) CircularProgressIndicator(Modifier.size(20.dp), color = cyan) else Icon(Icons.Default.Refresh, "به‌روزرسانی", tint = cyan) }
+            Column(Modifier.weight(1f)) { Text("SALAR TV  •  رادیو زنده", color = cyan, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold); Text("پخش ایستگاه‌های رادیویی", color = SecondaryText, fontSize = 10.sp) }
+            Box {
+                IconButton(onClick = { addMenuExpanded = true }) {
+                    Icon(Icons.Default.AddCircle, "افزودن شبکه", tint = cyan)
+                }
+                DropdownMenu(expanded = addMenuExpanded, onDismissRequest = { addMenuExpanded = false }) {
+                    DropdownMenuItem(
+                        text = { Text("افزودن لینک مستقیم") },
+                        leadingIcon = { Icon(Icons.Default.Link, null) },
+                        onClick = { addMenuExpanded = false; onAddLink() }
+                    )
+                    DropdownMenuItem(
+                        text = { Text("افزودن از طریق سرور") },
+                        leadingIcon = { Icon(Icons.Default.Dns, null) },
+                        onClick = { addMenuExpanded = false; onAddServer() }
+                    )
+                }
+            }
+            IconButton(onClick = onRefresh, enabled = !isRefreshing) {
+                if (isRefreshing) CircularProgressIndicator(Modifier.size(20.dp), color = cyan)
+                else Icon(Icons.Default.Refresh, "به‌روزرسانی", tint = cyan)
+            }
         }
         Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(22.dp), colors = CardDefaults.cardColors(containerColor = Color(0xFF151515)), border = androidx.compose.foundation.BorderStroke(1.dp, cyan.copy(alpha = 0.42f))) {
             Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
