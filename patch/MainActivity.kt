@@ -4349,17 +4349,37 @@ fun RadioChannelsPage(
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                         Text(active?.name ?: "رادیو ایران", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1)
                         Text(active?.groupTitle?.ifBlank { "شبکه سراسری" } ?: "یک ایستگاه را انتخاب کنید", color = Color(0xFFB8C8E8), fontSize = 12.sp)
-                        Text(if (active != null && isPlaying) "● در حال پخش زنده" else "● آمادهٔ پخش", color = Color(0xFF35E98A), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        val playingStatus = active != null && isPlaying
+                        Text(
+                            if (playingStatus) "● در حال پخش" else "● متوقف شد",
+                            color = if (playingStatus) Color(0xFF35D07F) else Color(0xFFE05252),
+                            fontSize = 11.sp, fontWeight = FontWeight.Bold
+                        )
                     }
-                    Surface(shape = RoundedCornerShape(7.dp), color = Color(0xFF342B1C), border = androidx.compose.foundation.BorderStroke(1.dp, cyan.copy(alpha = 0.5f))) {
-                        Text("زنده", modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp), color = cyan, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    Surface(
+                        shape = RoundedCornerShape(7.dp),
+                        color = if (active != null && isPlaying) Color(0xFF153522) else Color(0xFF3A1919),
+                        border = androidx.compose.foundation.BorderStroke(
+                            1.dp, if (active != null && isPlaying) Color(0xFF35D07F) else Color(0xFFE05252)
+                        )
+                    ) {
+                        Text(
+                            if (active != null && isPlaying) "در حال پخش" else "متوقف شد",
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                            color = if (active != null && isPlaying) Color(0xFF35D07F) else Color(0xFFE05252),
+                            fontSize = 11.sp, fontWeight = FontWeight.Bold
+                        )
                     }
                 }
 
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text(if (active != null && isPlaying) "پخش صوتی زنده" else "برای شنیدن، ایستگاه را انتخاب کنید", color = SecondaryText, fontSize = 11.sp)
+                    Text(
+                        if (active != null && isPlaying) "خروجی صوتی فعال است" else "پخش صدا متوقف است",
+                        color = if (active != null && isPlaying) Color(0xFF35D07F) else Color(0xFFE05252),
+                        fontSize = 11.sp
+                    )
                     Spacer(Modifier.weight(1f))
-                    Text(if (active != null && isPlaying) "LIVE" else "SALAR RADIO", color = cyan, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                    Text("SALAR RADIO", color = cyan, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                 }
                 Divider(color = cyan.copy(alpha = 0.25f))
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceEvenly) {
