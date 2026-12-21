@@ -867,7 +867,7 @@ fun SalarTvApp(isInPip: Boolean = false) {
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Image(
-                                    painter = painterResource(id = R.drawable.ic_salar_tv),
+                                    painter = painterResource(id = R.drawable.ic_salar_tv_home),
                                     contentDescription = "لوگوی اصلی SALAR TV",
                                     contentScale = ContentScale.Fit,
                                     modifier = Modifier.size(38.dp)
