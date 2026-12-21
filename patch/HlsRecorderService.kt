@@ -35,6 +35,7 @@ class HlsRecorderService : Service() {
         val streamUrl = intent?.getStringExtra("url") ?: return START_NOT_STICKY
         val recordingId = intent.getStringExtra("recording_id") ?: streamUrl
         val durationMinutes = intent.getIntExtra("duration", 60).coerceIn(1, 360)
+        val storageMode = intent.getStringExtra("storage") ?: "external"
         val recording = AtomicBoolean(true)
         synchronized(lock) {
             if (recordingFlags.containsKey(recordingId)) return START_NOT_STICKY
@@ -49,7 +50,8 @@ class HlsRecorderService : Service() {
         sendBroadcast(Intent(ACTION_RECORDING_STARTED).setPackage(packageName)
             .putExtra("recording_id", recordingId))
         val worker = Thread {
-            val folder = getExternalFilesDir(android.os.Environment.DIRECTORY_MOVIES) ?: filesDir
+            val folder = if (storageMode == "internal") filesDir
+                else getExternalFilesDir(android.os.Environment.DIRECTORY_MOVIES) ?: filesDir
             val safeName = name.replace(Regex("[^\\p{L}\\p{N}_-]"), "_").take(40)
             val deadline = System.currentTimeMillis() + durationMinutes * 60_000L
             var output: File? = null
