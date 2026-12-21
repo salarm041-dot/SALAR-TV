@@ -4287,14 +4287,28 @@ fun RadioChannelsPage(
     var selectedCategory by remember { mutableStateOf("همه") }
     var radioDisplayMode by rememberSaveable { mutableStateOf("لیستی") }
     val cyan = Color(0xFFD8B56B); val blue = Color(0xFF74664B); val purple = Color(0xFF9A865C)
-    val categories = listOf("همه", "سراسری", "استانی", "بین‌المللی", "فارسی‌زبان خارج ایران")
-    fun categoryOf(c: Channel) = when {
-        c.groupTitle.contains("فارسی‌زبان خارج") || c.groupTitle.contains("خارج از ایران") -> "فارسی‌زبان خارج ایران"
-        c.groupTitle.contains("استانی") || c.groupTitle.contains("استان") -> "استانی"
-        c.country == "ایران" -> "سراسری"
-        else -> "بین‌المللی"
+    val categories = listOf("همه", "سراسری", "استانی", "بین‌المللی")
+    fun categoryOf(c: Channel): String {
+        val metadata = "${c.name} ${c.groupTitle}".lowercase()
+        return when {
+            "استانی" in metadata || "استان" in metadata -> "استانی"
+            "شبکه‌های سراسری" in metadata || "شبکه های سراسری" in metadata ||
+                "سراسری رادیو" in metadata -> "سراسری"
+            "خارج از ایران" in metadata || "فارسی‌زبان خارج" in metadata ||
+                "فارسی زبان خارج" in metadata || "بین‌الملل" in metadata ||
+                "بین الملل" in metadata || "فاز" in metadata || "سرچشمه" in metadata ||
+                "radio farda" in metadata || "radio javan" in metadata -> "بین‌المللی"
+            c.country == "ایران" -> "سراسری"
+            else -> "بین‌المللی"
+        }
     }
-    val filtered = channels.filter { (selectedCategory == "همه" || categoryOf(it) == selectedCategory) &&
+    // Radio Farda and Radio Javan are video/music channels, not audio radio stations.
+    val radioStations = channels.filterNot { channel ->
+        val name = channel.name.lowercase()
+        name.contains("رادیو فردا") || name.contains("رادیو جوان") ||
+            name.contains("radio farda") || name.contains("radio javan")
+    }
+    val filtered = radioStations.filter { (selectedCategory == "همه" || categoryOf(it) == selectedCategory) &&
         (it.name.contains(query, true) || it.groupTitle.contains(query, true) || it.country.contains(query, true)) }
     val active = selectedChannel?.takeIf { it.kind == "رادیو" }
     Column(Modifier.fillMaxSize().background(Color(0xFF090A0C)).padding(12.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
