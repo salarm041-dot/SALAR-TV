@@ -23,9 +23,11 @@ class HlsRecorderService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_STOP_RECORDING) {
             val recordingId = intent.getStringExtra("recording_id")
-            if (!recordingId.isNullOrBlank()) {
+            if (!recordingId.isNullOrBlank() && recordingFlags.containsKey(recordingId)) {
                 recordingFlags[recordingId]?.set(false)
                 workers[recordingId]?.interrupt()
+            } else if (recordingFlags.isEmpty()) {
+                stopSelf(startId)
             }
             return START_NOT_STICKY
         }
@@ -116,6 +118,8 @@ class HlsRecorderService : Service() {
             } finally {
                 recording.set(false)
                 workers.remove(recordingId)
+                sendBroadcast(Intent(ACTION_RECORDING_FINISHED).setPackage(packageName)
+                    .putExtra("recording_id", recordingId))
                 val noMoreRecordings = synchronized(lock) {
                     recordingFlags.remove(recordingId)
                     recordingFlags.isEmpty()
@@ -149,6 +153,7 @@ class HlsRecorderService : Service() {
 
     companion object {
         const val ACTION_STOP_RECORDING = "com.salar.tv.action.STOP_RECORDING"
+        const val ACTION_RECORDING_FINISHED = "com.salar.tv.action.RECORDING_FINISHED"
     }
 
     private fun openConnection(address: String): HttpURLConnection {
