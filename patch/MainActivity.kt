@@ -471,7 +471,11 @@ fun SalarTvApp(isInPip: Boolean = false) {
             prefs.edit().remove("active_recording_url").apply()
             android.widget.Toast.makeText(context, "درخواست توقف ضبط ارسال شد.", android.widget.Toast.LENGTH_SHORT).show()
         } else {
-            if (recordingTargetUrl.isNotBlank()) context.stopService(Intent(context, HlsRecorderService::class.java))
+            if (recordingTargetUrl.isNotBlank()) {
+                context.stopService(Intent(context, HlsRecorderService::class.java))
+                recordingTargetUrl = ""
+                prefs.edit().remove("active_recording_url").apply()
+            }
             val recordIntent = Intent(context, HlsRecorderService::class.java).apply {
                 putExtra("name", channel.name); putExtra("url", channel.url); putExtra("duration", radioRecordingDuration)
             }
