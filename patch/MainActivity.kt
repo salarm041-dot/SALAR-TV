@@ -135,7 +135,8 @@ data class Channel(
     val groupTitle: String = "",
     val vpnRequired: Boolean = false,
     val httpHeaders: Map<String, String> = emptyMap(),
-    val collection: String = "کشور"
+    val collection: String = "کشور",
+    val radioFavorite: Boolean = false
 )
 
 private val ChannelStateSaver = Saver<Channel?, String>(
@@ -146,7 +147,7 @@ private val ChannelStateSaver = Saver<Channel?, String>(
                 .put("favorite", c.favorite).put("logoUrl", c.logoUrl)
                 .put("groupTitle", c.groupTitle).put("vpnRequired", c.vpnRequired)
                 .put("httpHeaders", JSONObject(c.httpHeaders))
-                .put("collection", c.collection).toString()
+                .put("collection", c.collection).put("radioFavorite", c.radioFavorite).toString()
         } ?: ""
     },
     restore = { raw ->
@@ -162,7 +163,7 @@ private val ChannelStateSaver = Saver<Channel?, String>(
                     val keys = headers.keys()
                     while (keys.hasNext()) { val key = keys.next(); put(key, headers.optString(key)) }
                 },
-                o.optString("collection", "کشور")
+                o.optString("collection", "کشور"), o.optBoolean("radioFavorite", false)
             )
         }.getOrNull()
     }
@@ -342,10 +343,15 @@ fun SalarTvApp(isInPip: Boolean = false) {
                             val storedHeaders = o.optJSONObject("httpHeaders") ?: JSONObject()
                             val keys = storedHeaders.keys()
                             while (keys.hasNext()) { val key = keys.next(); put(key, storedHeaders.optString(key)) }
-                        }, o.optString("collection", "کشور")))
+                        }, o.optString("collection", "کشور"), o.optBoolean("radioFavorite", false)))
                 }
             }
         }
+    }
+    fun toggleRadioFavorite(channel: Channel) {
+        val i = channels.indexOfFirst { it.url == channel.url && it.kind == "رادیو" }
+        if (i >= 0) channels[i] = channels[i].copy(radioFavorite = !channels[i].radioFavorite)
+        saveChannels()
     }
     fun saveChannels() {
         val arr = JSONArray()
@@ -354,7 +360,7 @@ fun SalarTvApp(isInPip: Boolean = false) {
                 .put("country", c.country).put("kind", c.kind).put("favorite", c.favorite)
                 .put("logoUrl", c.logoUrl).put("groupTitle", c.groupTitle)
                 .put("vpnRequired", c.vpnRequired).put("httpHeaders", JSONObject(c.httpHeaders))
-                .put("collection", c.collection))
+                .put("collection", c.collection).put("radioFavorite", c.radioFavorite))
         }
         prefs.edit().putString("channels", arr.toString()).apply()
     }
@@ -1772,16 +1778,17 @@ fun SalarTvApp(isInPip: Boolean = false) {
                         onTogglePlay = { if (player.isPlaying) player.pause() else player.play() },
                         onStop = { player.stop(); selected = null },
                         onSelect = { selectChannel(it) },
-                        onFavorite = { c -> toggleFavorite(channels, c, ::saveChannels) },
+                        onFavorite = { c -> toggleRadioFavorite(c) },
                         onEdit = { editingChannel = it },
                         onDelete = { c -> channels.removeAll { it.url == c.url }; saveChannels() },
                         onRefresh = { refreshChannels("رادیو") },
                         isRefreshing = isRefreshingChannels,
                         lastRefresh = lastChannelRefresh,
                         onAddLink = { page = "افزودن لینک" },
-                        onAddServer = { page = "افزودن سرور" }
+                        onAddServer = { page = "افزودن سرور" },
+                        preferences = prefs
                     )
-                    "علاقه‌مندی‌ها" -> ChannelList(channels.filter { it.favorite }, onSelect = { selectChannel(it) },
+                    "علاقه‌مندی‌ها" -> ChannelList(channels.filter { if (it.kind == "رادیو") it.radioFavorite else it.favorite }, onSelect = { selectChannel(it) },
                         onFavorite = { c -> toggleFavorite(channels, c, ::saveChannels) },
                         onEdit = { editingChannel = it }, onDelete = { c -> channels.removeAll { it.url == c.url }; saveChannels() })
                     else -> if (page.startsWith("عربی:") || page.startsWith("جهان:")) {
@@ -2172,7 +2179,7 @@ fun HomePage(channels: List<Channel>, onSelect: (Channel) -> Unit, onAdd: () -> 
         }
 
         val featuredTv = channels.filter { it.kind == "تلویزیون" && it.favorite && it.collection != "شخصی" }
-        val featuredRadio = channels.filter { it.kind == "رادیو" && it.favorite && it.collection != "شخصی" }
+        val featuredRadio = channels.filter { it.kind == "رادیو" && it.radioFavorite && it.collection != "شخصی" }
         Card(
             Modifier.fillMaxWidth(),
             colors = CardDefaults.cardColors(containerColor = Color(0xFF151D2B)),
@@ -4290,12 +4297,13 @@ fun RadioChannelsPage(
     onTogglePlay: () -> Unit, onStop: () -> Unit, onSelect: (Channel) -> Unit,
     onFavorite: (Channel) -> Unit, onEdit: (Channel) -> Unit, onDelete: (Channel) -> Unit,
     onRefresh: () -> Unit, isRefreshing: Boolean, lastRefresh: String,
-    onAddLink: () -> Unit, onAddServer: () -> Unit
+    onAddLink: () -> Unit, onAddServer: () -> Unit,
+    preferences: android.content.SharedPreferences
 ) {
     var query by remember { mutableStateOf("") }
     var addMenuExpanded by remember { mutableStateOf(false) }
     var selectedCategory by remember { mutableStateOf("همه") }
-    var radioDisplayMode by rememberSaveable { mutableStateOf("لیستی") }
+    var radioDisplayMode by remember { mutableStateOf(preferences.getString("radio_display_mode", "لیستی") ?: "لیستی") }
     val cyan = Color(0xFFD8B56B); val blue = Color(0xFF74664B); val purple = Color(0xFF9A865C)
     val categories = listOf("همه", "سراسری", "استانی", "بین‌المللی")
     fun categoryOf(c: Channel): String {
@@ -4383,7 +4391,7 @@ fun RadioChannelsPage(
                 }
                 Divider(color = cyan.copy(alpha = 0.25f))
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceEvenly) {
-                    IconButton(onClick = { active?.let(onFavorite) }, enabled = active != null) { Icon(if (active?.favorite == true) Icons.Default.Favorite else Icons.Default.FavoriteBorder, null, tint = Color.White) }
+                    IconButton(onClick = { active?.let(onFavorite) }, enabled = active != null) { Icon(if (active?.radioFavorite == true) Icons.Default.Favorite else Icons.Default.FavoriteBorder, null, tint = Color.White) }
                     IconButton(onClick = onStop, enabled = active != null) { Icon(Icons.Default.StopCircle, "توقف", tint = Color.White, modifier = Modifier.size(30.dp)) }
                     Surface(onClick = { if (active != null) onTogglePlay() }, enabled = active != null, shape = CircleShape, color = Color(0xFF342B1C), border = androidx.compose.foundation.BorderStroke(2.dp, cyan), modifier = Modifier.size(64.dp)) { Box(contentAlignment = Alignment.Center) { Icon(if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow, null, tint = Color.White, modifier = Modifier.size(36.dp)) } }
                     IconButton(onClick = { active?.let(onEdit) }, enabled = active != null) { Icon(Icons.Default.Edit, "ویرایش", tint = Color.White) }
@@ -4396,10 +4404,10 @@ fun RadioChannelsPage(
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) { Text("فهرست ایستگاه‌ها", color = cyan, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f)); Text(filtered.size.toString() + " ایستگاه", color = MutedText, fontSize = 10.sp); if (lastRefresh.isNotBlank()) Text(" • " + lastRefresh, color = MutedText, fontSize = 9.sp) }
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text("نمایش ایستگاه‌ها", color = SecondaryText, fontSize = 10.sp, modifier = Modifier.weight(1f))
-            FilterChip(selected = radioDisplayMode == "لیستی", onClick = { radioDisplayMode = "لیستی" },
+            FilterChip(selected = radioDisplayMode == "لیستی", onClick = { radioDisplayMode = "لیستی"; preferences.edit().putString("radio_display_mode", "لیستی").apply() },
                 label = { Text("لیستی", fontSize = 10.sp) }, leadingIcon = { Icon(Icons.Default.ViewList, null) })
             Spacer(Modifier.width(6.dp))
-            FilterChip(selected = radioDisplayMode == "ستونی", onClick = { radioDisplayMode = "ستونی" },
+            FilterChip(selected = radioDisplayMode == "ستونی", onClick = { radioDisplayMode = "ستونی"; preferences.edit().putString("radio_display_mode", "ستونی").apply() },
                 label = { Text("دو ستونه", fontSize = 10.sp) }, leadingIcon = { Icon(Icons.Default.GridView, null) })
         }
         if (radioDisplayMode == "لیستی") {
@@ -4422,8 +4430,8 @@ fun RadioChannelsPage(
                                 }
                                 DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
                                     DropdownMenuItem(
-                                        text = { Text(if (channel.favorite) "حذف از منتخب‌ها" else "افزودن به منتخب‌ها") },
-                                        leadingIcon = { Icon(if (channel.favorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder, null) },
+                                        text = { Text(if (channel.radioFavorite) "حذف از منتخب‌های رادیو" else "افزودن به منتخب‌های رادیو") },
+                                        leadingIcon = { Icon(if (channel.radioFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder, null) },
                                         onClick = { menuExpanded = false; onFavorite(channel) }
                                     )
                                     DropdownMenuItem(
@@ -4461,8 +4469,8 @@ fun RadioChannelsPage(
                             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.SpaceBetween) {
                                 IconButton(onClick = { onFavorite(channel) }, modifier = Modifier.size(32.dp)) {
-                                    Icon(if (channel.favorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
-                                        "افزودن به منتخب‌ها", tint = if (channel.favorite) Color.Red else MutedText,
+                                    Icon(if (channel.radioFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
+                                        "افزودن به منتخب‌های رادیو", tint = if (channel.radioFavorite) Color.Red else MutedText,
                                         modifier = Modifier.size(17.dp))
                                 }
                                 Icon(Icons.Default.PlayCircleFilled, null, tint = cyan, modifier = Modifier.size(22.dp))
