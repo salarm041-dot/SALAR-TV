@@ -3838,72 +3838,158 @@ fun RadioChannelsPage(
     isRefreshing: Boolean,
     lastRefresh: String
 ) {
+    val context = LocalContext.current
+    val prefs = remember { context.getSharedPreferences("salar_tv_preferences", android.content.Context.MODE_PRIVATE) }
     var query by remember { mutableStateOf("") }
-    val filtered = channels.filter { it.name.contains(query, ignoreCase = true) || it.groupTitle.contains(query, ignoreCase = true) }
-    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    var cardMode by remember { mutableStateOf(prefs.getBoolean("radio_card_mode", false)) }
+    var menuChannel by remember { mutableStateOf<Channel?>(null) }
+    val filtered = channels.filter {
+        it.name.contains(query, ignoreCase = true) ||
+            it.groupTitle.contains(query, ignoreCase = true) ||
+            it.country.contains(query, ignoreCase = true)
+    }
+
+    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text("رادیو زنده", color = TextMain, fontSize = 23.sp, fontWeight = FontWeight.ExtraBold)
-                Text("\${filtered.size} ایستگاه رادیویی • پخش زنده", color = SecondaryText, fontSize = 11.sp)
+                Text("${filtered.size} ایستگاه رادیویی • صدای زنده", color = SecondaryText, fontSize = 11.sp)
             }
-            Surface(shape = RoundedCornerShape(16.dp), color = Panel) {
-                Icon(Icons.Default.GraphicEq, null, tint = Gold, modifier = Modifier.padding(12.dp).size(28.dp))
+            Surface(shape = RoundedCornerShape(16.dp), color = Color(0xFF17352F),
+                border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF3B9B78))) {
+                Row(Modifier.padding(horizontal = 10.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Default.GraphicEq, null, tint = Color(0xFF65D6A5), modifier = Modifier.size(22.dp))
+                    Spacer(Modifier.width(5.dp))
+                    Text("رادیو", color = Color(0xFF9AE6C4), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                }
             }
         }
-        Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(20.dp)) {
+        Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF142A2C)),
+            shape = RoundedCornerShape(20.dp),
+            border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF39766B).copy(alpha = .7f))) {
             Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Default.Radio, null, tint = Gold, modifier = Modifier.size(32.dp))
-                Spacer(Modifier.width(12.dp))
-                Column(Modifier.weight(1f)) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                     Text("صدای زنده، همیشه همراه", color = TextMain, fontWeight = FontWeight.Bold)
                     Text("شبکه‌های سراسری، استانی و فارسی‌زبان", color = SecondaryText, fontSize = 11.sp)
+                    Text("برای شروع، ایستگاه موردنظر را انتخاب کنید.", color = Color(0xFF9AE6C4), fontSize = 10.sp)
                 }
-                Icon(Icons.Default.Waves, null, tint = Gold, modifier = Modifier.size(26.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.Bottom,
+                    modifier = Modifier.height(34.dp)) {
+                    listOf(12, 24, 17, 30, 14).forEach { h ->
+                        Box(Modifier.width(4.dp).height(h.dp).background(Color(0xFF65D6A5), RoundedCornerShape(4.dp)))
+                    }
+                }
             }
         }
         OutlinedTextField(
             value = query, onValueChange = { query = it },
-            modifier = Modifier.fillMaxWidth(),
-            singleLine = true,
+            modifier = Modifier.fillMaxWidth(), singleLine = true,
             leadingIcon = { Icon(Icons.Default.Search, null) },
             placeholder = { Text("جست‌وجوی شبکه رادیویی") }
         )
-        Button(onClick = onRefresh, enabled = !isRefreshing, modifier = Modifier.fillMaxWidth(),
-            colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = Color.Black)) {
-            if (isRefreshing) CircularProgressIndicator(Modifier.size(18.dp), color = Color.Black, strokeWidth = 2.dp)
-            else Icon(Icons.Default.Sync, null)
-            Spacer(Modifier.width(8.dp))
-            Text(if (isRefreshing) "در حال دریافت فهرست..." else "بروزرسانی شبکه‌های رادیویی")
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            SingleChoiceSegmentedButtonRow(Modifier.weight(1f)) {
+                SegmentedButton(selected = !cardMode, onClick = {
+                    cardMode = false
+                    prefs.edit().putBoolean("radio_card_mode", false).apply()
+                }, shape = SegmentedButtonDefaults.itemShape(0, 2)) {
+                    Icon(Icons.Default.ViewList, null)
+                    Spacer(Modifier.width(4.dp))
+                    Text("لیستی")
+                }
+                SegmentedButton(selected = cardMode, onClick = {
+                    cardMode = true
+                    prefs.edit().putBoolean("radio_card_mode", true).apply()
+                }, shape = SegmentedButtonDefaults.itemShape(1, 2)) {
+                    Icon(Icons.Default.GridView, null)
+                    Spacer(Modifier.width(4.dp))
+                    Text("کارتی")
+                }
+            }
+            IconButton(onClick = onRefresh, enabled = !isRefreshing) {
+                if (isRefreshing) CircularProgressIndicator(Modifier.size(21.dp), color = Gold, strokeWidth = 2.dp)
+                else Icon(Icons.Default.Sync, contentDescription = "بروزرسانی", tint = Gold)
+            }
         }
         if (lastRefresh.isNotBlank()) Text("آخرین بروزرسانی موفق: $lastRefresh", color = MutedText, fontSize = 10.sp)
         LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-            items(filtered, key = { it.url }) { channel ->
-                Card(colors = CardDefaults.cardColors(containerColor = Panel),
-                    shape = RoundedCornerShape(17.dp),
-                    border = androidx.compose.foundation.BorderStroke(1.dp, Gold.copy(alpha = 0.22f))) {
-                    Row(Modifier.fillMaxWidth().clickable { onSelect(channel) }.padding(12.dp),
-                        verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.size(54.dp).background(
-                            androidx.compose.ui.graphics.Brush.linearGradient(listOf(Gold.copy(alpha = 0.35f), Color(0xFF202B3A))),
-                            RoundedCornerShape(15.dp)), contentAlignment = Alignment.Center) {
-                            ChannelLogo(channel.logoUrl, "رادیو", 42.dp)
+            if (filtered.isEmpty()) item {
+                Text("ایستگاهی پیدا نشد؛ فهرست را بروزرسانی یا منبعی اضافه کنید.", color = SecondaryText,
+                    modifier = Modifier.padding(12.dp))
+            }
+            if (!cardMode) {
+                items(filtered, key = { it.url }) { channel ->
+                    Card(colors = CardDefaults.cardColors(containerColor = Panel),
+                        shape = RoundedCornerShape(17.dp),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, Gold.copy(alpha = 0.22f))) {
+                        Row(Modifier.fillMaxWidth().clickable { onSelect(channel) }.padding(11.dp),
+                            verticalAlignment = Alignment.CenterVertically) {
+                            Box(Modifier.size(54.dp).background(
+                                androidx.compose.ui.graphics.Brush.linearGradient(listOf(Color(0xFF28695E), Color(0xFF202B3A))),
+                                RoundedCornerShape(15.dp)), contentAlignment = Alignment.Center) {
+                                ChannelLogo(channel.logoUrl, "رادیو", 42.dp)
+                            }
+                            Spacer(Modifier.width(11.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text(channel.name, color = TextMain, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                                Text(channel.groupTitle.ifBlank { "رادیو زنده" }, color = SecondaryText, fontSize = 10.sp)
+                            }
+                            IconButton(onClick = { onFavorite(channel) }) {
+                                Icon(if (channel.favorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
+                                    "علاقه‌مندی", tint = if (channel.favorite) Gold else MutedText)
+                            }
+                            IconButton(onClick = { menuChannel = channel }) {
+                                Icon(Icons.Default.MoreVert, "مدیریت", tint = SecondaryText)
+                            }
+                            IconButton(onClick = { onSelect(channel) }) {
+                                Icon(Icons.Default.PlayCircleFilled, "پخش", tint = Gold, modifier = Modifier.size(30.dp))
+                            }
                         }
-                        Spacer(Modifier.width(12.dp))
-                        Column(Modifier.weight(1f)) {
-                            Text(channel.name, color = TextMain, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                            Text(channel.groupTitle.ifBlank { "رادیو زنده" }, color = SecondaryText, fontSize = 10.sp)
-                        }
-                        IconButton(onClick = { onFavorite(channel) }) {
-                            Icon(if (channel.favorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
-                                null, tint = if (channel.favorite) Gold else MutedText)
-                        }
-                        IconButton(onClick = { onSelect(channel) }) {
-                            Icon(Icons.Default.PlayCircleFilled, null, tint = Gold, modifier = Modifier.size(32.dp))
+                    }
+                }
+            } else {
+                filtered.chunked(2).forEachIndexed { index, pair ->
+                    item(key = "radio_cards_$index") {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                            pair.forEach { channel ->
+                                Card(Modifier.weight(1f).height(164.dp).clickable { onSelect(channel) },
+                                    colors = CardDefaults.cardColors(containerColor = Panel),
+                                    shape = RoundedCornerShape(17.dp),
+                                    border = androidx.compose.foundation.BorderStroke(1.dp, Gold.copy(alpha = .25f))) {
+                                    Column(Modifier.fillMaxSize().padding(9.dp),
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        verticalArrangement = Arrangement.SpaceBetween) {
+                                        ChannelLogo(channel.logoUrl, "رادیو", 56.dp)
+                                        Text(channel.name, color = TextMain, fontWeight = FontWeight.Bold,
+                                            fontSize = 12.sp, maxLines = 2, textAlign = TextAlign.Center)
+                                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                                            IconButton(onClick = { onFavorite(channel) }, modifier = Modifier.size(32.dp)) {
+                                                Icon(if (channel.favorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
+                                                    "علاقه‌مندی", tint = if (channel.favorite) Gold else MutedText)
+                                            }
+                                            IconButton(onClick = { menuChannel = channel }, modifier = Modifier.size(32.dp)) {
+                                                Icon(Icons.Default.MoreVert, "مدیریت", tint = SecondaryText)
+                                            }
+                                            IconButton(onClick = { onSelect(channel) }, modifier = Modifier.size(32.dp)) {
+                                                Icon(Icons.Default.PlayCircleFilled, "پخش", tint = Gold)
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            if (pair.size == 1) Spacer(Modifier.weight(1f))
                         }
                     }
                 }
             }
-            if (filtered.isEmpty()) item { Text("ایستگاهی پیدا نشد؛ فهرست را بروزرسانی یا منبعی اضافه کنید.", color = SecondaryText) }
         }
+    }
+    val target = menuChannel
+    DropdownMenu(expanded = target != null, onDismissRequest = { menuChannel = null }) {
+        DropdownMenuItem(text = { Text("ویرایش ایستگاه") }, leadingIcon = { Icon(Icons.Default.Edit, null) },
+            onClick = { target?.let(onEdit); menuChannel = null })
+        DropdownMenuItem(text = { Text("حذف ایستگاه") }, leadingIcon = { Icon(Icons.Default.Delete, null) },
+            onClick = { target?.let(onDelete); menuChannel = null })
     }
 }
