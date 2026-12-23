@@ -342,6 +342,7 @@ fun SalarTvApp(isInPip: Boolean = false) {
             Channel("GEM Film — FATV", "https://fatv.live/fa/watch/gem-film-1ka06e2", "ایران", "وب", groupTitle = "فارسی‌زبان بین‌المللی · گروه جم"),
             Channel("GEM FIT — FATV", "https://fatv.live/fa/watch/gem-fit-gemhuj", "ایران", "وب", groupTitle = "فارسی‌زبان بین‌المللی · گروه جم"),
             Channel("GEM Food — FATV", "https://fatv.live/fa/watch/gem-food-hvxgi0", "ایران", "وب", groupTitle = "فارسی‌زبان بین‌المللی · گروه جم"),
+            Channel("GEM Food 2 — FATV", "https://fatv.live/en/watch/gem-food-2-1tgincu", "ایران", "وب", groupTitle = "فارسی‌زبان بین‌المللی · گروه جم"),
             Channel("GEM Junior — FATV", "https://fatv.live/fa/watch/gem-junior-ihy6m5", "ایران", "وب", groupTitle = "فارسی‌زبان بین‌المللی · گروه جم"),
             Channel("GEM Kids — FATV", "https://fatv.live/fa/watch/gem-kids-11zrvqp", "ایران", "وب", groupTitle = "فارسی‌زبان بین‌المللی · گروه جم"),
             Channel("GEM Life — FATV", "https://fatv.live/fa/watch/gem-life-ijfl3y", "ایران", "وب", groupTitle = "فارسی‌زبان بین‌المللی · گروه جم"),
