@@ -1,3 +1,4 @@
+// FATV GEM Group channels are opened in the existing in-app WebView.
 // Trigger a fresh validation run for the corrected HLS audit workflow.
 package com.salar.tv
 
