@@ -332,6 +332,10 @@ fun SalarTvApp(isInPip: Boolean = false) {
             Channel("مسجدالحرام مکه — پخش زنده قرآن TV", "https://www.youtube.com/embed/live_stream?channel=UCos52azQNBgW63_9uDJoPDA&autoplay=1&playsinline=1", "زیارت آنلاین", "وب", groupTitle = "مکه مکرمه"),
             Channel("مسجدالنبی مدینه — پخش زنده ۲۴ ساعته شبکه السنة النبوية", "https://www.youtube.com/@SaudiSunnahTv/live", "زیارت آنلاین", "وب", groupTitle = "مدینه منوره")
         )
+        val fatvWebChannels = listOf(
+            Channel("امید دانا — FATV", "https://fatv.live/fa/watch/omid-dana-qkgw9e",
+                "ایران", "وب", groupTitle = "فارسی‌زبان بین‌المللی")
+        )
         val arabic = runCatching {
             context.assets.open("arabic-channels.m3u").bufferedReader().use { parseM3u(it.readText()) }
         }.getOrDefault(emptyList())
@@ -339,7 +343,7 @@ fun SalarTvApp(isInPip: Boolean = false) {
             context.assets.open("world-channels.m3u").bufferedReader().use { parseM3u(it.readText()) }
         }.getOrDefault(emptyList())
         val existing = channels.map { it.url }.toSet()
-        channels.addAll((bundled + pilgrimage + arabic + world).distinctBy { it.url }.filter { it.url !in existing })
+        channels.addAll((bundled + pilgrimage + fatvWebChannels + arabic + world).distinctBy { it.url }.filter { it.url !in existing })
         saveChannels()
         prefs.edit().putBoolean("built_in_seeded", true).apply()
     }
@@ -2217,7 +2221,7 @@ fun IranTvPage(channels: List<Channel>, onSelect: (Channel) -> Unit, onFavorite:
                onRefresh: () -> Unit, isRefreshing: Boolean, lastRefresh: String,
                onMultiView: () -> Unit = {}) {
     var section by remember { mutableStateOf("همه") }
-    val iran = channels.filter { it.kind == "تلویزیون" && it.country == "ایران" }
+    val iran = channels.filter { it.kind in setOf("تلویزیون", "وب") && it.country == "ایران" }
     fun isNational(c: Channel) = categoryForChannel(c) == "شبکه‌های سراسری"
     fun isProvincial(c: Channel) = categoryForChannel(c) == "شبکه‌های استانی"
     fun isSatellite(c: Channel): Boolean {
