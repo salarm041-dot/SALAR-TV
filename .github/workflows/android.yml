@@ -11,6 +11,7 @@ on:
 
 permissions:
   contents: write
+  actions: read
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -182,6 +183,47 @@ jobs:
               tag = tag[:-1] + ' android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation">'
           s = s[:match.start()] + tag + s[match.end():]
           p.write_text(s)
+          PY
+
+      - name: Restore approved SALAR TV logo and launcher images
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          ARTIFACT_ID=17255508716
+          curl -fsSL \
+            -H "Authorization: Bearer ${GH_TOKEN}" \
+            -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/${GITHUB_REPOSITORY}/actions/artifacts/${ARTIFACT_ID}/zip" \
+            -o /tmp/salar-approved-source-artifact.zip
+          python3 - "${PROJECT_DIR}" <<'PY'
+          import hashlib, io, sys, zipfile
+          from pathlib import Path
+          project = Path(sys.argv[1])
+          outer = zipfile.ZipFile("/tmp/salar-approved-source-artifact.zip")
+          nested_name = next((n for n in outer.namelist() if n.endswith("SALAR-TV-source.zip")), None)
+          if not nested_name:
+              raise SystemExit("Approved source artifact did not contain SALAR-TV-source.zip")
+          source = zipfile.ZipFile(io.BytesIO(outer.read(nested_name)))
+          expected = {
+              "project/app/src/main/res/drawable-nodpi/ic_salar_tv.png": "8bc97fa7e6612031ac45705765e38f2e9f12aa9fcc42e413ec8a25e63b6b6566",
+              "project/app/src/main/res/drawable-nodpi/ic_launcher_foreground.png": "a0833aa75fce4ea7188b127edb115cca2b1002ae3884cc569feeb8a8d29f018c",
+              "project/app/src/main/res/mipmap-hdpi/ic_launcher.png": "f75eb999ceef5f421855cb845bb0b1fae5aa1a65694fab62462f24a878187f87",
+              "project/app/src/main/res/mipmap-mdpi/ic_launcher.png": "767fc0b2a4c0690c7e4c01b9c6312c9ddb900fd51617f5791eb516692fac0b43",
+              "project/app/src/main/res/mipmap-xhdpi/ic_launcher.png": "8039d133ba8eb6737676e2095942b38e1135794d879d6452e1989f7f221a2059",
+              "project/app/src/main/res/mipmap-xxhdpi/ic_launcher.png": "9c413660861a599cb95d7837cb93de69a8900e9a27d891553241b54dfb0f16a7",
+              "project/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png": "8bc97fa7e6612031ac45705765e38f2e9f12aa9fcc42e413ec8a25e63b6b6566",
+          }
+          for member, digest in expected.items():
+              data = source.read(member)
+              if hashlib.sha256(data).hexdigest() != digest:
+                  raise SystemExit(f"Approved SALAR TV asset checksum mismatch: {member}")
+              relative = member.removeprefix("project/")
+              destination = project / relative
+              destination.parent.mkdir(parents=True, exist_ok=True)
+              destination.write_bytes(data)
+              print(f"Restored and verified {relative} ({len(data)} bytes)")
+          print("Approved SALAR TV logo and launcher images restored from the Dec 18 verified source snapshot.")
           PY
 
       - name: Set app version to 1.0
