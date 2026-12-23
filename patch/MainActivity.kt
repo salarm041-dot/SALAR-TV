@@ -357,8 +357,16 @@ fun SalarTvApp(isInPip: Boolean = false) {
         val world = runCatching {
             context.assets.open("world-channels.m3u").bufferedReader().use { parseM3u(it.readText()) }
         }.getOrDefault(emptyList())
+        // Remove obsolete non-FATV GEM streams from both saved channels and the bundled playlist.
+        // Keep FATV page entries: they are opened by the in-app WebView and remain independent of other web channels.
+        fun isObsoleteGem(channel: Channel): Boolean {
+            val isGem = channel.name.contains("GEM", ignoreCase = true) || channel.name.contains("جم")
+            return isGem && !channel.url.contains("fatv.live", ignoreCase = true)
+        }
+        channels.removeAll { isObsoleteGem(it) }
+        val cleanBundled = bundled.filterNot { isObsoleteGem(it) }
         val existing = channels.map { it.url }.toSet()
-        channels.addAll((bundled + pilgrimage + fatvWebChannels + arabic + world).distinctBy { it.url }.filter { it.url !in existing })
+        channels.addAll((cleanBundled + pilgrimage + fatvWebChannels + arabic + world).distinctBy { it.url }.filter { it.url !in existing })
         saveChannels()
         prefs.edit().putBoolean("built_in_seeded", true).apply()
     }
