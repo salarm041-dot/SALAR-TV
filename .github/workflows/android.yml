@@ -7,6 +7,7 @@ on:
     branches:
       - main
       - feature/multiview-card-controls
+      - feature/fatv-webview-test
 
 permissions:
   contents: write
