@@ -317,7 +317,12 @@ jobs:
           PY
 
       - name: Build APK
-        run: gradle -p "$PROJECT_DIR" :app:assembleDebug
+        timeout-minutes: 18
+        env:
+          GRADLE_OPTS: -Dorg.gradle.daemon=false -Dorg.gradle.parallel=true -Dorg.gradle.caching=true
+        run: |
+          set -o pipefail
+          gradle --no-daemon --console=plain --stacktrace --info -p "$PROJECT_DIR" :app:assembleDebug
 
       - name: Inspect project source
         run: |
