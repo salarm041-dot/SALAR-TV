@@ -1526,7 +1526,15 @@ fun SalarTvApp(isInPip: Boolean = false) {
                                 useExternalPlayer = false
                             }
                         } else {
-                            player.setMediaItem(MediaItem.fromUri(streamAddress))
+                            val mediaItem = MediaItem.Builder().setUri(streamAddress).apply {
+                                // This live endpoint has no file extension; declare its verified MP3 MIME type
+                                // so Media3 selects the progressive audio extractor instead of guessing.
+                                if (selected!!.kind == "رادیو" &&
+                                    streamAddress.contains("radio.iraninternational.app", ignoreCase = true)) {
+                                    setMimeType(androidx.media3.common.MimeTypes.AUDIO_MPEG)
+                                }
+                            }.build()
+                            player.setMediaItem(mediaItem)
                             player.prepare()
                             player.playWhenReady = true
                         }
