@@ -185,6 +185,23 @@ jobs:
           p.write_text(s)
           PY
 
+      - name: Verify home logo and dedicated radio page are wired into the app source
+        run: |
+          python3 - "$PROJECT_DIR/app/src/main/java/com/salar/tv/MainActivity.kt" <<'PY'
+          import sys
+          from pathlib import Path
+          source = Path(sys.argv[1]).read_text()
+          checks = {
+              "approved SALAR logo resource on splash and home": source.count("painterResource(id = R.drawable.ic_salar_tv)") >= 2,
+              "dedicated RadioChannelsPage implementation": "fun RadioChannelsPage(" in source,
+              "RadioChannelsPage connected to radio navigation": '"رادیو" -> RadioChannelsPage(' in source,
+              "Iran International explicit MP3 MIME handling": "MimeTypes.AUDIO_MPEG" in source,
+          }
+          for label, passed in checks.items():
+              print(("PASS" if passed else "FAIL") + ": " + label)
+          if not all(checks.values()):
+              raise SystemExit("App source is missing a required SALAR TV UI/player integration")
+          PY
       - name: Restore approved SALAR TV logo and launcher images
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
