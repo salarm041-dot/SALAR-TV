@@ -927,6 +927,7 @@ fun SalarTvApp(isInPip: Boolean = false) {
                     }
                     if (selected!!.kind == "وب") {
                         val webUrl = selected!!.url
+                        var detectedMediaUrls by remember(webUrl) { mutableStateOf(emptyList<String>()) }
                         AndroidView(
                             factory = { ctx ->
                                 android.webkit.WebView(ctx).apply {
@@ -936,6 +937,23 @@ fun SalarTvApp(isInPip: Boolean = false) {
                                     settings.loadsImagesAutomatically = true
                                     settings.mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_NEVER_ALLOW
                                     webViewClient = object : android.webkit.WebViewClient() {
+                                        override fun shouldInterceptRequest(
+                                            view: android.webkit.WebView,
+                                            request: android.webkit.WebResourceRequest
+                                        ): android.webkit.WebResourceResponse? {
+                                            val mediaUrl = request.url.toString()
+                                            val lowerUrl = mediaUrl.lowercase()
+                                            if (lowerUrl.contains(".m3u8") || lowerUrl.contains(".mpd") ||
+                                                lowerUrl.contains(".mp4") || lowerUrl.contains(".m4v") ||
+                                                lowerUrl.contains(".m4s") || lowerUrl.contains(".ts?")) {
+                                                android.os.Handler(android.os.Looper.getMainLooper()).post {
+                                                    if (mediaUrl !in detectedMediaUrls) {
+                                                        detectedMediaUrls = (detectedMediaUrls + mediaUrl).takeLast(30)
+                                                    }
+                                                }
+                                            }
+                                            return super.shouldInterceptRequest(view, request)
+                                        }
                                         override fun onReceivedError(
                                             view: android.webkit.WebView,
                                             request: android.webkit.WebResourceRequest,
@@ -989,6 +1007,19 @@ fun SalarTvApp(isInPip: Boolean = false) {
                         )
                         Text("صفحهٔ پخش رسمی درون برنامه باز می‌شود؛ دکمهٔ تمام‌صفحهٔ ویدئو نیز پشتیبانی می‌شود. دسترسی نهایی به وضعیت پخش منبع و اینترنت بستگی دارد.",
                             color = SecondaryText, fontSize = 11.sp)
+                        if (detectedMediaUrls.isNotEmpty()) {
+                            val diagnosticContext = androidx.compose.ui.platform.LocalContext.current
+                            Text(
+                                "آدرس‌های رسانهٔ شناسایی‌شده: ${detectedMediaUrls.size} — برای کپی لمس کن",
+                                color = SecondaryText,
+                                fontSize = 11.sp,
+                                modifier = Modifier.clickable {
+                                    val clipboard = diagnosticContext.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                                    clipboard.setPrimaryClip(android.content.ClipData.newPlainText("SALAR TV media URLs", detectedMediaUrls.joinToString("\n")))
+                                    android.widget.Toast.makeText(diagnosticContext, "آدرس‌های شناسایی‌شده کپی شد؛ آن‌ها را برای بررسی ارسال کن.", android.widget.Toast.LENGTH_LONG).show()
+                                }
+                            )
+                        }
                     } else if (!useExternalPlayer) {
                         var playerMenuExpanded by remember(selected!!.url) { mutableStateOf(false) }
                         var showPlayerFullscreen by remember(selected!!.url) { mutableStateOf(false) }
