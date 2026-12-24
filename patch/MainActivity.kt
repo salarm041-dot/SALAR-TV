@@ -1533,10 +1533,14 @@ fun SalarTvApp(isInPip: Boolean = false) {
                             }
                         } else {
                             val mediaItem = MediaItem.Builder().setUri(streamAddress).apply {
-                                // This live endpoint has no file extension; declare its verified MP3 MIME type
-                                // so Media3 selects the progressive audio extractor instead of guessing.
-                                if (selected!!.kind == "رادیو" &&
+                                // Proxy URLs (for example workers.dev) often hide the .m3u8 suffix
+                                // inside a query parameter. Declare HLS explicitly so Media3 does
+                                // not misclassify these manifests as progressive files.
+                                if (streamAddress.contains(".m3u8", ignoreCase = true)) {
+                                    setMimeType(androidx.media3.common.MimeTypes.APPLICATION_M3U8)
+                                } else if (selected!!.kind == "رادیو" &&
                                     streamAddress.contains("radio.iraninternational.app", ignoreCase = true)) {
+                                    // This live endpoint has no file extension; declare its verified MP3 MIME type.
                                     setMimeType(androidx.media3.common.MimeTypes.AUDIO_MPEG)
                                 }
                             }.build()
