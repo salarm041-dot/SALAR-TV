@@ -622,6 +622,7 @@ jobs:
 
       - name: Audit Azerbaijan, Turkey and film-series streams for adaptive quality and real segments
         continue-on-error: true
+        timeout-minutes: 8
         run: |
           python3 - <<'PY'
           import concurrent.futures, json, pathlib, re, time, urllib.request, urllib.error
@@ -725,6 +726,7 @@ jobs:
 
       - name: Verify adaptive HLS variants and playable media segments for Iranian domestic channels
         continue-on-error: true
+        timeout-minutes: 8
         id: adaptive_audit
         run: |
           python3 - <<'PY'
