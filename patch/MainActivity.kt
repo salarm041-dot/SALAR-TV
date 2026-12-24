@@ -100,7 +100,7 @@ private var TextMain by mutableStateOf(Color(0xFFF5F1E8))
 private var SecondaryText by mutableStateOf(Color.LightGray)
 private var MutedText by mutableStateOf(Color.Gray)
 
-private const val REMOTE_TV_PLAYLIST = "https://raw.githubusercontent.com/salarm041-dot/SALAR-TV/main/patch/channels.m3u"
+private const val REMOTE_TV_PLAYLIST = "https://raw.githubusercontent.com/salarm041-dot/SALAR-TV/feature/fatv-webview-test/patch/channels.m3u"
 private const val REMOTE_RADIO_PLAYLIST = "https://raw.githubusercontent.com/salarm041-dot/SALAR-TV/feature/fatv-webview-test/patch/radio-candidates.m3u"
 private const val REMOTE_TELEWEBION_AUTH_PLAYLIST = "https://raw.githubusercontent.com/kgkaku/IRIB-Live-Channels-Playlist/main/irib-extvlcopt.m3u"
 // Per-channel Telewebion auth headers are refreshed from the public VLC-compatible playlist.
@@ -3778,7 +3778,12 @@ private fun parseM3u(text: String): List<Channel> {
             vpnRequired = Regex("""vpn-required\s*=\s*["']?(true|1|yes)["']?""", RegexOption.IGNORE_CASE)
                 .containsMatchIn(line)
             httpHeaders = mutableMapOf()
+            val isIranBroadcasterGroup = listOf(
+                "صداوسیما", "صدا و سیما", "شبکه‌های استانی", "شبکه های استانی",
+                "شبکه‌های سراسری", "شبکه های سراسری", "شبکه‌های برون‌مرزی", "شبکه های برون مرزی"
+            ).any { it in group }
             country = when {
+                isIranBroadcasterGroup -> "ایران"
                 "زبان کردی" in group -> "زبان کردی"
                 "زبان روسی" in group -> "زبان روسی"
                 "زبان فرانسوی" in group -> "زبان فرانسوی"
@@ -3817,7 +3822,19 @@ private fun parseM3u(text: String): List<Channel> {
                 "israel" in meta || "اسرائیل" in meta || "il/" in meta -> "اسرائیل"
                 else -> "سایر"
             }
-            kind = if ("radio" in meta || "رادیو" in meta) "رادیو" else "تلویزیون"
+            // The group is authoritative: a TV channel whose brand contains "Radio"
+            // (e.g. Radio Farda TV / Radio Javan TV) must not enter the audio directory.
+            val hasExplicitTvId = Regex(
+                """tvg-id\s*=\s*["'][^"']*(?:tv|television)[^"']*["']""",
+                RegexOption.IGNORE_CASE
+            ).containsMatchIn(line)
+            val hasExplicitRadioGroup = "رادیو" in group || "radio" in group
+            kind = when {
+                hasExplicitRadioGroup -> "رادیو"
+                hasExplicitTvId -> "تلویزیون"
+                "radio" in meta || "رادیو" in meta -> "رادیو"
+                else -> "تلویزیون"
+            }
         } else if (line.startsWith("#EXTVLCOPT:", true)) {
             val option = line.substringAfter(":", "")
             val optionName = option.substringBefore("=").trim().lowercase(Locale.ROOT)
