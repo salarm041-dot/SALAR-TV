@@ -1,4 +1,5 @@
 // FATV GEM Group channels are opened in the existing in-app WebView.
+// Home header uses the approved SALAR TV logo; radio playback uses explicit MP3 MIME where required.
 // Trigger a fresh validation run for the corrected HLS audit workflow.
 package com.salar.tv
 
