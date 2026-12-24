@@ -560,24 +560,29 @@ fun SalarTvApp(isInPip: Boolean = false) {
                         // while preserving the user's favorite flag and custom-only entries.
                         channels.indices.forEach { index ->
                             val current = channels[index]
-                            if (current.kind == requestedKind) {
-                                val latest = remoteByUrl[current.url.trim().lowercase(Locale.ROOT)]
-                                    ?: remoteByIdentity[channelIdentity(current)]
-                                if (latest != null) {
-                                    existingUrls.remove(current.url.trim().lowercase(Locale.ROOT))
-                                    existingUrls.add(latest.url.trim().lowercase(Locale.ROOT))
-                                    channels[index] = current.copy(
-                                        name = latest.name,
-                                        url = latest.url,
-                                        country = latest.country,
-                                        logoUrl = latest.logoUrl,
-                                        groupTitle = latest.groupTitle,
-                                        favorite = current.favorite,
-                                        vpnRequired = latest.vpnRequired,
-                                        httpHeaders = latest.httpHeaders.ifEmpty { current.httpHeaders }
-                                    )
-                                    updated++
-                                }
+                            val currentUrl = current.url.trim().lowercase(Locale.ROOT)
+                            // Exact URL matches also repair legacy entries saved under the wrong
+                            // kind (for example, Radio Farda TV previously stored as radio).
+                            // Name-based matching remains limited to the requested directory.
+                            val latest = remoteByUrl[currentUrl]
+                                ?: if (current.kind == requestedKind) remoteByIdentity[channelIdentity(current)] else null
+                            if (latest != null) {
+                                existingUrls.remove(currentUrl)
+                                existingUrls.add(latest.url.trim().lowercase(Locale.ROOT))
+                                existingIdentities.remove(channelIdentity(current))
+                                existingIdentities.add(channelIdentity(latest))
+                                channels[index] = current.copy(
+                                    name = latest.name,
+                                    url = latest.url,
+                                    country = latest.country,
+                                    kind = latest.kind,
+                                    logoUrl = latest.logoUrl,
+                                    groupTitle = latest.groupTitle,
+                                    favorite = current.favorite,
+                                    vpnRequired = latest.vpnRequired,
+                                    httpHeaders = latest.httpHeaders.ifEmpty { current.httpHeaders }
+                                )
+                                updated++
                             }
                         }
 
