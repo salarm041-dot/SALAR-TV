@@ -213,7 +213,7 @@ private fun SalarTvLaunch(isInPip: Boolean, content: @Composable () -> Unit) {
             showSplash = false
         } else {
             showSplash = true
-            delay(2300)
+            delay(3600)
             showSplash = false
         }
     }
@@ -243,7 +243,6 @@ private fun SalarTvLaunch(isInPip: Boolean, content: @Composable () -> Unit) {
                 .background(Color(0xFF050505)),
             contentAlignment = Alignment.Center
         ) {
-            SalarSplashWaves(modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(112.dp).padding(horizontal = 8.dp, vertical = 8.dp))
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center
@@ -277,10 +276,12 @@ private fun SalarTvLaunch(isInPip: Boolean, content: @Composable () -> Unit) {
                 )
                 Spacer(modifier = Modifier.height(12.dp))
                 Text(
-                    text = "نسخه ۱٫۰",
+                    text = "ver : 1.0",
                     color = Color(0xFFB9A477),
                     fontSize = 12.sp
                 )
+                Spacer(modifier = Modifier.height(12.dp))
+                SalarSplashWaves(modifier = Modifier.width(276.dp).height(54.dp))
             }
         }
     } else {
