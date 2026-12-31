@@ -943,10 +943,9 @@ fun SalarTvApp(isInPip: Boolean = false) {
                                     settings.mediaPlaybackRequiresUserGesture = false
                                     settings.loadsImagesAutomatically = true
                                     settings.mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_NEVER_ALLOW
-                                    webViewClient = object : android.webkit.WebViewClient() {
-                                    val reportManifest: (String, Map<String, String>) -> Unit = { mediaUrl, requestHeaders ->
+                                    val reportManifest: (String, Map<String, String>) -> Unit = reportManifest@{ mediaUrl, requestHeaders ->
                                             val parsed = android.net.Uri.parse(mediaUrl)
-                                            if (parsed.scheme !in listOf("http", "https")) return
+                                            if (parsed.scheme !in listOf("http", "https")) return@reportManifest
                                             val decoded = try { java.net.URLDecoder.decode(mediaUrl, "UTF-8").lowercase() }
                                                 catch (_: Exception) { mediaUrl.lowercase() }
                                             // Match HLS/DASH manifests, including encoded suffixes and query strings.
@@ -955,7 +954,7 @@ fun SalarTvApp(isInPip: Boolean = false) {
                                                 .containsMatchIn(decoded) &&
                                                 !Regex("""\.(ts|m4s|mp4|aac|vtt)(?:$|[?#&])""", RegexOption.IGNORE_CASE)
                                                     .containsMatchIn(decoded)
-                                            if (!isManifest) return
+                                            if (!isManifest) return@reportManifest
                                             val headers = mutableMapOf(
                                                 "Referer" to webUrl,
                                                 "User-Agent" to "Mozilla/5.0 (Linux; Android 11) AppleWebKit/537.36 Chrome/120.0.0.0 Mobile Safari/537.36"
@@ -975,6 +974,7 @@ fun SalarTvApp(isInPip: Boolean = false) {
                                                 detectedMediaHeaders = detectedMediaHeaders + (mediaUrl to headers)
                                             }
                                     }
+                                    webViewClient = object : android.webkit.WebViewClient() {
 
                                         override fun shouldInterceptRequest(
                                             view: android.webkit.WebView,
