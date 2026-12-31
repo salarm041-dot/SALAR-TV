@@ -1087,20 +1087,28 @@ fun SalarTvApp(isInPip: Boolean = false) {
                         var menuSubtitleEnabled by remember { mutableStateOf(prefs.getBoolean("live_subtitle_enabled", true)) }
                         var menuDubbingVoice by remember { mutableStateOf(if (prefs.getString("live_dubbing_voice", "زیر") == "بم" || prefs.getString("live_dubbing_voice", "") == "مرد") "بم" else "زیر") }
                         Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f)) {
-                            AndroidView(
-                                factory = { ctx -> PlayerView(ctx).apply {
-                                    this.player = player
-                                    useController = true
-                                    resizeMode = androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT
-                                    setKeepContentOnPlayerReset(true)
-                                } },
-                                update = { view ->
-                                    if (view.player !== player) view.player = player
-                                    view.resizeMode = androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT
-                                    view.subtitleView?.visibility = android.view.View.VISIBLE
-                                },
-                                modifier = Modifier.fillMaxSize()
-                            )
+                            if (selected!!.kind == "رادیو") {
+                                RadioNowPlayingPanel(
+                                    channel = selected!!,
+                                    player = player,
+                                    playbackError = playbackError
+                                )
+                            } else {
+                                AndroidView(
+                                    factory = { ctx -> PlayerView(ctx).apply {
+                                        this.player = player
+                                        useController = true
+                                        resizeMode = androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT
+                                        setKeepContentOnPlayerReset(true)
+                                    } },
+                                    update = { view ->
+                                        if (view.player !== player) view.player = player
+                                        view.resizeMode = androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT
+                                        view.subtitleView?.visibility = android.view.View.VISIBLE
+                                    },
+                                    modifier = Modifier.fillMaxSize()
+                                )
+                            }
                             if (playbackError.isNotBlank()) {
                                 Column(
                                     Modifier.align(Alignment.BottomCenter).fillMaxWidth()
@@ -4100,5 +4108,139 @@ fun RadioChannelsPage(
             onClick = { target?.let(onEdit); menuChannel = null })
         DropdownMenuItem(text = { Text("حذف ایستگاه") }, leadingIcon = { Icon(Icons.Default.Delete, null) },
             onClick = { target?.let(onDelete); menuChannel = null })
+    }
+}
+
+
+@Composable
+private fun RadioNowPlayingPanel(
+    channel: Channel,
+    player: ExoPlayer,
+    playbackError: String
+) {
+    var isPlaying by remember(channel.url) { mutableStateOf(player.isPlaying) }
+    DisposableEffect(player, channel.url) {
+        val listener = object : Player.Listener {
+            override fun onIsPlayingChanged(playing: Boolean) { isPlaying = playing }
+            override fun onPlaybackStateChanged(state: Int) { isPlaying = player.isPlaying }
+        }
+        player.addListener(listener)
+        isPlaying = player.isPlaying
+        onDispose { player.removeListener(listener) }
+    }
+    val motion = rememberInfiniteTransition(label = "radioEqualizer")
+    val heights = (0 until 9).map { index ->
+        motion.animateFloat(
+            initialValue = 8f + (index % 3) * 5f,
+            targetValue = 24f + (index % 4) * 8f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 360 + index * 75),
+                repeatMode = RepeatMode.Reverse
+            ),
+            label = "radioBar$index"
+        )
+    }
+    val barsActive = isPlaying && playbackError.isBlank()
+    Box(
+        Modifier.fillMaxSize()
+            .background(
+                androidx.compose.ui.graphics.Brush.verticalGradient(
+                    listOf(Color(0xFF102A2C), Color(0xFF111827), Color(0xFF090D16))
+                ),
+                RoundedCornerShape(22.dp)
+            )
+            .border(1.dp, Color(0xFF39766B), RoundedCornerShape(22.dp)),
+        contentAlignment = Alignment.Center
+    ) {
+        Column(
+            Modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 14.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
+        ) {
+            Box(
+                Modifier.size(76.dp)
+                    .background(Color(0xFF1D5149), RoundedCornerShape(24.dp)),
+                contentAlignment = Alignment.Center
+            ) {
+                ChannelLogo(channel.logoUrl, "رادیو", 62.dp)
+            }
+            Spacer(Modifier.height(9.dp))
+            Text(
+                channel.name,
+                color = Color(0xFFF5F1E8),
+                fontSize = 18.sp,
+                fontWeight = FontWeight.ExtraBold,
+                maxLines = 1,
+                textAlign = TextAlign.Center
+            )
+            Text(
+                channel.groupTitle.ifBlank { "رادیو زنده • SALAR TV" },
+                color = Color(0xFFB7C8C5),
+                fontSize = 10.sp,
+                maxLines = 1
+            )
+            Spacer(Modifier.height(14.dp))
+            Row(
+                Modifier.height(42.dp),
+                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                heights.forEach { height ->
+                    Box(
+                        Modifier.width(5.dp)
+                            .height(if (barsActive) height.value.dp else 5.dp)
+                            .background(
+                                if (barsActive) Color(0xFF65D6A5) else Color(0xFF668078),
+                                RoundedCornerShape(5.dp)
+                            )
+                    )
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    Icons.Default.FiberManualRecord,
+                    contentDescription = null,
+                    tint = if (barsActive) Color(0xFF65D6A5) else Color(0xFFE17B72),
+                    modifier = Modifier.size(9.dp)
+                )
+                Spacer(Modifier.width(6.dp))
+                Text(
+                    when {
+                        playbackError.isNotBlank() -> "خطا در پخش"
+                        isPlaying -> "در حال پخش"
+                        else -> "متوقف شد"
+                    },
+                    color = if (barsActive) Color(0xFF9AE6C4) else Color(0xFFE7A29B),
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+            Spacer(Modifier.height(10.dp))
+            FilledIconButton(
+                onClick = { if (player.isPlaying) player.pause() else player.play() },
+                modifier = Modifier.size(48.dp),
+                colors = IconButtonDefaults.filledIconButtonColors(
+                    containerColor = Color(0xFF28695E),
+                    contentColor = Color.White
+                )
+            ) {
+                Icon(
+                    if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
+                    contentDescription = if (isPlaying) "توقف پخش" else "ادامه پخش",
+                    modifier = Modifier.size(27.dp)
+                )
+            }
+            if (playbackError.isNotBlank()) {
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    playbackError,
+                    color = Color(0xFFFFC2B8),
+                    fontSize = 9.sp,
+                    textAlign = TextAlign.Center,
+                    maxLines = 2
+                )
+            }
+        }
     }
 }
