@@ -1064,7 +1064,7 @@ fun SalarTvApp(isInPip: Boolean = false) {
                                     addJavascriptInterface(object {
                                         @android.webkit.JavascriptInterface
                                         fun report(url: String) {
-                                            reportManifest(url)
+                                            reportManifest(url, emptyMap())
                                         }
                                     }, "SalarMediaBridge")
                                     loadUrl(webUrl)
