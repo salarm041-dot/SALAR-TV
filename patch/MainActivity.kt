@@ -1061,6 +1061,12 @@ fun SalarTvApp(isInPip: Boolean = false) {
                                         }
                                     }
                                     android.webkit.CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
+                                    addJavascriptInterface(object {
+                                        @android.webkit.JavascriptInterface
+                                        fun report(url: String) {
+                                            reportManifest(url)
+                                        }
+                                    }, "SalarMediaBridge")
                                     loadUrl(webUrl)
                                 }
                             },
