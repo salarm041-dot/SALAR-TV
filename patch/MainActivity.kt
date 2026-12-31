@@ -944,7 +944,7 @@ fun SalarTvApp(isInPip: Boolean = false) {
                                     settings.loadsImagesAutomatically = true
                                     settings.mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_NEVER_ALLOW
                                     webViewClient = object : android.webkit.WebViewClient() {
-                                        private fun reportManifest(mediaUrl: String, requestHeaders: Map<String, String> = emptyMap()) {
+                                    val reportManifest: (String, Map<String, String>) -> Unit = { mediaUrl, requestHeaders ->
                                             val parsed = android.net.Uri.parse(mediaUrl)
                                             if (parsed.scheme !in listOf("http", "https")) return
                                             val decoded = try { java.net.URLDecoder.decode(mediaUrl, "UTF-8").lowercase() }
@@ -974,7 +974,7 @@ fun SalarTvApp(isInPip: Boolean = false) {
                                                 }
                                                 detectedMediaHeaders = detectedMediaHeaders + (mediaUrl to headers)
                                             }
-                                        }
+                                    }
 
                                         override fun shouldInterceptRequest(
                                             view: android.webkit.WebView,
