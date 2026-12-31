@@ -3859,6 +3859,8 @@ private fun parseM3u(text: String): List<Channel> {
                 "شبکه‌های سراسری", "شبکه های سراسری", "شبکه‌های برون‌مرزی", "شبکه های برون مرزی"
             ).any { it in group }
             country = when {
+                // West Azerbaijan is an Iranian province, never the Republic of Azerbaijan.
+                "آذربایجان غربی" in title.replace('ي', 'ی').replace('ك', 'ک') -> "ایران"
                 isIranBroadcasterGroup -> "ایران"
                 "زبان کردی" in group -> "زبان کردی"
                 "زبان روسی" in group -> "زبان روسی"
