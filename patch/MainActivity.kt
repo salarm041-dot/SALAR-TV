@@ -7,6 +7,8 @@ import android.net.Uri
 import android.provider.OpenableColumns
 import android.graphics.BitmapFactory
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.Canvas
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.clip
@@ -183,6 +185,27 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
+private fun SalarSplashWaves(modifier: Modifier = Modifier) {
+    val transition = rememberInfiniteTransition(label = "salarWaveLines")
+    val phase = transition.animateFloat(initialValue = 0f, targetValue = (Math.PI * 2.0).toFloat(), animationSpec = infiniteRepeatable(animation = tween(durationMillis = 2600, easing = androidx.compose.animation.core.LinearEasing)), label = "wavePhase")
+    Canvas(modifier = modifier) {
+        val colors = listOf(Color(0xFFE9B94F), Color(0xFFB88C3D), Color(0xFF6F8C91))
+        val amplitude = size.height * 0.19f
+        val mid = size.height * 0.48f
+        for (wave in 0..2) {
+            var previous: Offset? = null
+            for (i in 0..96) {
+                val x = size.width * i / 96
+                val normalized = i.toFloat() / 96f
+                val y = mid + wave * size.height * 0.12f + kotlin.math.sin(normalized * 2.0 * Math.PI + phase.value + wave * 0.72).toFloat() * amplitude
+                val point = Offset(x, y)
+                previous?.let { drawLine(colors[wave], it, point, strokeWidth = 2.2.dp.toPx()) }
+                previous = point
+            }
+        }
+    }
+}
+@Composable
 private fun SalarTvLaunch(isInPip: Boolean, content: @Composable () -> Unit) {
     var showSplash by remember { mutableStateOf(!isInPip) }
     LaunchedEffect(isInPip) {
@@ -220,6 +243,7 @@ private fun SalarTvLaunch(isInPip: Boolean, content: @Composable () -> Unit) {
                 .background(Color(0xFF050505)),
             contentAlignment = Alignment.Center
         ) {
+            SalarSplashWaves(modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(112.dp).padding(horizontal = 8.dp, vertical = 8.dp))
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center
