@@ -1317,21 +1317,29 @@ fun SalarTvApp(isInPip: Boolean = false) {
                                 properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)
                             ) {
                                 Box(Modifier.fillMaxSize().background(Color.Black)) {
-                                    AndroidView(
-                                        factory = { ctx -> PlayerView(ctx).apply {
-                                            this.player = player
-                                            useController = true
-                                            resizeMode = androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT
-                                            setKeepContentOnPlayerReset(true)
-                                            subtitleView?.visibility = android.view.View.VISIBLE
-                                        } },
-                                        update = { view ->
-                                            if (view.player !== player) view.player = player
-                                            view.resizeMode = androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT
-                                            view.subtitleView?.visibility = android.view.View.VISIBLE
-                                        },
-                                        modifier = Modifier.fillMaxSize()
-                                    )
+                                    if (selected!!.kind == "رادیو") {
+                                        RadioNowPlayingPanel(
+                                            channel = selected!!,
+                                            player = player,
+                                            playbackError = playbackError
+                                        )
+                                    } else {
+                                        AndroidView(
+                                            factory = { ctx -> PlayerView(ctx).apply {
+                                                this.player = player
+                                                useController = true
+                                                resizeMode = androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT
+                                                setKeepContentOnPlayerReset(true)
+                                                subtitleView?.visibility = android.view.View.VISIBLE
+                                            } },
+                                            update = { view ->
+                                                if (view.player !== player) view.player = player
+                                                view.resizeMode = androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT
+                                                view.subtitleView?.visibility = android.view.View.VISIBLE
+                                            },
+                                            modifier = Modifier.fillMaxSize()
+                                        )
+                                    }
                                     Box(Modifier.align(Alignment.TopStart).padding(12.dp)) {
                                         IconButton(
                                             onClick = { playerMenuExpanded = true },
