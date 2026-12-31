@@ -952,7 +952,7 @@ fun SalarTvApp(isInPip: Boolean = false) {
                                             val lowerUrl = mediaUrl.lowercase()
                                             // Only offer master/manifest URLs to ExoPlayer; media segments
                                             // (.ts/.m4s) are not standalone playable sources.
-                                            val isManifest = Regex("""\\.(m3u8|mpd)(?:$|[?#])""")
+                                            val isManifest = Regex("""\.(m3u8|mpd)(?:$|[?#])""")
                                                 .containsMatchIn(lowerUrl)
                                             if (isManifest) {
                                                 val headers = mutableMapOf(
