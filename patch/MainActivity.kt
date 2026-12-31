@@ -337,6 +337,12 @@ fun SalarTvApp(isInPip: Boolean = false) {
         val fatvWebChannels = listOf(
             Channel("امید دانا — FATV", "https://fatv.live/fa/watch/omid-dana-qkgw9e",
                 "ایران", "وب", groupTitle = "فارسی‌زبان بین‌المللی"),
+            Channel("Persiana Sports 1 — FATV", "https://fatv.live/en/watch/persiana-sports-1kj56jh",
+                "ایران", "وب", groupTitle = "ورزشی · پرشیانا"),
+            Channel("Persiana Sports 2 — FATV", "https://fatv.live/en/watch/persiana-sports-2-8jgg4v",
+                "ایران", "وب", groupTitle = "ورزشی · پرشیانا"),
+            Channel("Persiana Sports 3 — FATV", "https://fatv.live/ar/watch/persiana-sports-3-ir-only-1cue4nm",
+                "ایران", "وب", groupTitle = "ورزشی · پرشیانا"),
             Channel("GEM Bollywood — FATV", "https://fatv.live/fa/watch/gem-bollywood-143urab", "ایران", "وب", groupTitle = "فارسی‌زبان بین‌المللی · گروه جم"),
             Channel("GEM Classic — FATV", "https://fatv.live/fa/watch/gem-classic-jhelk4", "ایران", "وب", groupTitle = "فارسی‌زبان بین‌المللی · گروه جم"),
             Channel("GEM Comedy — FATV", "https://fatv.live/en/watch/gem-comedy-1i1cy4r", "ایران", "وب", groupTitle = "فارسی‌زبان بین‌المللی · گروه جم"),
@@ -928,6 +934,7 @@ fun SalarTvApp(isInPip: Boolean = false) {
                     if (selected!!.kind == "وب") {
                         val webUrl = selected!!.url
                         var detectedMediaUrls by remember(webUrl) { mutableStateOf(emptyList<String>()) }
+                        var detectedMediaHeaders by remember(webUrl) { mutableStateOf(emptyMap<String, Map<String, String>>()) }
                         AndroidView(
                             factory = { ctx ->
                                 android.webkit.WebView(ctx).apply {
@@ -943,13 +950,22 @@ fun SalarTvApp(isInPip: Boolean = false) {
                                         ): android.webkit.WebResourceResponse? {
                                             val mediaUrl = request.url.toString()
                                             val lowerUrl = mediaUrl.lowercase()
-                                            if (lowerUrl.contains(".m3u8") || lowerUrl.contains(".mpd") ||
-                                                lowerUrl.contains(".mp4") || lowerUrl.contains(".m4v") ||
-                                                lowerUrl.contains(".m4s") || lowerUrl.contains(".ts?")) {
+                                            // Only offer master/manifest URLs to ExoPlayer; media segments
+                                            // (.ts/.m4s) are not standalone playable sources.
+                                            val isManifest = Regex("""\\.(m3u8|mpd)(?:$|[?#])""")
+                                                .containsMatchIn(lowerUrl)
+                                            if (isManifest) {
+                                                val headers = mutableMapOf(
+                                                    "Referer" to webUrl,
+                                                    "User-Agent" to "Mozilla/5.0 (Linux; Android 11) AppleWebKit/537.36 Chrome/120.0.0.0 Mobile Safari/537.36"
+                                                )
+                                                android.webkit.CookieManager.getInstance().getCookie(mediaUrl)
+                                                    ?.takeIf { it.isNotBlank() }?.let { headers["Cookie"] = it }
                                                 android.os.Handler(android.os.Looper.getMainLooper()).post {
                                                     if (mediaUrl !in detectedMediaUrls) {
-                                                        detectedMediaUrls = (detectedMediaUrls + mediaUrl).takeLast(30)
+                                                        detectedMediaUrls = (detectedMediaUrls + mediaUrl).takeLast(12)
                                                     }
+                                                    detectedMediaHeaders = detectedMediaHeaders + (mediaUrl to headers)
                                                 }
                                             }
                                             return super.shouldInterceptRequest(view, request)
@@ -1008,15 +1024,35 @@ fun SalarTvApp(isInPip: Boolean = false) {
                         Text("صفحهٔ پخش رسمی درون برنامه باز می‌شود؛ دکمهٔ تمام‌صفحهٔ ویدئو نیز پشتیبانی می‌شود. دسترسی نهایی به وضعیت پخش منبع و اینترنت بستگی دارد.",
                             color = SecondaryText, fontSize = 11.sp)
                         if (detectedMediaUrls.isNotEmpty()) {
+                            Text("منبع مستقیم شناسایی شد؛ برای آزمایش با پخش‌کننده داخلی انتخاب کنید:",
+                                color = Color(0xFF9AE6C4), fontSize = 11.sp)
+                            detectedMediaUrls.forEachIndexed { index, mediaUrl ->
+                                OutlinedButton(
+                                    onClick = {
+                                        val headers = detectedMediaHeaders[mediaUrl].orEmpty()
+                                        selectChannel(selected!!.copy(
+                                            name = selected!!.name.substringBefore(" — پخش داخلی") + " — پخش داخلی",
+                                            url = mediaUrl,
+                                            kind = "تلویزیون",
+                                            httpHeaders = headers
+                                        ))
+                                    },
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Icon(Icons.Default.PlayArrow, contentDescription = null)
+                                    Spacer(Modifier.width(6.dp))
+                                    Text("پخش منبع ${index + 1} در پلیر داخلی SALAR TV")
+                                }
+                            }
                             val diagnosticContext = androidx.compose.ui.platform.LocalContext.current
                             Text(
-                                "آدرس‌های رسانهٔ شناسایی‌شده: ${detectedMediaUrls.size} — برای کپی لمس کن",
+                                "کپی آدرس‌های شناسایی‌شده",
                                 color = SecondaryText,
                                 fontSize = 11.sp,
                                 modifier = Modifier.clickable {
                                     val clipboard = diagnosticContext.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
                                     clipboard.setPrimaryClip(android.content.ClipData.newPlainText("SALAR TV media URLs", detectedMediaUrls.joinToString("\n")))
-                                    android.widget.Toast.makeText(diagnosticContext, "آدرس‌های شناسایی‌شده کپی شد؛ آن‌ها را برای بررسی ارسال کن.", android.widget.Toast.LENGTH_LONG).show()
+                                    android.widget.Toast.makeText(diagnosticContext, "آدرس‌ها کپی شد.", android.widget.Toast.LENGTH_SHORT).show()
                                 }
                             )
                         }
