@@ -337,11 +337,11 @@ fun SalarTvApp(isInPip: Boolean = false) {
         val fatvWebChannels = listOf(
             Channel("امید دانا — FATV", "https://fatv.live/fa/watch/omid-dana-qkgw9e",
                 "ایران", "وب", groupTitle = "فارسی‌زبان بین‌المللی"),
-            Channel("Persiana Sports 1 — FATV", "https://fatv.live/en/watch/persiana-sports-1kj56jh",
+            Channel("Persiana Sports 1 (IR Only) — FATV", "https://fatv.live/en/watch/persiana-sports-1-ir-only-1o9tqws",
                 "ایران", "وب", groupTitle = "ورزشی · پرشیانا"),
             Channel("Persiana Sports 2 — FATV", "https://fatv.live/en/watch/persiana-sports-2-8jgg4v",
                 "ایران", "وب", groupTitle = "ورزشی · پرشیانا"),
-            Channel("Persiana Sports 3 — FATV", "https://fatv.live/ar/watch/persiana-sports-3-ir-only-1cue4nm",
+            Channel("Persiana Sports 3 — FATV", "https://fatv.live/en/watch/persiana-sports-3-89gufw",
                 "ایران", "وب", groupTitle = "ورزشی · پرشیانا"),
             Channel("GEM Bollywood — FATV", "https://fatv.live/fa/watch/gem-bollywood-143urab", "ایران", "وب", groupTitle = "فارسی‌زبان بین‌المللی · گروه جم"),
             Channel("GEM Classic — FATV", "https://fatv.live/fa/watch/gem-classic-jhelk4", "ایران", "وب", groupTitle = "فارسی‌زبان بین‌المللی · گروه جم"),
