@@ -944,31 +944,77 @@ fun SalarTvApp(isInPip: Boolean = false) {
                                     settings.loadsImagesAutomatically = true
                                     settings.mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_NEVER_ALLOW
                                     webViewClient = object : android.webkit.WebViewClient() {
+                                        private fun reportManifest(mediaUrl: String, requestHeaders: Map<String, String> = emptyMap()) {
+                                            val parsed = android.net.Uri.parse(mediaUrl)
+                                            if (parsed.scheme !in listOf("http", "https")) return
+                                            val decoded = try { java.net.URLDecoder.decode(mediaUrl, "UTF-8").lowercase() }
+                                                catch (_: Exception) { mediaUrl.lowercase() }
+                                            // Match HLS/DASH manifests, including encoded suffixes and query strings.
+                                            // Never treat transport-stream or fragmented-MP4 segments as a playlist.
+                                            val isManifest = Regex("""\.(m3u8|mpd)(?:$|[?#&])""", RegexOption.IGNORE_CASE)
+                                                .containsMatchIn(decoded) &&
+                                                !Regex("""\.(ts|m4s|mp4|aac|vtt)(?:$|[?#&])""", RegexOption.IGNORE_CASE)
+                                                    .containsMatchIn(decoded)
+                                            if (!isManifest) return
+                                            val headers = mutableMapOf(
+                                                "Referer" to webUrl,
+                                                "User-Agent" to "Mozilla/5.0 (Linux; Android 11) AppleWebKit/537.36 Chrome/120.0.0.0 Mobile Safari/537.36"
+                                            )
+                                            requestHeaders.forEach { (key, value) ->
+                                                if (key.equals("Referer", true) || key.equals("Origin", true) ||
+                                                    key.equals("User-Agent", true) || key.equals("Authorization", true)) {
+                                                    headers[key] = value
+                                                }
+                                            }
+                                            android.webkit.CookieManager.getInstance().getCookie(mediaUrl)
+                                                ?.takeIf { it.isNotBlank() }?.let { headers["Cookie"] = it }
+                                            android.os.Handler(android.os.Looper.getMainLooper()).post {
+                                                if (mediaUrl !in detectedMediaUrls) {
+                                                    detectedMediaUrls = (detectedMediaUrls + mediaUrl).takeLast(12)
+                                                }
+                                                detectedMediaHeaders = detectedMediaHeaders + (mediaUrl to headers)
+                                            }
+                                        }
+
                                         override fun shouldInterceptRequest(
                                             view: android.webkit.WebView,
                                             request: android.webkit.WebResourceRequest
                                         ): android.webkit.WebResourceResponse? {
-                                            val mediaUrl = request.url.toString()
-                                            val lowerUrl = mediaUrl.lowercase()
-                                            // Only offer master/manifest URLs to ExoPlayer; media segments
-                                            // (.ts/.m4s) are not standalone playable sources.
-                                            val isManifest = Regex("""\.(m3u8|mpd)(?:$|[?#])""")
-                                                .containsMatchIn(lowerUrl)
-                                            if (isManifest) {
-                                                val headers = mutableMapOf(
-                                                    "Referer" to webUrl,
-                                                    "User-Agent" to "Mozilla/5.0 (Linux; Android 11) AppleWebKit/537.36 Chrome/120.0.0.0 Mobile Safari/537.36"
-                                                )
-                                                android.webkit.CookieManager.getInstance().getCookie(mediaUrl)
-                                                    ?.takeIf { it.isNotBlank() }?.let { headers["Cookie"] = it }
-                                                android.os.Handler(android.os.Looper.getMainLooper()).post {
-                                                    if (mediaUrl !in detectedMediaUrls) {
-                                                        detectedMediaUrls = (detectedMediaUrls + mediaUrl).takeLast(12)
-                                                    }
-                                                    detectedMediaHeaders = detectedMediaHeaders + (mediaUrl to headers)
-                                                }
-                                            }
+                                            reportManifest(request.url.toString(), request.requestHeaders)
                                             return super.shouldInterceptRequest(view, request)
+                                        }
+
+                                        override fun onPageFinished(view: android.webkit.WebView, url: String) {
+                                            super.onPageFinished(view, url)
+                                            // Some web players create their manifest URL inside fetch/XHR;
+                                            // inspect resource entries as well as normal WebView requests.
+                                            view.evaluateJavascript("""(function(){
+                                                if(window.__salarManifestProbe) return;
+                                                window.__salarManifestProbe=true;
+                                                function send(u){
+                                                    try {
+                                                        var s=String(u||'');
+                                                        if(/\\.(m3u8|mpd)(?:$|[?#&])/i.test(decodeURIComponent(s)))
+                                                            window.SalarMediaBridge.report(s);
+                                                    } catch(e) {}
+                                                }
+                                                try {
+                                                    var f=window.fetch;
+                                                    if(f) window.fetch=function(){
+                                                        send(arguments[0] && (arguments[0].url||arguments[0]));
+                                                        return f.apply(this,arguments);
+                                                    };
+                                                    var o=XMLHttpRequest.prototype.open;
+                                                    XMLHttpRequest.prototype.open=function(m,u){
+                                                        send(u);
+                                                        return o.apply(this,arguments);
+                                                    };
+                                                    setInterval(function(){
+                                                        try { performance.getEntriesByType('resource').forEach(function(e){send(e.name);}); }
+                                                        catch(e) {}
+                                                    },1200);
+                                                } catch(e) {}
+                                            })();""", null)
                                         }
                                         override fun onReceivedError(
                                             view: android.webkit.WebView,
